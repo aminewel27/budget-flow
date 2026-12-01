@@ -1,10 +1,8 @@
 {
-  "version": "2026.12.16",
+  "version": "2026.12.17",
   "date": "01/12/2026",
   "notes": [
-    "Nuovo nella Dashboard: 'In arrivo nei prossimi 7 giorni' con bollette, rate e abbonamenti",
-    "Aggiungi scadenze e spese ricorrenti al calendario del telefono o del PC, con promemoria",
-    "Riepilogo di fine mese: totali, confronti, categorie, budget superati, scaricabile in PDF",
-    "Ricerca e domande in Movimenti fino a 3 volte più veloci"
+    "Nuova guida completa in PDF con tutte le funzioni: la trovi in Dati → Versione e aggiornamenti",
+    "Include grafici, banca, obiettivi, blocco e profili, domande, bollette, backup automatico, scadenze e riepilogo del mese"
   ]
 }

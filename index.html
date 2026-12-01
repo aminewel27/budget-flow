@@ -299,6 +299,8 @@ html.booting body>main,html.lockPending body>header,html.lockPending body>main,h
 .askBars{display:grid;gap:4px;margin:10px 0 6px}
 .askBars div{display:grid;grid-template-columns:minmax(70px,auto) 1fr auto;gap:8px;align-items:center;font-size:12.5px}
 .askBars i{display:block;height:8px;border-radius:99px;background:var(--accent);min-width:2px}
+a.linkBtn{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:12px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font-weight:600;text-decoration:none;font-size:14px}
+a.linkBtn:hover{background:var(--surface-2)}
 .abBox{border-top:1px solid var(--border);margin-top:16px;padding-top:14px}
 .abBox h4{margin:0 0 4px;font-size:15px}
 .sumReady{display:flex;gap:12px;align-items:center;padding:14px 16px;background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
@@ -1086,7 +1088,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
   <div class="card" id="verCard">
     <div class="cardHead"><h3>Versione e aggiornamenti</h3><span class="muted num" id="verLabel"></span></div>
     <p class="muted" id="verInfo"></p>
-    <div class="row"><button id="btnCheckUpd">Controlla aggiornamenti</button><button class="primary" id="btnApplyUpd" hidden>Aggiorna ora</button></div>
+    <div class="row"><button id="btnCheckUpd">Controlla aggiornamenti</button><button class="primary" id="btnApplyUpd" hidden>Aggiorna ora</button><a class="btn linkBtn" id="guideLink" href="https://aminewel27.github.io/budget-flow/guide/Guida_completa.pdf" target="_blank" rel="noopener">📖 Guida completa (PDF)</a></div>
   </div>
   <div class="card" id="lookCard">
     <div class="cardHead"><h3>Aspetto</h3><button class="small ghost" id="lookReset">Ripristina predefinito</button></div>
@@ -1368,7 +1370,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.16';
+const APP_VERSION='2026.12.17';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.

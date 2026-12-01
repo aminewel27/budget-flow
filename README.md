@@ -14,7 +14,7 @@ App gratuita per gestire spese, entrate, budget, scontrini e cedolini, su **PC, 
 | **iPhone** (Safari) | Apri l'indirizzo → **Condividi** → **Aggiungi alla schermata Home** → **Aggiungi** |
 | **PC** (Chrome / Edge) | Apri l'indirizzo → icona **Installa** nella barra dell'indirizzo |
 
-Guide passo per passo: [Installazione completa](guide/Installazione.pdf) · [Installazione su Android](guide/Installazione_Android.pdf)
+Guide passo per passo: [📖 Guida completa (tutte le funzioni)](guide/Guida_completa.pdf) · [Installazione completa](guide/Installazione.pdf) · [Installazione su Android](guide/Installazione_Android.pdf)
 
 ## Cosa fa
 
@@ -42,7 +42,8 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
-| **2026.12.16** | Scadenze in arrivo + calendario del telefono, riepilogo di fine mese in PDF, ricerca più veloce |
+| **2026.12.17** | Guida completa in PDF, raggiungibile anche dall'app (Dati → Versione e aggiornamenti) |
+| 2026.12.16 | Scadenze in arrivo + calendario del telefono, riepilogo di fine mese in PDF, ricerca più veloce |
 | 2026.12.15 | "Oggi puoi spendere", domande in italiano, bollette PDF, backup automatico in una cartella |
 | 2026.12.14 | Ottimizzazione: Excel 2× più veloce e senza blocchi, import 3× più veloce, niente salti all'apertura, contrasto migliore |
 | 2026.12.13 | Blocco con PIN e impronta / Face ID; profili separati sullo stesso dispositivo |
