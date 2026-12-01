@@ -1,8 +1,11 @@
 {
-  "version": "2026.12.13",
+  "version": "2026.12.14",
   "date": "01/12/2026",
   "notes": [
-    "Blocco dell'app con PIN e, dove disponibile, impronta digitale / Face ID",
-    "Profili separati per più persone sullo stesso dispositivo, ognuno con i suoi dati e il suo PIN"
+    "File Excel creato in metà tempo e senza bloccare l'app (con avanzamento)",
+    "Importazione dalla banca 3 volte più veloce con file grandi",
+    "Apertura più fluida: niente più contenuti che 'saltano' durante il caricamento",
+    "Avvisi di installazione e aggiornamento come schede in basso, senza spostare la pagina",
+    "Testi di avviso più leggibili nel tema chiaro"
   ]
 }

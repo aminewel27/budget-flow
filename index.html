@@ -13,8 +13,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- carattere caricato senza bloccare: se Google Fonts è lento o bloccato l'app si apre subito con il carattere di sistema -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
-<script>/* aspetto di questo dispositivo, applicato subito per evitare lampi */try{var P=JSON.parse(localStorage.getItem('budget_flow_profiles_v1')||'null'),S=P&&P.cur&&P.cur!=='p0'?'_'+P.cur:'',L=JSON.parse(localStorage.getItem('budget_flow_local_v1'+S)||'{}')||{},H=document.documentElement;if(L.lock&&L.lock.hash)H.classList.add('lockPending');if(L.theme==='light'||L.theme==='dark')H.dataset.theme=L.theme;if(L.scale)H.style.setProperty('--zoom',L.scale);if(L.density)H.dataset.density=L.density;if(L.motion)H.dataset.motion=L.motion;if(L.look){H.dataset.hero=L.look.hero||'';H.dataset.radius=L.look.radius||''}}catch(e){}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=optional" media="print" onload="this.media='all'">
+<script>/* aspetto di questo dispositivo, applicato subito per evitare lampi */try{var P=JSON.parse(localStorage.getItem('budget_flow_profiles_v1')||'null'),S=P&&P.cur&&P.cur!=='p0'?'_'+P.cur:'',L=JSON.parse(localStorage.getItem('budget_flow_local_v1'+S)||'{}')||{},H=document.documentElement;H.classList.add('booting');if(L.lock&&L.lock.hash)H.classList.add('lockPending');if(L.theme==='light'||L.theme==='dark')H.dataset.theme=L.theme;if(L.scale)H.style.setProperty('--zoom',L.scale);if(L.density)H.dataset.density=L.density;if(L.motion)H.dataset.motion=L.motion;if(L.look){H.dataset.hero=L.look.hero||'';H.dataset.radius=L.look.radius||''}}catch(e){}</script>
 <style>
 /* ================================================================
    Budget Flow — design system (tema chiaro e scuro)
@@ -46,7 +46,7 @@
   --accent:#5B45F5; --accent-2:#2F6BFF; --accent-soft:rgba(91,69,245,.10);
   --pos:#059669; --pos-soft:rgba(5,150,105,.10);
   --neg:#E11D48; --neg-soft:rgba(225,29,72,.09);
-  --warn:#D97706; --warn-soft:rgba(217,119,6,.10);
+  --warn:#D97706; --warn-soft:rgba(217,119,6,.10); --warn-ink:#92400E;
   --shadow:0 1px 2px rgba(18,21,40,.04),0 8px 24px rgba(18,21,40,.06);
   --shadow-sm:0 1px 2px rgba(18,21,40,.06);
 }
@@ -59,7 +59,7 @@
     --accent:#5B45F5; --accent-2:#2F6BFF; --accent-soft:rgba(91,69,245,.10);
     --pos:#059669; --pos-soft:rgba(5,150,105,.10);
     --neg:#E11D48; --neg-soft:rgba(225,29,72,.09);
-    --warn:#D97706; --warn-soft:rgba(217,119,6,.10);
+    --warn:#D97706; --warn-soft:rgba(217,119,6,.10); --warn-ink:#92400E;
     --shadow:0 1px 2px rgba(18,21,40,.04),0 8px 24px rgba(18,21,40,.06);
     --shadow-sm:0 1px 2px rgba(18,21,40,.06);
   }
@@ -88,7 +88,7 @@ header.top{position:sticky;top:0;z-index:15;display:flex;align-items:center;gap:
 .badges{margin-left:auto;display:flex;gap:8px;align-items:center;min-width:0}
 .badge{font-size:12px;font-weight:600;color:var(--muted);background:var(--surface);border:1px solid var(--border);
   border-radius:99px;padding:6px 12px;white-space:nowrap;box-shadow:var(--shadow-sm)}
-.badge.warn{color:var(--warn);background:var(--warn-soft);border-color:transparent}
+.badge.warn{color:var(--warn-ink,var(--warn));background:var(--warn-soft);border-color:transparent}
 .badge.err{color:var(--neg);background:var(--neg-soft);border-color:transparent}
 .badge.ok{color:var(--pos)}
 .iconBtn{width:38px;height:38px;padding:0;display:grid;place-items:center;border-radius:12px}
@@ -136,12 +136,20 @@ label.f{display:grid;gap:6px;font-size:12.5px;font-weight:600;color:var(--muted)
   border-radius:var(--radius-sm);padding:12px 16px;font-size:13.5px}
 .banner span{flex:1;min-width:180px}
 .banner.upd,.banner.inst{background:var(--accent-soft)}
+/* Avvisi che arrivano dopo l'apertura (installa / aggiorna): schede flottanti in basso, così la pagina non "salta" */
+.banner.upd,.banner.inst{position:fixed;z-index:30;left:50%;transform:translateX(-50%);bottom:calc(152px + env(safe-area-inset-bottom));
+  width:min(560px,calc(100% - 24px));margin:0;background:color-mix(in srgb,var(--accent) 10%,var(--surface));border:1px solid var(--border-strong);
+  box-shadow:0 12px 32px -8px rgba(0,0,0,.35);animation:bannerIn .3s cubic-bezier(.2,.8,.2,1)}
+@media(min-width:1000px){.banner.upd,.banner.inst{bottom:24px;left:calc(50% + var(--nav-w)/2)}}
+.banner.inst:has(~ .banner.upd:not([hidden])){display:none}
+@keyframes bannerIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+@media (prefers-reduced-motion:reduce){.banner.upd,.banner.inst{animation:none}}
 .banner.warnB{background:var(--warn-soft)}
 .qrWrap{display:grid;place-items:center;background:#fff;border-radius:16px;padding:14px;margin:6px auto 12px;width:max-content;max-width:100%}
 .qrWrap svg{width:min(260px,70vw);height:auto;display:block}
 .lockScr{position:fixed;inset:0;z-index:1000;background:var(--bg);display:grid;place-items:center;padding:24px 16px calc(24px + env(safe-area-inset-bottom));overflow:auto}
 .lockScr[hidden]{display:none}
-html.lockPending body>header,html.lockPending body>main,html.lockPending .tabs,html.lockPending .fab,html.lockedApp body>header,html.lockedApp body>main,html.lockedApp .tabs,html.lockedApp .fab{visibility:hidden}
+html.booting body>main,html.lockPending body>header,html.lockPending body>main,html.lockPending .tabs,html.lockPending .fab,html.lockedApp body>header,html.lockedApp body>main,html.lockedApp .tabs,html.lockedApp .fab{visibility:hidden}
 .lockBox{width:100%;max-width:320px;text-align:center}
 .lockBox .logo{width:56px;height:56px;border-radius:16px;margin:0 auto 10px;font-size:26px}
 .lockProf{color:var(--muted);font-size:14px;min-height:20px}
@@ -284,7 +292,7 @@ dialog.wide{max-width:880px}
 .impRow .ds{min-width:0}
 .impRow .ds b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .impRow .ds small{display:block;color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.impRow .ds small.dup{color:var(--warn)}
+.impRow .ds small.dup{color:var(--warn-ink,var(--warn))}
 .impRow select{padding:6px 8px;font-size:13px;min-width:0}
 .impRow .tag{font-size:12px;color:var(--pos);text-align:center}
 @media(max-width:640px){.impRow{grid-template-columns:22px minmax(0,1fr) auto;row-gap:4px}.impRow .d{grid-column:2;grid-row:1;font-size:12px;color:var(--muted)}
@@ -480,7 +488,7 @@ ol.steps b{color:var(--text)}
   .budRow .bar{grid-column:2/5}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-.warnTxt{color:var(--warn)!important}
+.warnTxt{color:var(--warn-ink,var(--warn))!important}
 @media(max-width:999px){.pageTitle{display:none}}
 
 /* ---------- Personalizzazione ---------- */
@@ -1228,7 +1236,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.13';
+const APP_VERSION='2026.12.14';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -2572,6 +2580,7 @@ const XL={
 const xlCatColor=name=>{const c=catColor(name);if(c.startsWith('#'))return c.slice(1).toUpperCase();const m=c.match(/hsl\((\d+) (\d+)% (\d+)%\)/);return XL.hex(+m[1],+m[2],+m[3])};
 
 // Stili (indici in cellXfs)
+const WDAY=['dom','lun','mar','mer','gio','ven','sab'];
 const XS={def:0,title:1,head:2,money:3,moneyT:4,date:5,pct:6,pctT:7,input:8,muted:9,labelT:10,int:11,moneyG:12,kpiL:13,kpiV:14,intT:15,sub:16,text:17,link:18};
 const XL_STYLES=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
@@ -2985,7 +2994,10 @@ async function exportExcel(){
 
     // ---------- 5. Un foglio per ogni mese ----------
     const monthKeys=[...new Set([...moves.map(e=>keyOf(e.date)),...Object.keys(state.salary)])].sort().reverse();
+    let mDone=0;
     for(const k of monthKeys){
+      // ogni tanto lascia respirare l'app (niente blocchi) e mostra l'avanzamento
+      if(++mDone%8===0){toast(`Preparo il file Excel… ${Math.round(mDone/monthKeys.length*100)}%`);await new Promise(r=>setTimeout(r,0))}
       const[yy,mm]=k.split('-').map(Number);
       const S=new XSheet(`${MS[mm-1]} ${yy}`,null);sheets.push(S);
       [12,8,10,26,34,13,3,26,13,11,13,12].forEach((w,c)=>S.width(c,w));
@@ -3002,7 +3014,7 @@ async function exportExcel(){
       ['Data','Giorno','Tipo','Categoria','Nota','Importo'].forEach((h,c)=>S.set(c,9,h,XS.head));
       list.forEach((e,i)=>{
         const r=first-1+i;
-        S.set(0,r,XL.serial(e.date),XS.date).set(1,r,new Date(e.date+'T12:00:00').toLocaleDateString('it-IT',{weekday:'short'}))
+        S.set(0,r,XL.serial(e.date),XS.date).set(1,r,WDAY[new Date(e.date+'T12:00:00').getDay()])
           .set(2,r,e.t).set(3,r,e.category).set(4,r,(e.rec?'↻ ':'')+(e.receipt?'📎 ':'')+e.note).set(5,r,e.amount,e.t==='Entrata'?XS.moneyG:XS.money);
       });
       if(n)S.autoFilter=`A10:F${lastR}`;
@@ -4238,7 +4250,7 @@ const hashStr=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))
 const GENERIC_RE=/^(bonifico|pagamento|pagamenti|addebito|accredito|prelievo|operazione|debit|credit|giroconto|commissioni|disposizione|sdd|pos|carta|acquisto)( \w+)?$/i;
 const SAL_RE=/stipend|emolument|retribuz|salary|payroll|cedolino|competenze mese|accredito competenze/i;
 const SKIP_RE=/^(saldo|totale|saldo iniziale|saldo finale|saldo contabile|saldo disponibile)\b/i;
-const imp={rows:[],map:null,txs:[],flip:false,filter:'all',name:''};
+const imp={rows:[],map:null,txs:[],flip:false,filter:'all',name:'',limit:200};
 function buildTxs(){
   const{rows,map}=imp,txs=[],occ={},today=todayStr();
   const fallback=state.cats.includes('Altro')?'Altro':state.cats[state.cats.length-1];
@@ -4298,14 +4310,14 @@ function renderImp(){
   $('impMapInfo').textContent='· '+[nm(imp.map.date),nm(imp.map.desc),nm(imp.map.amount)||[nm(imp.map.debit),nm(imp.map.credit)].filter(Boolean).join(' / ')].filter(Boolean).join(' · ');
   const catOpts=state.cats.map(c=>`<option>${esc(c)}</option>`).join('');
   const show=tx.map((t,i)=>[t,i]).filter(([t])=>imp.filter==='all'||(imp.filter==='new'?!t.dup:!!t.dup));
-  $('impList').innerHTML=show.length?show.slice(0,1500).map(([t,i])=>`<div class="impRow${t.sel?'':' off'}" data-i="${i}">
+  $('impList').innerHTML=show.length?show.slice(0,imp.limit).map(([t,i])=>`<div class="impRow${t.sel?'':' off'}" data-i="${i}">
     <input type="checkbox" data-sel${t.sel?' checked':''} aria-label="Importa ${esc(t.note)}">
     <span class="d num">${itDate(t.date).slice(0,5)}<small class="muted" style="display:block;font-size:11px">${t.date.slice(0,4)}</small></span>
     <span class="ds"><b title="${esc(t.desc)}">${esc(t.note)}</b><small class="${t.dup?'dup':''}" title="${esc(t.dup||t.desc)}">${esc(t.dup||(t.desc!==t.note?t.desc:''))}</small></span>
     <b class="num ${t.kind==='inc'?'pos':''}">${t.kind==='inc'?'+':'−'}${euro(t.amount)}</b>
     ${t.kind==='exp'?`<select data-cat aria-label="Categoria">${catOpts.replace(`<option>${esc(t.cat)}</option>`,`<option selected>${esc(t.cat)}</option>`)}</select>`
       :`<span class="tag">${t.sal?'→ Stipendio del mese':'Entrata'}</span>`}
-  </div>`).join(''):'<div class="empty">Nessun movimento da mostrare.</div>';
+  </div>`).join('')+(show.length>imp.limit?`<button class="ghost" id="impMore" style="width:100%;margin:6px 0">Mostra altri ${Math.min(300,show.length-imp.limit)} (ne restano ${show.length-imp.limit})</button>`:''):'<div class="empty">Nessun movimento da mostrare.</div>';
   $('impGo').textContent=nSel.length?`Importa ${ne.length} ${ne.length===1?'spesa':'spese'}${ni.length?` e ${ni.length} ${ni.length===1?'entrata':'entrate'}`:''}`:'Importa';
   $('impGo').disabled=!nSel.length;
   document.querySelectorAll('#impFilter button').forEach(b=>b.classList.toggle('on',b.dataset.f===imp.filter));
@@ -4315,7 +4327,7 @@ async function startImport(file){
   try{
     const rows=(await readTableFile(file)).map(r=>(r||[]).map(x=>typeof x==='string'?x.trim():x));
     if(!rows.length)throw new Error('Il file è vuoto');
-    Object.assign(imp,{rows,map:detectColumns(rows),flip:false,filter:'all',name:file.name});
+    Object.assign(imp,{rows,map:detectColumns(rows),flip:false,filter:'all',name:file.name,limit:200});
     if(imp.map.date<0)imp.map.head=-1;
     buildTxs();
     // Se quasi tutto risulta "entrata" la banca scrive le spese in positivo: inverto il segno
@@ -4364,7 +4376,8 @@ function doImport(){
   });
   const renderImpCount=()=>{const s2=imp.txs.filter(t=>t.sel),ne=s2.filter(t=>t.kind==='exp').length,ni=s2.length-ne;
     $('impGo').textContent=s2.length?`Importa ${ne} ${ne===1?'spesa':'spese'}${ni?` e ${ni} ${ni===1?'entrata':'entrate'}`:''}`:'Importa';$('impGo').disabled=!s2.length};
-  $('impFilter').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b){imp.filter=b.dataset.f;renderImp()}});
+  $('impFilter').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b){imp.filter=b.dataset.f;imp.limit=200;renderImp()}});
+  $('impList').addEventListener('click',ev=>{if(ev.target.id==='impMore'){const top=$('impList').scrollTop;imp.limit+=300;renderImp();$('impList').scrollTop=top}});
   $('impAll').addEventListener('click',()=>{for(const t of imp.txs)if(imp.filter==='all'||(imp.filter==='new'?!t.dup:!!t.dup))t.sel=true;renderImp()});
   $('impNone').addEventListener('click',()=>{for(const t of imp.txs)t.sel=false;renderImp()});
   for(const[id,k]of[['impCDate','date'],['impCDesc','desc'],['impCAmt','amount'],['impCDeb','debit'],['impCCred','credit']])
@@ -4652,6 +4665,7 @@ function gWeek(P){
 /* Avvio protetto: ogni passaggio è separato, così un errore non lascia l'app a metà.
    Se i dati non si possono caricare compare una schermata con il motivo e i pulsanti Riprova / Copia rapporto. */
 function bootFail(err){
+  document.documentElement.classList.remove('booting');
   logError(err,'avvio');
   const b=$('boot');b.hidden=false;b.classList.add('err');
   $('bootTitle').textContent='L\u2019app non è riuscita ad aprirsi';
@@ -4676,7 +4690,7 @@ $('bootCopy').addEventListener('click',async()=>{const t=diagReport().text+'\n\n
   step('ricorrenti',()=>{resetRecForm();runRecurring()});
   const linkHash=/^#\/collega\//.test(location.hash)?location.hash:'';  // letto prima che show() cambi l'indirizzo
   try{show(linkHash?'dati':(hashTab()||'dash'))}catch(err){bootFail(err);return}
-  $('boot').hidden=true;
+  $('boot').hidden=true;document.documentElement.classList.remove('booting');
   if(linkHash)step('link di collegamento',()=>takeLinkFromUrl(linkHash));
   step('aggiornamenti',renderUpdate);
   migratePdfs().catch(err=>logError(err,'allegati')).then(()=>{syncSt.lastAuto=Date.now();syncNow()});
