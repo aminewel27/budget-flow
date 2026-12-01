@@ -1,7 +1,9 @@
 {
-  "version": "2026.12.7",
+  "version": "2026.12.8",
   "date": "01/12/2026",
   "notes": [
-    "L'app si apre subito anche se la rete è lenta o blocca Google Fonts"
+    "Niente più blocchi quando aggiungi una spesa con la foto dello scontrino",
+    "Un doppio tocco su 'Aggiungi' non crea più spese doppie",
+    "Nuova sezione Dati → Diagnostica per segnalare eventuali problemi"
   ]
 }
