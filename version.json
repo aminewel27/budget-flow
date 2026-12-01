@@ -1,8 +1,10 @@
 {
-  "version": "2026.12.11",
+  "version": "2026.12.12",
   "date": "01/12/2026",
   "notes": [
-    "Nuova scheda Grafici: categorie, spesa accumulata, entrate e spese, risparmio, giorni della settimana e categorie mese per mese",
-    "Chi usa l'app per la prima volta può partire da zero con un tocco"
+    "Importa i movimenti dalla banca (Excel o CSV): categorie proposte da sole e niente doppioni",
+    "Categoria suggerita mentre scrivi la nota di una spesa",
+    "Obiettivi di risparmio con piano mensile, anche in Dashboard e nel file Excel",
+    "Niente più avviso 'Nessun backup' quando la sincronizzazione è attiva"
   ]
 }
