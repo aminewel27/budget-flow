@@ -136,6 +136,9 @@ label.f{display:grid;gap:6px;font-size:12.5px;font-weight:600;color:var(--muted)
   border-radius:var(--radius-sm);padding:12px 16px;font-size:13.5px}
 .banner span{flex:1;min-width:180px}
 .banner.upd,.banner.inst{background:var(--accent-soft)}
+.banner.warnB{background:var(--warn-soft)}
+.qrWrap{display:grid;place-items:center;background:#fff;border-radius:16px;padding:14px;margin:6px auto 12px;width:max-content;max-width:100%}
+.qrWrap svg{width:min(260px,70vw);height:auto;display:block}
 .boot{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;padding:24px}
 .boot[hidden]{display:none}
 .bootBox{max-width:440px;width:100%;display:grid;gap:10px;justify-items:center;text-align:center}
@@ -539,6 +542,11 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
 </header>
 
 <main>
+<div class="banner warnB" id="syncBanner" hidden>
+  <span><b>Questo dispositivo non è sincronizzato:</b> le spese che aggiungi qui restano solo qui e non compaiono sugli altri dispositivi.</span>
+  <button class="primary small" id="syncBannerGo">Collega ora</button>
+  <button class="ghost small" id="syncBannerLater">Più tardi</button>
+</div>
 <div class="banner inst" id="instBanner" hidden>
   <span id="instText"></span>
   <button class="primary small" id="instNow">Installa</button>
@@ -800,6 +808,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
       <p id="syncInfo" class="num"></p>
       <div class="row">
         <button class="primary" id="btnSyncNow">⟳ Sincronizza ora</button>
+        <button id="btnLinkDev">Collega un altro dispositivo</button>
         <button id="btnDisconnect">Scollega questo dispositivo</button>
       </div>
       <p class="muted" style="margin:12px 0 0">La sincronizzazione è automatica: le modifiche partono pochi secondi dopo averle fatte e gli altri dispositivi le ricevono entro circa 20 secondi mentre l'app è aperta (subito quando la riapri). Senza connessione le modifiche restano salvate sul dispositivo e partono da sole appena torna la rete.</p>
@@ -899,6 +908,23 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
   </div>
 </dialog>
 
+<dialog id="linkDlg" aria-labelledby="linkTitle">
+  <div class="sheet">
+    <h3 id="linkTitle">Collega un altro dispositivo</h3>
+    <ol class="steps">
+      <li>Sul telefono (o sull'altro computer) <b>inquadra questo codice</b> con la fotocamera e apri il link.</li>
+      <li>Budget Flow si apre con il token già inserito: scrivi la <b>stessa passphrase</b> e premi <b>Collega</b>.</li>
+      <li>Se ti chiede cosa fare con i dati già presenti, scegli <b>OK = unisci</b> per non perdere nulla.</li>
+    </ol>
+    <div class="qrWrap" id="linkQr"></div>
+    <p class="muted" style="text-align:center">⚠ Il codice contiene il tuo token: mostralo solo ai tuoi dispositivi. La passphrase non è inclusa.</p>
+    <div class="sheetBtns">
+      <button id="linkCopy">Copia il link</button>
+      <button class="primary" id="linkClose">Fatto</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="styleDlg" aria-labelledby="styleTitle">
   <div class="sheet">
     <h3 id="styleTitle">Personalizza categoria</h3>
@@ -937,7 +963,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.9';
+const APP_VERSION='2026.12.10';
 const SCHEMA=1;
 const KEY='budget_flow_download_ok_v1';      // dati (invariata: compatibile con le versioni precedenti)
 const SYNC_KEY='budget_flow_sync_v1';         // impostazioni di sincronizzazione: restano solo su questo dispositivo
@@ -1310,7 +1336,7 @@ function render(){
   try{renderSelects()}catch(err){logError(err,'menu categorie')}
   const safe=(fn,name)=>{try{fn()}catch(err){logError(err,'disegno '+name)}};
   safe(({dash:renderDash,cal:renderCalTab,budget:renderBudget,anno:renderAnnual,mov:renderMoves,dati:renderDati})[curTab],curTab);
-  safe(renderBackupBadge,'backup');safe(renderBanner,'avviso');safe(renderSync,'sincronizzazione');safe(renderInstall,'installazione');
+  safe(renderBackupBadge,'backup');safe(renderBanner,'avviso');safe(renderSyncHint,'avviso sincronizzazione');safe(renderSync,'sincronizzazione');safe(renderInstall,'installazione');
   if(keep){
     const el=[...$(keep.id).querySelectorAll('input,button,a')][keep.i];
     if(el){if(keep.v!=null&&el.tagName==='INPUT')el.value=keep.v;el.focus()}
@@ -2888,7 +2914,7 @@ async function connectSync(){
     if(!pdf)pdf=await gh('/gists',{method:'POST',token,body:{description:PDF_DESC,public:false,files:{'README.md':{content:README}}}});
     if(remote){
       const n=state.expenses.length+state.incomes.length;
-      if(n&&!confirm(`Nel cloud ci sono già dei dati (${remote.expenses?.length||0} spese).\n\nOK = unisci i ${n} movimenti di questo dispositivo a quelli del cloud\nAnnulla = usa solo i dati del cloud (quelli di questo dispositivo vengono sostituiti)`)){
+      if(n&&!confirm(`Nel cloud ci sono già dei dati (${remote.expenses?.length||0} spese).\n\nOK = UNISCI: tieni i ${n} movimenti di questo dispositivo e aggiungi quelli del cloud (consigliato)\nAnnulla = usa solo i dati del cloud (quelli di questo dispositivo vengono sostituiti)`)){
         state={...fromShared(remote),meta:{...state.meta,okIds:remote.okIds||[]}};persistLocal();
       }
     }
@@ -2995,8 +3021,8 @@ async function syncPdfs(force){
 }
 function renderSync(){
   const on=!!sync, b=$('syncBadge');
-  $('syncOff').hidden=on;$('syncOn').hidden=!on;b.hidden=!on;
-  if(!on)return;
+  $('syncOff').hidden=on;$('syncOn').hidden=!on;b.hidden=!on&&!isOnline;
+  if(!on){b.innerHTML='☁ ✗<span class="long"> non sincronizzato</span>';b.className='badge num warn';b.title='Questo dispositivo non è sincronizzato: tocca per collegarlo';return}
   const t=sync.lastSyncAt?new Date(sync.lastSyncAt).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'';
   const offline=syncSt.offline||navigator.onLine===false;
   let status;
@@ -3015,7 +3041,7 @@ function renderSync(){
 const on=(id,ev,fn)=>$(id).addEventListener(ev,fn);
 document.querySelector('.tabs').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b?.dataset.tab)show(b.dataset.tab)});
 on('backupBadge','click',()=>downloadJson(false));
-on('syncBadge','click',()=>syncNow(true));
+on('syncBadge','click',()=>{if(sync)syncNow(true);else{show('dati');$('syncCard').scrollIntoView({block:'start'});setTimeout(()=>$('syncToken').focus(),300)}});
 on('bannerDl','click',()=>downloadJson(false));
 on('bannerLater','click',()=>{local.snoozeUntil=Date.now()+3*864e5;writeJSON(LOCAL_KEY,local);renderBanner()});
 on('btnCsv','click',exportCsv);
@@ -3145,7 +3171,7 @@ window.addEventListener('storage',ev=>{
   if(ev.key===LOCAL_KEY)local=readJSON(LOCAL_KEY)||{};
 });
 const hashTab=()=>location.hash.replace(/^#\/?/,'');
-window.addEventListener('hashchange',()=>show(hashTab()));
+window.addEventListener('hashchange',()=>{if(/^#\/collega\//.test(location.hash)){if(state)takeLinkFromUrl();return}show(hashTab())});
 function autoSync(force){
   if(document.visibilityState!=='visible'||!state)return;
   if(runRecurring())render();
@@ -3339,6 +3365,50 @@ on('calDayList','click',ev=>{const it=ev.target.closest('button.item');if(it)ope
 on('calToday','click',()=>setSel(todayStr()));
 on('calAdd','click',()=>{const d=sel;show('dash');$('aDate').value=d;$('quickAdd').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>$('aAmount').focus({preventScroll:true}),350)});
 
+// ---------- Collegamento facile degli altri dispositivi ----------
+/* Sul dispositivo già collegato compare un codice QR con un link che contiene SOLO il token (nel "#",
+   che non viene mai inviato a nessun server). Aperto sul telefono, il token viene inserito da solo:
+   resta da scrivere la passphrase. */
+const QR_URL='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+const b64url=t=>btoa(t).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64url=t=>atob(t.replace(/-/g,'+').replace(/_/g,'/'));
+function linkUrl(){return location.origin+location.pathname+'#/collega/'+b64url(sync.token)}
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('Impossibile scaricare il generatore del codice QR: sei online?'));document.head.append(s)})}
+async function openLinkDialog(){
+  if(!sync)return;
+  if(!isOnline){alert('Per collegare il telefono apri Budget Flow dal suo indirizzo web (non dal file sul computer).');return}
+  $('linkQr').innerHTML='<span class="muted">Preparo il codice…</span>';$('linkDlg').showModal();
+  try{
+    if(typeof qrcode!=='function')await loadScript(QR_URL);
+    const q=qrcode(0,'M');q.addData(linkUrl());q.make();
+    $('linkQr').innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true});
+  }catch(err){$('linkQr').innerHTML=`<span class="muted">${esc(err.message)} Usa "Copia il link" e mandalo al telefono.</span>`}
+}
+on('btnLinkDev','click',openLinkDialog);
+on('linkClose','click',()=>$('linkDlg').close());
+on('linkDlg','click',ev=>{if(ev.target===$('linkDlg'))$('linkDlg').close()});
+on('linkCopy','click',async()=>{try{await navigator.clipboard.writeText(linkUrl());toast('Link copiato: mandalo a te stesso e aprilo sul telefono')}catch{prompt('Copia questo link:',linkUrl())}});
+// Arrivo da un link di collegamento: token inserito da solo
+function takeLinkFromUrl(hash=location.hash){
+  const m=hash.match(/^#\/collega\/([\w-]+)/);if(!m)return false;
+  history.replaceState(null,'','#/dati');   // il token non resta nell'indirizzo
+  let tok='';try{tok=unb64url(m[1])}catch{}
+  if(!/^(ghp_|github_pat_)[\w]+$/.test(tok)){toast('Link di collegamento non valido');return false}
+  if(sync){toast('Questo dispositivo è già collegato alla sincronizzazione');return false}
+  show('dati');$('syncToken').value=tok;
+  $('syncCard').scrollIntoView({block:'start'});setTimeout(()=>$('syncPass').focus(),300);
+  toast('Token inserito: scrivi la passphrase e premi Collega');
+  return true;
+}
+// Avviso sulla Dashboard e indicatore in alto quando il dispositivo non è collegato
+function renderSyncHint(){
+  const hasOwn=state.expenses.some(e=>!/^e\d+$/.test(e.id))||state.incomes.length>0;   // non solo i dati di esempio
+  const show=!sync&&isOnline&&hasOwn&&!(local.syncSnooze>Date.now());
+  $('syncBanner').hidden=!show;
+}
+on('syncBannerGo','click',()=>{show('dati');$('syncCard').scrollIntoView({block:'start'});setTimeout(()=>$('syncToken').focus(),300)});
+on('syncBannerLater','click',()=>{local.syncSnooze=Date.now()+3*864e5;writeJSON(LOCAL_KEY,local);renderSyncHint()});
+
 // ---------- Tema chiaro / scuro ----------
 const THEME_IC={auto:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
   light:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
@@ -3482,8 +3552,10 @@ $('bootCopy').addEventListener('click',async()=>{const t=diagReport().text+'\n\n
   step('aspetto',applyTheme);
   step('archivio persistente',()=>navigator.storage?.persist?.()?.catch?.(()=>{}));
   step('ricorrenti',()=>{resetRecForm();runRecurring()});
-  try{show(hashTab()||'dash')}catch(err){bootFail(err);return}
+  const linkHash=/^#\/collega\//.test(location.hash)?location.hash:'';  // letto prima che show() cambi l'indirizzo
+  try{show(linkHash?'dati':(hashTab()||'dash'))}catch(err){bootFail(err);return}
   $('boot').hidden=true;
+  if(linkHash)step('link di collegamento',()=>takeLinkFromUrl(linkHash));
   step('aggiornamenti',renderUpdate);
   migratePdfs().catch(err=>logError(err,'allegati')).then(()=>{syncSt.lastAuto=Date.now();syncNow()});
   setTimeout(()=>checkUpdate(),3000);

@@ -1,8 +1,8 @@
 {
-  "version": "2026.12.9",
+  "version": "2026.12.10",
   "date": "01/12/2026",
   "notes": [
-    "Avvio più robusto: schermata di caricamento e, in caso di problemi, il motivo esatto con 'Riprova'",
-    "Se il telefono è lento ad aprire i dati, l'app aspetta invece di mostrare errori o dati di esempio"
+    "Avviso chiaro quando un dispositivo NON è sincronizzato (in alto: ☁ ✗)",
+    "Nuovo: 'Collega un altro dispositivo' con codice QR, il telefono riceve il token da solo"
   ]
 }
