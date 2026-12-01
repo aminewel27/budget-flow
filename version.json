@@ -1,0 +1,9 @@
+{
+  "version": "2026.12.3",
+  "date": "01/12/2026",
+  "notes": [
+    "Sincronizzazione continua tra i dispositivi, anche dopo essere stati offline",
+    "Avviso automatico quando esce una nuova versione",
+    "Proiezione di fine mese e confronto con il mese prima più precisi"
+  ]
+}
