@@ -42,7 +42,8 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
-| **2026.12.12** | Importazione movimenti dalla banca, categoria suggerita, obiettivi di risparmio, avviso backup più intelligente |
+| **2026.12.13** | Blocco con PIN e impronta / Face ID; profili separati sullo stesso dispositivo |
+| 2026.12.12 | Importazione movimenti dalla banca, categoria suggerita, obiettivi di risparmio, avviso backup più intelligente |
 | 2026.12.11 | Scheda Grafici con 6 grafici interattivi; "Inizia da zero" per i nuovi utenti |
 | 2026.12.10 | Avviso "non sincronizzato" e collegamento del telefono con codice QR |
 | 2026.12.9 | Avvio protetto: schermata di caricamento, motivo esatto degli errori con "Riprova", mai dati di esempio al posto dei tuoi |

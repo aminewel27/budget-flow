@@ -1,10 +1,8 @@
 {
-  "version": "2026.12.12",
+  "version": "2026.12.13",
   "date": "01/12/2026",
   "notes": [
-    "Importa i movimenti dalla banca (Excel o CSV): categorie proposte da sole e niente doppioni",
-    "Categoria suggerita mentre scrivi la nota di una spesa",
-    "Obiettivi di risparmio con piano mensile, anche in Dashboard e nel file Excel",
-    "Niente più avviso 'Nessun backup' quando la sincronizzazione è attiva"
+    "Blocco dell'app con PIN e, dove disponibile, impronta digitale / Face ID",
+    "Profili separati per più persone sullo stesso dispositivo, ognuno con i suoi dati e il suo PIN"
   ]
 }

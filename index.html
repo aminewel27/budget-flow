@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- carattere caricato senza bloccare: se Google Fonts è lento o bloccato l'app si apre subito con il carattere di sistema -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
-<script>/* aspetto di questo dispositivo, applicato subito per evitare lampi */try{var L=JSON.parse(localStorage.getItem('budget_flow_local_v1')||'{}')||{},H=document.documentElement;if(L.theme==='light'||L.theme==='dark')H.dataset.theme=L.theme;if(L.scale)H.style.setProperty('--zoom',L.scale);if(L.density)H.dataset.density=L.density;if(L.motion)H.dataset.motion=L.motion;if(L.look){H.dataset.hero=L.look.hero||'';H.dataset.radius=L.look.radius||''}}catch(e){}</script>
+<script>/* aspetto di questo dispositivo, applicato subito per evitare lampi */try{var P=JSON.parse(localStorage.getItem('budget_flow_profiles_v1')||'null'),S=P&&P.cur&&P.cur!=='p0'?'_'+P.cur:'',L=JSON.parse(localStorage.getItem('budget_flow_local_v1'+S)||'{}')||{},H=document.documentElement;if(L.lock&&L.lock.hash)H.classList.add('lockPending');if(L.theme==='light'||L.theme==='dark')H.dataset.theme=L.theme;if(L.scale)H.style.setProperty('--zoom',L.scale);if(L.density)H.dataset.density=L.density;if(L.motion)H.dataset.motion=L.motion;if(L.look){H.dataset.hero=L.look.hero||'';H.dataset.radius=L.look.radius||''}}catch(e){}</script>
 <style>
 /* ================================================================
    Budget Flow — design system (tema chiaro e scuro)
@@ -139,6 +139,32 @@ label.f{display:grid;gap:6px;font-size:12.5px;font-weight:600;color:var(--muted)
 .banner.warnB{background:var(--warn-soft)}
 .qrWrap{display:grid;place-items:center;background:#fff;border-radius:16px;padding:14px;margin:6px auto 12px;width:max-content;max-width:100%}
 .qrWrap svg{width:min(260px,70vw);height:auto;display:block}
+.lockScr{position:fixed;inset:0;z-index:1000;background:var(--bg);display:grid;place-items:center;padding:24px 16px calc(24px + env(safe-area-inset-bottom));overflow:auto}
+.lockScr[hidden]{display:none}
+html.lockPending body>header,html.lockPending body>main,html.lockPending .tabs,html.lockPending .fab,html.lockedApp body>header,html.lockedApp body>main,html.lockedApp .tabs,html.lockedApp .fab{visibility:hidden}
+.lockBox{width:100%;max-width:320px;text-align:center}
+.lockBox .logo{width:56px;height:56px;border-radius:16px;margin:0 auto 10px;font-size:26px}
+.lockProf{color:var(--muted);font-size:14px;min-height:20px}
+.lockBox h2{margin:6px 0 14px;font-size:20px}
+.lockDots{display:flex;gap:12px;justify-content:center;min-height:16px}
+.lockDots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--border-strong)}
+.lockDots i.on{background:var(--accent);border-color:var(--accent)}
+.lockDots.shake{animation:shake .35s}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.lockMsg{min-height:20px;margin:10px 0;font-size:13.5px;color:var(--neg)}
+.lockMsg.info{color:var(--muted)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:6px auto 12px;max-width:280px}
+.pad button{height:64px;border-radius:50%;font-size:24px;font-weight:600;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow-sm);width:64px;margin:0 auto;padding:0}
+.pad button.fn{background:transparent;border:0;box-shadow:none;font-size:20px;color:var(--muted)}
+.pad button.fn.ok{color:var(--accent);font-size:15px;font-weight:700}
+.pad button:disabled{opacity:.35}
+.lockLinks{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.lockProfiles{display:grid;gap:8px;margin-top:12px}
+.lockProfiles button{display:flex;gap:10px;align-items:center;justify-content:flex-start;width:100%}
+.okLine{color:var(--pos);font-weight:600;margin:0 0 10px}
+.profRow{display:flex;gap:12px;align-items:center;padding:8px 0}
+.profRow .nm{flex:1;min-width:0}
+.profRow .nm b{display:block}
 .boot{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;padding:24px}
 .boot[hidden]{display:none}
 .bootBox{max-width:440px;width:100%;display:grid;gap:10px;justify-items:center;text-align:center}
@@ -244,7 +270,11 @@ dialog.wide{max-width:880px}
 .impMap{margin:0 0 12px;background:var(--surface-2);border-radius:var(--radius-sm);padding:10px 14px}
 .impMap summary{cursor:pointer;font-weight:600}
 .impMap .formGrid{margin-top:10px}
-.f.chk{flex-direction:row;align-items:center;gap:8px;display:flex}
+.f.chk{flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;display:flex;font-size:14px;color:var(--text)}
+.f.chk input{width:20px;height:20px;flex:none;margin:0;padding:0}
+#profBadge{display:inline-flex;gap:4px;align-items:center;padding:3px 8px 3px 3px}
+#profBadge .av{width:22px;height:22px;font-size:11px;border-radius:7px}
+@media(max-width:520px){#lockTop{display:none!important}#profBadge{padding:3px}}
 .impTools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
 .impList{max-height:min(48vh,560px);overflow:auto;border:1px solid var(--border);border-radius:var(--radius-sm)}
 .impRow{display:grid;grid-template-columns:22px 54px minmax(0,1fr) auto minmax(120px,190px);gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--border)}
@@ -578,6 +608,27 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
 <style id="userStyle"></style>
 </head>
 <body>
+<div id="lockScr" class="lockScr" hidden role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+  <div class="lockBox">
+    <div class="logo" aria-hidden="true">€</div>
+    <div class="lockProf" id="lockProf"></div>
+    <h2 id="lockTitle">Inserisci il PIN</h2>
+    <div class="lockDots" id="lockDots" aria-hidden="true"></div>
+    <p class="lockMsg" id="lockMsg" aria-live="assertive"></p>
+    <div class="pad" id="lockPad">
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button data-k="L" id="lockLeft" class="fn" aria-label="Impronta o Face ID"></button><button data-k="0">0</button><button data-k="B" class="fn" aria-label="Cancella">⌫</button>
+    </div>
+    <div class="lockLinks">
+      <button class="ghost small" id="lockSwitch" hidden>Cambia profilo</button>
+      <button class="ghost small" id="lockForgot">PIN dimenticato?</button>
+      <button class="ghost small" id="lockCancel" hidden>Annulla</button>
+    </div>
+    <div class="lockProfiles" id="lockProfiles" hidden></div>
+  </div>
+</div>
 <div id="boot" class="boot" role="status" aria-live="polite">
   <div class="bootBox">
     <div class="logo" aria-hidden="true">€</div>
@@ -605,6 +656,8 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
   <div class="brand"><div class="logo" aria-hidden="true">€</div><div><h1>Budget Flow</h1><div class="sub">Le tue finanze, semplici</div></div></div>
   <h2 class="pageTitle" id="pageTitle">Dashboard</h2>
   <div class="badges">
+    <button id="profBadge" class="badge" hidden title="Profilo in uso: tocca per cambiarlo"></button>
+    <button id="lockTop" class="iconBtn" hidden title="Blocca l'app adesso" aria-label="Blocca l'app"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
     <button id="syncBadge" class="badge num" hidden title="Sincronizza ora"></button>
     <button id="backupBadge" class="badge num" title="Scarica subito un backup JSON"></button>
     <button class="xlsTop xlsBtn" title="Scarica il file Excel completo" aria-label="Scarica Excel"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg><span>Excel</span></button>
@@ -901,6 +954,24 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
     </div>
     <input type="file" id="impFile" accept=".csv,.xlsx,.xls,.txt,.tsv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
   </div>
+  <div class="card" id="secCard">
+    <h3>Sicurezza: blocco dell'app</h3>
+    <p class="muted">Chiedi un PIN (o l'impronta / Face ID) ogni volta che apri Budget Flow su questo dispositivo, così chi prende in mano il telefono o il PC non vede le tue spese.</p>
+    <div id="lockOffBox"><button class="primary" id="lockSet">Attiva il blocco con PIN</button></div>
+    <div id="lockOnBox" hidden>
+      <p class="okLine">✓ Blocco attivo su questo dispositivo</p>
+      <div class="formGrid">
+        <label class="f">Blocca dopo<select id="lockTimeout"><option value="0">Subito, appena esci dall'app</option><option value="1">1 minuto</option><option value="5">5 minuti</option><option value="15">15 minuti</option><option value="60">1 ora</option></select></label>
+        <label class="f chk" id="lockBioWrap"><input type="checkbox" id="lockBio"> <span>Sblocca con impronta / Face ID</span></label>
+      </div>
+      <p class="muted" id="lockBioNote" style="font-size:12.5px"></p>
+      <div class="row"><button id="lockNow">Blocca adesso</button><button id="lockChange">Cambia PIN</button><button class="danger" id="lockOffBtn">Disattiva il blocco</button></div>
+    </div>
+    <h3 style="margin-top:22px">Profili</h3>
+    <p class="muted">Se più persone usano questo dispositivo, ognuna può avere il suo profilo: spese, sincronizzazione, aspetto e PIN restano separati. Imposta un PIN su ogni profilo che vuoi tenere privato.</p>
+    <div id="profList" class="list"></div>
+    <div class="row" style="margin-top:10px"><button class="primary" id="profNew">＋ Nuovo profilo</button><button id="profRen">Rinomina questo profilo</button><button class="danger" id="profDel">Elimina questo profilo</button></div>
+  </div>
   <div class="card" id="diagCard">
     <div class="cardHead"><h3>Diagnostica</h3><span class="muted" id="diagCount"></span></div>
     <p class="muted">Se l'app si blocca o qualcosa non funziona, qui trovi cosa è successo. Premi <b>Copia rapporto</b> e incollalo nel messaggio a chi ti aiuta: non contiene i tuoi dati né le tue spese.</p>
@@ -1157,11 +1228,19 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.12';
+const APP_VERSION='2026.12.13';
 const SCHEMA=1;
-const KEY='budget_flow_download_ok_v1';      // dati (invariata: compatibile con le versioni precedenti)
-const SYNC_KEY='budget_flow_sync_v1';         // impostazioni di sincronizzazione: restano solo su questo dispositivo
-const LOCAL_KEY='budget_flow_local_v1';       // preferenze di questo dispositivo
+// Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
+// Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
+const PROF_KEY='budget_flow_profiles_v1';
+const profiles=(()=>{let r=null;try{r=JSON.parse(localStorage.getItem(PROF_KEY))}catch{}
+  if(!r||!Array.isArray(r.list)||!r.list.length)r={list:[{id:'p0',name:'Principale'}],cur:'p0'};
+  if(!r.list.some(x=>x.id===r.cur))r.cur=r.list[0].id;return r})();
+const PROFILE=profiles.list.find(x=>x.id===profiles.cur), PSUF=PROFILE.id==='p0'?'':'_'+PROFILE.id;
+const KEY='budget_flow_download_ok_v1'+PSUF;      // dati (invariata: compatibile con le versioni precedenti)
+const SYNC_KEY='budget_flow_sync_v1'+PSUF;         // impostazioni di sincronizzazione: restano solo su questo dispositivo
+const LOCAL_KEY='budget_flow_local_v1'+PSUF;       // preferenze di questo dispositivo
+const DB_NAME='budget_flow'+PSUF;
 const MONTHS=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const NEW_CAT='__new__', ONLY_INC='__in__';
 const TABS=['dash','cal','graf','budget','anno','mov','dati'];
@@ -1332,7 +1411,7 @@ const tombstone=id=>{state.tomb[id]=now()};
 /* I dati stanno in IndexedDB (molto più capiente e veloce di localStorage, che ha un limite di ~5 MB).
    Le modifiche ravvicinate vengono raggruppate in un solo salvataggio; alla chiusura si salva subito. */
 let storageMode='idb', saveTimer=0, savePending=false;
-const bc=typeof BroadcastChannel!=='undefined'?new BroadcastChannel('budget_flow'):null;
+const bc=typeof BroadcastChannel!=='undefined'?new BroadcastChannel(DB_NAME):null;
 function persistLocal(){
   idxValid=false;savePending=true;
   clearTimeout(saveTimer);saveTimer=setTimeout(flushSave,150);
@@ -1388,7 +1467,7 @@ async function loadState(){
   const em=readJSON(EMERG_KEY);
   let recovered=false;
   if(em&&typeof em==='object'&&(!saved||(em.meta?.lastChangeAt||'')>=(saved.meta?.lastChangeAt||''))){saved=em;recovered=true}
-  state=normalize(saved&&typeof saved==='object'?saved:{expenses:structuredClone(INIT_EXP)});
+  state=normalize(saved&&typeof saved==='object'?saved:{expenses:PROFILE.id==='p0'?structuredClone(INIT_EXP):[]});
   pruneTombs();idxValid=false;
   if(recovered){savePending=true;await flushSave()}else if(em)clearEmergency();
 }
@@ -1412,7 +1491,7 @@ function replaceAll(src){
 const idb=(()=>{
   let p;
   const open=()=>p??=new Promise((res,rej)=>{
-    const r=indexedDB.open('budget_flow',2);
+    const r=indexedDB.open(DB_NAME,2);
     r.onupgradeneeded=()=>{const db=r.result;for(const n of['pdf','kv'])if(!db.objectStoreNames.contains(n))db.createObjectStore(n)};
     r.onsuccess=()=>{const db=r.result;db.onversionchange=()=>db.close();res(db)};
     r.onerror=()=>{p=null;rej(r.error)};
@@ -1884,6 +1963,7 @@ function diagReport(){
 }
 function renderDiag(){const r=diagReport();$('diagLog').textContent=r.text;$('diagCount').textContent=r.count?`${r.count} ${r.count===1?'errore':'errori'}`:'nessun errore'}
 function renderDati(){
+  renderSecurity();
   renderDiag();
   renderSuspects();renderStorage();renderLook();
   $('dataInfo').textContent=`Spese: ${state.expenses.length} · Entrate: ${state.incomes.length} · Ricorrenti: ${state.recurring.length} · Cedolini: ${Object.keys(state.payslips).length}`;
@@ -3753,6 +3833,197 @@ on('fab','click',()=>{show('dash');$('quickAdd').scrollIntoView({behavior:'smoot
 
 
 
+
+// ---------- Blocco dell'app (PIN e impronta / Face ID) ----------
+/* Il PIN non viene salvato: si conserva solo una sua impronta (PBKDF2 con sale). L'impronta digitale / Face ID usa
+   l'autenticazione del dispositivo (WebAuthn): l'app non vede né conserva dati biometrici. */
+const LK={mode:'',pin:'',first:'',locked:false,hiddenAt:0,onDone:null};
+const lockOn=()=>!!local.lock?.hash;
+const b64e=buf=>btoa(String.fromCharCode(...new Uint8Array(buf)));
+const b64d=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function pinHash(pin,salt){
+  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);
+  return b64e(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:b64d(salt),iterations:150000},k,256));
+}
+async function bioAvailable(){
+  try{return!!(window.PublicKeyCredential&&isSecureContext&&/^https?:$/.test(location.protocol)&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch{return false}
+}
+async function bioEnroll(){
+  const cred=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Budget Flow'},
+    user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'budget-flow-'+PROFILE.id,displayName:'Budget Flow · '+PROFILE.name},
+    pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+    authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000,attestation:'none'}});
+  return b64e(cred.rawId);
+}
+async function bioCheck(){
+  const a=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),
+    allowCredentials:[{type:'public-key',id:b64d(local.lock.bio),transports:['internal','hybrid']}],userVerification:'required',timeout:60000}});
+  const flags=new Uint8Array(a.response.authenticatorData)[32];
+  if(!(flags&4))throw new Error('verifica non riuscita');   // il dispositivo deve aver verificato la persona
+  return true;
+}
+const saveLocal=()=>writeJSON(LOCAL_KEY,local);
+function setInert(on){
+  for(const el of document.body.children)if(el.id!=='lockScr'&&el.id!=='toast'&&el.tagName!=='SCRIPT')el.inert=on;
+  document.documentElement.classList.toggle('lockedApp',on);
+}
+function lockUI(){
+  const L=LK,set=L.mode==='set1'||L.mode==='set2',len=set?6:(local.lock?.len||4);
+  $('lockProf').textContent=profiles.list.length>1?'Profilo: '+PROFILE.name:'';
+  $('lockTitle').textContent={unlock:'Inserisci il PIN',verify:'Inserisci il PIN attuale',set1:'Scegli un PIN (da 4 a 6 cifre)',set2:'Ripeti il PIN'}[L.mode];
+  $('lockDots').innerHTML=Array.from({length:set?Math.max(4,L.pin.length):len},(_,i)=>`<i class="${i<L.pin.length?'on':''}"></i>`).join('');
+  const left=$('lockLeft');
+  if(set){left.textContent='OK';left.className='fn ok';left.disabled=L.pin.length<4;left.setAttribute('aria-label','Conferma')}
+  else{left.innerHTML=local.lock?.bio&&L.mode==='unlock'?'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>':'';
+    left.className='fn';left.disabled=!(local.lock?.bio&&L.mode==='unlock');left.setAttribute('aria-label','Impronta o Face ID')}
+  $('lockSwitch').hidden=!(L.mode==='unlock'&&profiles.list.length>1);
+  $('lockForgot').hidden=L.mode!=='unlock';
+  $('lockCancel').hidden=L.mode==='unlock';
+  $('lockProfiles').hidden=true;
+}
+function lockMsg(t,info){$('lockMsg').textContent=t||'';$('lockMsg').classList.toggle('info',!!info)}
+function openLock(mode,onDone){
+  Object.assign(LK,{mode,pin:'',first:'',onDone:onDone||null});
+  if(mode==='unlock'){LK.locked=true;document.querySelectorAll('dialog[open]').forEach(d=>d.close());try{document.activeElement?.blur()}catch{}}
+  setInert(true);$('lockScr').hidden=false;document.documentElement.classList.remove('lockPending');
+  lockUI();lockMsg(mode==='unlock'?waitMsg():'',true);
+  if(mode==='unlock'&&local.lock?.bio&&!(local.lock.until>Date.now()))setTimeout(tryBio,250);
+}
+function closeLock(){
+  $('lockScr').hidden=true;LK.locked=false;LK.mode='';LK.pin='';setInert(false);lockMsg('');
+}
+const waitMsg=()=>local.lock?.until>Date.now()?`Troppi tentativi: riprova tra ${Math.ceil((local.lock.until-Date.now())/1000)} secondi`:'';
+async function tryBio(){
+  if(LK.mode!=='unlock'||!local.lock?.bio)return;
+  try{await bioCheck();local.lock.fails=0;saveLocal();closeLock();toast('Sbloccato')}
+  catch(err){if(err?.name!=='NotAllowedError'&&err?.name!=='AbortError')lockMsg('Impronta / Face ID non disponibile: usa il PIN');else lockMsg('Tocca il simbolo dell’impronta per riprovare, oppure usa il PIN',true)}
+}
+async function lockKey(k){
+  const L=LK,set=L.mode==='set1'||L.mode==='set2';
+  if(k==='B'){L.pin=L.pin.slice(0,-1);lockUI();return}
+  if(k==='L'){if(set){if(L.pin.length>=4)await lockSubmit()}else tryBio();return}
+  if(!/^\d$/.test(k))return;
+  if(L.mode==='unlock'&&local.lock.until>Date.now()){lockMsg(waitMsg());return}
+  if(L.pin.length>=(set?6:local.lock.len||8))return;
+  L.pin+=k;lockUI();lockMsg('');
+  if(!set&&L.pin.length===(local.lock.len||4))await lockSubmit();
+}
+async function lockSubmit(){
+  const L=LK,pin=L.pin;
+  if(L.mode==='set1'){L.first=pin;L.pin='';L.mode='set2';lockUI();lockMsg('');return}
+  if(L.mode==='set2'){
+    if(pin!==L.first){L.mode='set1';L.pin='';L.first='';lockUI();shake();lockMsg('I due PIN non coincidono: riprova');return}
+    const salt=b64e(crypto.getRandomValues(new Uint8Array(16)));
+    local.lock={...(local.lock||{}),hash:await pinHash(pin,salt),salt,len:pin.length,fails:0,until:0,timeout:local.lock?.timeout??1};
+    saveLocal();const done=L.onDone;closeLock();renderSecurity();toast('PIN impostato');done?.();return;
+  }
+  // unlock / verify
+  const ok=await pinHash(pin,local.lock.salt)===local.lock.hash;
+  if(ok){local.lock.fails=0;local.lock.until=0;saveLocal();const done=L.onDone;closeLock();done?.();return}
+  local.lock.fails=(local.lock.fails||0)+1;
+  if(local.lock.fails>=5)local.lock.until=Date.now()+Math.min(15*60e3,30e3*2**(local.lock.fails-5));
+  saveLocal();L.pin='';lockUI();shake();
+  lockMsg(local.lock.until>Date.now()?waitMsg():`PIN sbagliato${local.lock.fails>=3?` (tentativo ${local.lock.fails})`:''}`);
+}
+function shake(){const d=$('lockDots');d.classList.remove('shake');void d.offsetWidth;d.classList.add('shake');navigator.vibrate?.(120)}
+// Cancella i dati di un profilo su questo dispositivo (PIN dimenticato o profilo eliminato)
+async function wipeProfile(id){
+  const suf=id==='p0'?'':'_'+id;
+  for(const k of['budget_flow_download_ok_v1','budget_flow_sync_v1','budget_flow_local_v1'])
+    for(const kk of[k+suf,k+suf+'_pending'])try{localStorage.removeItem(kk)}catch{}
+  await new Promise(res=>{try{const r=indexedDB.deleteDatabase('budget_flow'+suf);r.onsuccess=r.onerror=r.onblocked=()=>res()}catch{res()}});
+}
+const reloadTo=tab=>{history.replaceState(null,'','#/'+tab);location.reload()};
+function switchProfile(id){
+  try{emergencySave()}catch{}
+  profiles.cur=id;writeJSON(PROF_KEY,profiles);
+  setTimeout(()=>reloadTo('dash'),60);
+}
+(()=>{
+  $('lockPad').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b&&!b.disabled)lockKey(b.dataset.k)});
+  document.addEventListener('keydown',ev=>{
+    if($('lockScr').hidden)return;
+    if(/^\d$/.test(ev.key))lockKey(ev.key);else if(ev.key==='Backspace')lockKey('B');else if(ev.key==='Enter')lockKey('L');else return;
+    ev.preventDefault();ev.stopImmediatePropagation();
+  },true);
+  $('lockCancel').addEventListener('click',()=>{closeLock();renderSecurity()});
+  $('lockSwitch').addEventListener('click',()=>{
+    const box=$('lockProfiles');box.hidden=!box.hidden;
+    box.innerHTML=profiles.list.filter(x=>x.id!==PROFILE.id).map(x=>`<button data-prof="${x.id}">${avatar(x.name,catColor(x.name),'sm')}${esc(x.name)}</button>`).join('');
+  });
+  $('lockProfiles').addEventListener('click',ev=>{const b=ev.target.closest('[data-prof]');if(b)switchProfile(b.dataset.prof)});
+  $('lockForgot').addEventListener('click',async()=>{
+    const synced=!!sync;
+    if(!confirm('Per sicurezza il PIN non si può recuperare.\n\nL’unico modo per rientrare è CANCELLARE i dati di '+(profiles.list.length>1?'questo profilo':'Budget Flow')+' su questo dispositivo.\n\n'
+      +(synced?'La sincronizzazione è attiva: dopo potrai recuperare tutto ricollegandoti con il token GitHub e la passphrase.':'⚠ La sincronizzazione NON è attiva: le spese salvate solo qui andranno perse (a meno che tu non abbia un file di backup).')+'\n\nVuoi cancellare e ricominciare?'))return;
+    if(!synced&&!confirm('Ultima conferma: cancellare definitivamente i dati di questo dispositivo?'))return;
+    await wipeProfile(PROFILE.id);reloadTo('dati');
+  });
+  // Uscendo dall'app il contenuto viene coperto subito (così non compare nell'elenco delle app recenti);
+  // al ritorno chiede il PIN se è passato il tempo scelto
+  document.addEventListener('visibilitychange',()=>{
+    if(!lockOn())return;
+    if(document.visibilityState==='hidden'){
+      if(LK.locked)return;LK.hiddenAt=Date.now();
+      if(LK.mode)closeLock();
+      if(+local.lock.timeout===0)openLock('unlock');else document.documentElement.classList.add('lockPending');
+    }else if(!LK.locked){
+      document.documentElement.classList.remove('lockPending');
+      if(LK.hiddenAt&&Date.now()-LK.hiddenAt>=(+local.lock.timeout||0)*60e3)openLock('unlock');
+    }
+  });
+  $('lockTop').addEventListener('click',()=>openLock('unlock'));
+  $('lockNow').addEventListener('click',()=>openLock('unlock'));
+  $('lockSet').addEventListener('click',()=>openLock('set1'));
+  $('lockChange').addEventListener('click',()=>openLock('verify',()=>openLock('set1')));
+  $('lockOffBtn').addEventListener('click',()=>openLock('verify',()=>{local.lock=null;saveLocal();renderSecurity();toast('Blocco disattivato')}));
+  $('lockTimeout').addEventListener('change',ev=>{local.lock.timeout=+ev.target.value;saveLocal();toast('Impostazione salvata')});
+  $('lockBio').addEventListener('change',async ev=>{
+    if(ev.target.checked){
+      try{local.lock.bio=await bioEnroll();saveLocal();toast('Impronta / Face ID attivati')}
+      catch(err){ev.target.checked=false;toast(err?.name==='NotAllowedError'?'Operazione annullata':'Impronta / Face ID non disponibili su questo dispositivo')}
+    }else{delete local.lock.bio;saveLocal();toast('Sblocco con impronta disattivato')}
+  });
+  // Profili
+  $('profBadge').addEventListener('click',()=>{show('dati');setTimeout(()=>$('secCard').scrollIntoView({block:'start',behavior:'smooth'}),50)});
+  $('profNew').addEventListener('click',()=>{
+    const name=(prompt('Nome del nuovo profilo (es. Sara):')||'').replace(/\s+/g,' ').trim().slice(0,30);if(!name)return;
+    if(profiles.list.some(x=>x.name.toLowerCase()===name.toLowerCase()))return toast('Esiste già un profilo con questo nome');
+    const id='p'+Date.now().toString(36);profiles.list.push({id,name});writeJSON(PROF_KEY,profiles);
+    if(confirm(`Profilo “${name}” creato. Aprirlo adesso?\n\nAl primo accesso l'app è vuota: ${name} potrà impostare il suo PIN in Dati → Sicurezza.`))switchProfile(id);else renderSecurity();
+  });
+  $('profRen').addEventListener('click',()=>{
+    const name=(prompt('Nuovo nome del profilo:',PROFILE.name)||'').replace(/\s+/g,' ').trim().slice(0,30);if(!name||name===PROFILE.name)return;
+    PROFILE.name=name;writeJSON(PROF_KEY,profiles);renderSecurity();toast('Profilo rinominato');
+  });
+  $('profDel').addEventListener('click',()=>{
+    if(PROFILE.id==='p0')return;
+    const go=async()=>{
+      if(!confirm(`Eliminare il profilo “${PROFILE.name}” e TUTTI i suoi dati da questo dispositivo?\n\n${sync?'I dati sincronizzati restano nel suo account GitHub.':'⚠ Non è sincronizzato: le sue spese andranno perse.'}`))return;
+      profiles.list=profiles.list.filter(x=>x.id!==PROFILE.id);profiles.cur='p0';writeJSON(PROF_KEY,profiles);
+      await wipeProfile(PROFILE.id);reloadTo('dati');
+    };
+    lockOn()?openLock('verify',go):go();
+  });
+  $('profList').addEventListener('click',ev=>{const b=ev.target.closest('[data-prof]');if(b)switchProfile(b.dataset.prof)});
+})();
+async function renderSecurity(){
+  const on=lockOn();
+  $('lockOffBox').hidden=on;$('lockOnBox').hidden=!on;$('lockTop').hidden=!on;
+  if(on){
+    $('lockTimeout').value=String(local.lock.timeout??1);
+    const av=await bioAvailable();
+    $('lockBio').checked=!!local.lock.bio;$('lockBio').disabled=!av&&!local.lock.bio;
+    $('lockBioNote').textContent=av?'Usa il sensore del dispositivo: Budget Flow non vede e non salva la tua impronta o il tuo volto.'
+      :location.protocol==='file:'?'L’impronta funziona quando l’app è aperta dal suo indirizzo web (o installata).':'Questo dispositivo o browser non offre l’impronta / Face ID per le app web: puoi usare il PIN.';
+  }
+  const multi=profiles.list.length>1;
+  $('profList').innerHTML=profiles.list.map(x=>`<div class="profRow">${avatar(x.name,catColor(x.name))}<div class="nm"><b>${esc(x.name)}</b><span class="muted" style="font-size:12.5px">${x.id===PROFILE.id?'In uso adesso':x.id==='p0'?'Profilo principale':''}</span></div>${x.id===PROFILE.id?'':`<button class="small" data-prof="${x.id}">Apri</button>`}</div>`).join('');
+  $('profDel').hidden=PROFILE.id==='p0';
+  $('profBadge').hidden=!multi;
+  if(multi){$('profBadge').innerHTML=`<span class="av sm" style="--c:${catColor(PROFILE.name)}" aria-hidden="true">${esc(PROFILE.name[0].toUpperCase())}</span><span class="long"> ${esc(PROFILE.name)}</span>`;document.title='Budget Flow · '+PROFILE.name}
+}
+
 // ---------- Categoria suggerita ----------
 const nrm=t=>String(t??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9&]+/g,' ').trim();
 const STOPW=new Set('pagamento pagam pag pos carta card del della delle dei ore presso the fattura bonifico sepa addebito accredito diretto sdd mastercard visa maestro debit credito operazione eur euro rif spa srl snc sas italia www com via data valuta disposizione favore ordinante beneficiario transazione acquisto contactless apple google pay con per nel tramite effettuato internet online mobile cod codice num numero'.split(' '));
@@ -4391,6 +4662,7 @@ function bootFail(err){
 $('bootRetry').addEventListener('click',()=>location.reload());
 $('bootCopy').addEventListener('click',async()=>{const t=diagReport().text+'\n\n'+$('bootErr').textContent;try{await navigator.clipboard.writeText(t);$('bootMsg').textContent='Rapporto copiato: incollalo nel messaggio.'}catch{$('bootErr').textContent=t}});
 (async()=>{
+  try{if(lockOn())openLock('unlock');else document.documentElement.classList.remove('lockPending');renderSecurity()}catch(err){logError(err,'blocco')}
   const slow=setTimeout(()=>{$('bootMsg').textContent='L\u2019archivio del browser risponde lentamente, attendi qualche secondo…'},3500);
   try{await loadState()}
   catch(err){clearTimeout(slow);bootFail(err);return}
