@@ -12,7 +12,8 @@
 <title>Budget Flow</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!-- carattere caricato senza bloccare: se Google Fonts è lento o bloccato l'app si apre subito con il carattere di sistema -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <script>/* aspetto di questo dispositivo, applicato subito per evitare lampi */try{var L=JSON.parse(localStorage.getItem('budget_flow_local_v1')||'{}')||{},H=document.documentElement;if(L.theme==='light'||L.theme==='dark')H.dataset.theme=L.theme;if(L.scale)H.style.setProperty('--zoom',L.scale);if(L.density)H.dataset.density=L.density;if(L.motion)H.dataset.motion=L.motion;if(L.look){H.dataset.hero=L.look.hero||'';H.dataset.radius=L.look.radius||''}}catch(e){}</script>
 <style>
 /* ================================================================
@@ -910,7 +911,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.6';
+const APP_VERSION='2026.12.7';
 const SCHEMA=1;
 const KEY='budget_flow_download_ok_v1';      // dati (invariata: compatibile con le versioni precedenti)
 const SYNC_KEY='budget_flow_sync_v1';         // impostazioni di sincronizzazione: restano solo su questo dispositivo

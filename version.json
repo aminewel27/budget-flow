@@ -1,8 +1,7 @@
 {
-  "version": "2026.12.6",
+  "version": "2026.12.7",
   "date": "01/12/2026",
   "notes": [
-    "Avviso 'Installa' in cima alla Dashboard: un tocco per installare l'app su Android e PC",
-    "Istruzioni di installazione per iPhone direttamente nell'app"
+    "L'app si apre subito anche se la rete è lenta o blocca Google Fonts"
   ]
 }
