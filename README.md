@@ -1,0 +1,50 @@
+# Budget Flow
+
+App gratuita per gestire spese, entrate, budget, scontrini e cedolini, su **PC, Android e iPhone**, con i dati sincronizzati e cifrati tra i dispositivi.
+
+**👉 Apri l'app: https://aminewel27.github.io/budget-flow/**
+
+![Codice QR per aprire l'app](guide/QR_app.png)
+
+## Installazione
+
+| Dispositivo | Come installarla |
+|---|---|
+| **Android** (Chrome) | Apri l'indirizzo → tocca **Installa** nel riquadro in cima, oppure ⋮ → **Aggiungi a schermata Home** → **Installa** |
+| **iPhone** (Safari) | Apri l'indirizzo → **Condividi** → **Aggiungi alla schermata Home** → **Aggiungi** |
+| **PC** (Chrome / Edge) | Apri l'indirizzo → icona **Installa** nella barra dell'indirizzo |
+
+Guide passo per passo: [Installazione completa](guide/Installazione.pdf) · [Installazione su Android](guide/Installazione_Android.pdf)
+
+## Cosa fa
+
+- Dashboard del mese con saldo, proiezione, grafico e calendario
+- Scheda **Calendario** con cursore per scorrere tra i giorni
+- Budget per categoria, categorie personalizzabili, spese ricorrenti
+- Foto degli scontrini lette sul dispositivo (gratis, la foto non esce dal telefono)
+- Cedolini PDF, export **Excel** completo con grafici, CSV, backup
+- Sincronizzazione automatica tra i dispositivi, anche dopo essere stati offline
+- Funziona offline, tema chiaro/scuro e aspetto personalizzabile
+
+## Dove sono i dati
+
+Il repository contiene **solo il programma**. I dati restano sui tuoi dispositivi e, se attivi la sincronizzazione, in un Gist segreto del tuo account GitHub **cifrati con la tua passphrase**: nessun altro può leggerli.
+
+## Aggiornare l'app
+
+1. Cambia il numero di versione in `index.html` (`APP_VERSION`) e in `version.json`.
+2. Carica i file modificati qui (Add file → Upload files → Commit changes).
+3. Dopo 1–2 minuti su ogni dispositivo compare **"Nuova versione disponibile → Aggiorna ora"**.
+
+Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIMI-AGGIORNAMENTI.txt)
+
+## Versioni
+
+| Versione | Novità |
+|---|---|
+| **2026.12.8** | Niente blocchi con le foto degli scontrini; protezione dal doppio tocco; sezione Diagnostica |
+| 2026.12.7 | L'app si apre subito anche con rete lenta o filtrata |
+| 2026.12.6 | Avviso "Installa" ben visibile in cima alla Dashboard |
+| 2026.12.5 | Pulsante Excel sempre visibile; Excel con indice, anni, budget, ricorrenti e cedolini |
+| 2026.12.4 | Scheda Calendario e cursore per scorrere i giorni |
+| 2026.12.3 | Prima pubblicazione: sincronizzazione continua, aggiornamenti automatici |
