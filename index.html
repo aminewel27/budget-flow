@@ -479,6 +479,19 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
   .calHead #calSum{flex-basis:100%}
   .dayPanel{padding:12px}
 }
+
+/* ---------- Excel ---------- */
+.xlsTop{height:38px;padding:0 12px;border-radius:12px;gap:6px;font-size:13px;color:#16A34A}
+.xlsTop svg.i{width:17px;height:17px}
+.xlsCard{border:1.5px solid color-mix(in srgb,#16A34A 35%,var(--border))}
+.xlsHead{display:flex;gap:14px;align-items:flex-start}
+.xlsHead .chip{flex:none;margin:0}
+.xlsHead h3{margin:2px 0 4px}
+.xlsList{margin:4px 0 14px;padding-left:20px;font-size:13px;columns:2;column-gap:28px}
+.xlsList li{margin-bottom:4px;break-inside:avoid}
+.xlsList b{color:var(--text)}
+@media(max-width:999px){.xlsTop{width:34px;height:34px;padding:0}.xlsTop span{display:none}}
+@media(max-width:760px){.xlsList{columns:1}}
 </style>
 <style id="userStyle"></style>
 </head>
@@ -499,6 +512,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
   <div class="badges">
     <button id="syncBadge" class="badge num" hidden title="Sincronizza ora"></button>
     <button id="backupBadge" class="badge num" title="Scarica subito un backup JSON"></button>
+    <button class="xlsTop xlsBtn" title="Scarica il file Excel completo" aria-label="Scarica Excel"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg><span>Excel</span></button>
     <button id="themeBtn" class="iconBtn" title="Tema chiaro / scuro" aria-label="Cambia tema"></button>
   </div>
 </header>
@@ -663,6 +677,8 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
       <button class="navBtn" id="prevY" aria-label="Anno precedente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
       <h2 id="yearLabel" class="num"></h2>
       <button class="navBtn" id="nextY" aria-label="Anno successivo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+      <div class="spacer"></div>
+      <button class="xlsBtn small" title="Scarica il riepilogo completo in Excel"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg>Scarica Excel</button>
     </div>
     <div class="tableWrap"><table id="annualTable" class="num"></table></div>
     <p class="muted" style="margin:10px 2px 0">Allega qui i cedolini PDF di ogni mese: restano inclusi nel backup e nella sincronizzazione. Clicca il nome di un mese per aprirlo nella Dashboard.</p>
@@ -679,6 +695,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
 <section id="mov" class="tab">
   <div class="card">
     <div class="row">
+      <button class="xlsBtn small" title="Scarica tutti i movimenti e i riepiloghi in Excel"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg>Excel</button>
       <input id="search" type="search" placeholder="Cerca per nota, categoria, data (gg/mm) o importo…" style="flex:2;min-width:180px" aria-label="Cerca movimenti">
       <select id="fCat" style="flex:1;min-width:150px" aria-label="Filtra"></select>
     </div>
@@ -689,6 +706,23 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
 
 <!-- ================= DATI ================= -->
 <section id="dati" class="tab">
+  <div class="card xlsCard">
+    <div class="xlsHead"><span class="chip" style="--c:#16A34A"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg></span><div><h3>Scarica i tuoi dati in Excel</h3>
+      <p class="muted">Un file .xlsx completo e interattivo con tutte le informazioni, mese per mese. Si apre con Excel, LibreOffice, Google Sheets e Numbers.</p></div></div>
+    <ul class="xlsList muted">
+      <li><b>Indice</b> con i collegamenti a tutti i fogli e i totali generali</li>
+      <li><b>Riepilogo</b> dei 12 mesi (scegli l'anno dal menu) con 3 grafici</li>
+      <li><b>Anni</b>: confronto anno per anno con grafico</li>
+      <li><b>Categorie</b> mese per mese, con mappa di colore e grafici</li>
+      <li><b>Budget</b>, <b>Ricorrenti</b>, <b>Stipendi</b> e <b>Cedolini</b></li>
+      <li><b>Movimenti</b>: tutte le spese ed entrate in una tabella con filtri</li>
+      <li><b>Un foglio per ogni mese</b> con elenco, stato del budget e grafico</li>
+    </ul>
+    <div class="row">
+      <button class="primary xlsBtn" id="btnExcel"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg>Scarica Excel completo</button>
+      <button id="btnCsv">Esporta CSV</button>
+    </div>
+  </div>
   <div class="card" id="verCard">
     <div class="cardHead"><h3>Versione e aggiornamenti</h3><span class="muted num" id="verLabel"></span></div>
     <p class="muted" id="verInfo"></p>
@@ -762,14 +796,6 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
       <button class="primary" id="btnJson2">Backup completo</button>
       <button id="btnJsonLight">Backup leggero (senza foto)</button>
       <button id="btnImport2">Importa backup</button>
-    </div>
-  </div>
-  <div class="card">
-    <h3>Esportazione</h3>
-    <p class="muted"><b>Excel</b>: file .xlsx con riepilogo annuale (scegli l'anno dal menu a tendina), spese per categoria e per mese, tutti i movimenti in tabelle filtrabili, un foglio per ogni mese e grafici che si aggiornano da soli. Si apre con Excel, LibreOffice, Google Sheets e Numbers. <b>CSV</b>: elenco semplice dei movimenti.</p>
-    <div class="row">
-      <button class="primary" id="btnExcel">Esporta Excel (.xlsx)</button>
-      <button id="btnCsv">Esporta CSV</button>
     </div>
   </div>
   <div class="card">
@@ -879,7 +905,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.4';
+const APP_VERSION='2026.12.5';
 const SCHEMA=1;
 const KEY='budget_flow_download_ok_v1';      // dati (invariata: compatibile con le versioni precedenti)
 const SYNC_KEY='budget_flow_sync_v1';         // impostazioni di sincronizzazione: restano solo su questo dispositivo
@@ -2124,11 +2150,11 @@ const XL={
 const xlCatColor=name=>{const c=catColor(name);if(c.startsWith('#'))return c.slice(1).toUpperCase();const m=c.match(/hsl\((\d+) (\d+)% (\d+)%\)/);return XL.hex(+m[1],+m[2],+m[3])};
 
 // Stili (indici in cellXfs)
-const XS={def:0,title:1,head:2,money:3,moneyT:4,date:5,pct:6,pctT:7,input:8,muted:9,labelT:10,int:11,moneyG:12,kpiL:13,kpiV:14,intT:15,sub:16,text:17};
+const XS={def:0,title:1,head:2,money:3,moneyT:4,date:5,pct:6,pctT:7,input:8,muted:9,labelT:10,int:11,moneyG:12,kpiL:13,kpiV:14,intT:15,sub:16,text:17,link:18};
 const XL_STYLES=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="4"><numFmt numFmtId="164" formatCode="#,##0.00\\ &quot;€&quot;"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/><numFmt numFmtId="166" formatCode="0.0%"/><numFmt numFmtId="167" formatCode="#,##0\\ &quot;€&quot;"/></numFmts>
-<fonts count="8">
+<fonts count="9">
 <font><sz val="11"/><color rgb="FF111827"/><name val="Calibri"/><family val="2"/></font>
 <font><b/><sz val="18"/><color rgb="FFB7871F"/><name val="Calibri"/><family val="2"/></font>
 <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>
@@ -2137,6 +2163,7 @@ const XL_STYLES=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <font><sz val="11"/><color rgb="FF15803D"/><name val="Calibri"/><family val="2"/></font>
 <font><b/><sz val="13"/><color rgb="FF111827"/><name val="Calibri"/><family val="2"/></font>
 <font><b/><sz val="12"/><color rgb="FF374151"/><name val="Calibri"/><family val="2"/></font>
+<font><u/><sz val="11"/><color rgb="FF2563EB"/><name val="Calibri"/><family val="2"/></font>
 </fonts>
 <fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
 <fill><patternFill patternType="solid"><fgColor rgb="FF1F2937"/><bgColor indexed="64"/></patternFill></fill>
@@ -2146,7 +2173,7 @@ const XL_STYLES=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <border><left style="medium"><color rgb="FFC79A2E"/></left><right style="medium"><color rgb="FFC79A2E"/></right><top style="medium"><color rgb="FFC79A2E"/></top><bottom style="medium"><color rgb="FFC79A2E"/></bottom><diagonal/></border>
 <border><left/><right/><top style="thin"><color rgb="FF9CA3AF"/></top><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="18">
+<cellXfs count="19">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 <xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
@@ -2165,6 +2192,7 @@ const XL_STYLES=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="1" fontId="3" fillId="4" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
 <xf numFmtId="0" fontId="7" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="8" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 <dxfs count="2"><dxf><font><b/><color rgb="FFB91C1C"/></font></dxf><dxf><font><b/><color rgb="FFB91C1C"/></font><fill><patternFill patternType="solid"><bgColor rgb="FFFEE2E2"/></patternFill></fill></dxf></dxfs>
@@ -2172,7 +2200,7 @@ const XL_STYLES=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 </styleSheet>`;
 
 class XSheet{
-  constructor(name,tab){this.name=name;this.tab=tab;this.rows=[];this.colW=[];this.merges=[];this.cf=[];this.dv=[];this.charts=[];this.tables=[];this.freeze=null;this.autoFilter=null;this.prio=1}
+  constructor(name,tab){this.name=name;this.tab=tab;this.links=[];this.rows=[];this.colW=[];this.merges=[];this.cf=[];this.dv=[];this.charts=[];this.tables=[];this.freeze=null;this.autoFilter=null;this.prio=1}
   set(c,r,v,s=0,f){(this.rows[r]??=[])[c]={v,s,f};return this}
   width(c,w){this.colW[c]=w;return this}
   cfRule(sqref,rule){this.cf.push(`<conditionalFormatting sqref="${sqref}">${rule.replace('PRIO',this.prio++)}</conditionalFormatting>`)}
@@ -2283,7 +2311,7 @@ async function buildXlsx(sheets){
       tableParts=`<tableParts count="${ids.length}">${ids.map(id=>`<tablePart r:id="rId${id}"/>`).join('')}</tableParts>`;
     }
     const xml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="${MAIN}" xmlns:r="${R}">${sh.tab?`<sheetPr><tabColor rgb="FF${sh.tab}"/></sheetPr>`:''}<sheetViews><sheetView${i===0?' tabSelected="1"':''} showGridLines="0" workbookViewId="0">${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${cols?`<cols>${cols}</cols>`:''}<sheetData>${rowsXml}</sheetData>${sh.autoFilter?`<autoFilter ref="${sh.autoFilter}"/>`:''}${sh.merges.length?`<mergeCells count="${sh.merges.length}">${sh.merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:''}${sh.cf.join('')}${sh.dv.length?`<dataValidations count="${sh.dv.length}">${sh.dv.join('')}</dataValidations>`:''}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/>${drawing}${tableParts}</worksheet>`;
+<worksheet xmlns="${MAIN}" xmlns:r="${R}">${sh.tab?`<sheetPr><tabColor rgb="FF${sh.tab}"/></sheetPr>`:''}<sheetViews><sheetView${i===0?' tabSelected="1"':''} showGridLines="0" workbookViewId="0">${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${cols?`<cols>${cols}</cols>`:''}<sheetData>${rowsXml}</sheetData>${sh.autoFilter?`<autoFilter ref="${sh.autoFilter}"/>`:''}${sh.merges.length?`<mergeCells count="${sh.merges.length}">${sh.merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:''}${sh.cf.join('')}${sh.dv.length?`<dataValidations count="${sh.dv.length}">${sh.dv.join('')}</dataValidations>`:''}${sh.links.length?`<hyperlinks>${sh.links.map(l=>`<hyperlink ref="${l.ref}" location="${XL.esc(l.loc)}" display="${XL.esc(l.text)}"/>`).join('')}</hyperlinks>`:''}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/>${drawing}${tableParts}</worksheet>`;
     files.push([`xl/worksheets/sheet${i+1}.xml`,xml]);
     ct.push([`/xl/worksheets/sheet${i+1}.xml`,'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml']);
     if(rels.length)files.push([`xl/worksheets/_rels/sheet${i+1}.xml.rels`,`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`]);
@@ -2303,8 +2331,11 @@ async function buildXlsx(sheets){
 }
 
 // --- Contenuto del file ---
+let xlsBusy=false;
 async function exportExcel(){
-  const btn=$('btnExcel');btn.disabled=true;btn.textContent='Preparazione…';
+  if(xlsBusy)return;xlsBusy=true;
+  const btns=[...document.querySelectorAll('.xlsBtn')];btns.forEach(b=>b.disabled=true);
+  toast('Preparo il file Excel…');
   try{
     const MS=MONTHS.map(n=>n.slice(0,3));
     const keyOf=d=>d.slice(0,7);
@@ -2319,6 +2350,7 @@ async function exportExcel(){
     const SL=Math.max(500,salRows.length+300), srng=c=>`Stipendi!$${c}$2:$${c}$${SL}`;
     const sumBy=(arr,f)=>round2(arr.filter(f).reduce((s,e)=>s+e.amount,0));
     const sheets=[];
+    const IX=new XSheet('Indice','111827');sheets.push(IX);   // compilato alla fine, quando tutti i fogli esistono
 
     // ---------- 1. Riepilogo (interattivo: scegli l'anno) ----------
     const R=new XSheet('Riepilogo','C79A2E');sheets.push(R);
@@ -2410,6 +2442,66 @@ async function exportExcel(){
         cats.map((cat,i)=>({name:cat,ref:`Categorie!$B$${5+i}:$M$${5+i}`,cache:monthByCat[i],color:colors[i]})),{stacked:true})});
     }
 
+    // ---------- 2b. Anni ----------
+    const AN=new XSheet('Anni','0EA5E9');sheets.splice(2,0,AN);
+    [8,15,15,15,15,15,12,12,17].forEach((w,c)=>AN.width(c,w));
+    AN.set(0,0,'Confronto anno per anno',XS.title);
+    AN.set(0,1,'Tutti gli importi sono formule calcolate dai fogli Movimenti e Stipendi.',XS.muted);
+    ['Anno','Stipendi','Altre entrate','Entrate totali','Spese','Risparmio','% risparmio','N. spese','Media spese mensile'].forEach((h,c)=>AN.set(c,3,h,XS.head));
+    const ac={E:[],F:[],G:[]};
+    years.forEach((yy,i)=>{
+      const r=4+i, rr=r+1;
+      const sal=round2(Object.entries(state.salary).filter(([k])=>k.startsWith(yy+'-')).reduce((t,[,v])=>t+v,0));
+      const inc=sumBy(state.incomes,e=>e.date.startsWith(yy+'-')), sp=sumBy(state.expenses,e=>e.date.startsWith(yy+'-'));
+      const tot=round2(sal+inc), bal=round2(tot-sp), n=state.expenses.filter(e=>e.date.startsWith(yy+'-')).length;
+      const months=new Set(state.expenses.filter(e=>e.date.startsWith(yy+'-')).map(e=>e.date.slice(0,7))).size;
+      AN.set(0,r,yy,XS.int);
+      AN.set(1,r,sal,XS.money,`SUMIFS(${srng('D')},${srng('A')},A${rr})`);
+      AN.set(2,r,inc,XS.money,`SUMIFS(${rng('H')},${rng('B')},A${rr},${rng('D')},"Entrata")`);
+      AN.set(3,r,tot,XS.money,`B${rr}+C${rr}`);
+      AN.set(4,r,sp,XS.money,`SUMIFS(${rng('H')},${rng('B')},A${rr},${rng('D')},"Spesa")`);
+      AN.set(5,r,bal,XS.money,`D${rr}-E${rr}`);
+      AN.set(6,r,tot>0?bal/tot:'',XS.pct,`IF(D${rr}>0,F${rr}/D${rr},"")`);
+      AN.set(7,r,n,XS.int,`COUNTIFS(${rng('B')},A${rr},${rng('D')},"Spesa")`);
+      AN.set(8,r,months?round2(sp/months):0,XS.money);
+      ac.E.push(tot);ac.F.push(sp);ac.G.push(bal);
+    });
+    const at=4+years.length;
+    AN.set(0,at,'Totale',XS.labelT);
+    ['B','C','D','E','F'].forEach((L2,i)=>AN.set(1+i,at,round2(AN.rows.slice(4,at).reduce((t,r)=>t+(+r[1+i].v||0),0)),XS.moneyT,`SUM(${L2}5:${L2}${at})`));
+    AN.set(6,at,'',XS.pctT,`IF(D${at+1}>0,F${at+1}/D${at+1},"")`).set(7,at,state.expenses.length,XS.intT,`SUM(H5:H${at})`).set(8,at,'',XS.labelT);
+    AN.cfRule(`F5:F${at+1}`,'<cfRule type="cellIs" dxfId="0" priority="PRIO" operator="lessThan"><formula>0</formula></cfRule>');
+    AN.freeze={r:4};
+    if(years.length){
+      const ycat={ref:`Anni!$A$5:$A$${4+years.length}`,cache:years.map(String)};
+      AN.charts.push({from:[0,at+3],to:[9,at+22],xml:XC.bar('Entrate, spese e risparmio per anno',ycat,[
+        {name:'Entrate totali',ref:`Anni!$D$5:$D$${4+years.length}`,cache:ac.E,color:'22C55E'},
+        {name:'Spese',ref:`Anni!$E$5:$E$${4+years.length}`,cache:ac.F,color:'E8B84B'},
+        {name:'Risparmio',ref:`Anni!$F$5:$F$${4+years.length}`,cache:ac.G,color:'2563EB'}])});
+    }
+
+    // ---------- 2c. Budget ----------
+    const BU=new XSheet('Budget','F59E0B');sheets.push(BU);
+    const cmK=todayStr().slice(0,7), last12=[...Array(12)].map((_,i)=>{const d=new Date();d.setMonth(d.getMonth()-i);return isoDate(d).slice(0,7)});
+    [28,15,17,12,19,16].forEach((w,c)=>BU.width(c,w));
+    BU.set(0,0,'Budget mensili per categoria',XS.title);
+    BU.set(0,1,`Speso nel mese in corso (${MONTHS[+cmK.slice(5)-1]} ${cmK.slice(0,4)}) e negli ultimi 12 mesi.`,XS.muted);
+    ['Categoria','Budget mensile','Speso questo mese','% usato','Media ultimi 12 mesi','Mesi oltre budget'].forEach((h,c)=>BU.set(c,3,h,XS.head));
+    const bcats=[...state.cats].sort((a,b2)=>(state.budgets[b2]?1:0)-(state.budgets[a]?1:0)||a.localeCompare(b2,'it'));
+    bcats.forEach((c,i)=>{
+      const r=4+i, rr=r+1, b=state.budgets[c]||0;
+      const cur=sumBy(state.expenses,e=>e.category===c&&e.date.startsWith(cmK));
+      const per=last12.map(k=>sumBy(state.expenses,e=>e.category===c&&e.date.startsWith(k)));
+      BU.set(0,r,c,XS.text);if(b)BU.set(1,r,b,XS.money);
+      BU.set(2,r,cur,XS.money).set(3,r,b?cur/b:'',XS.pct,`IF(B${rr}>0,C${rr}/B${rr},"")`);
+      BU.set(4,r,round2(per.reduce((t,v)=>t+v,0)/12),XS.money).set(5,r,b?per.filter(v=>v>b).length:'',XS.int);
+    });
+    const bt=4+bcats.length;
+    BU.set(0,bt,'Totale',XS.labelT).set(1,bt,sum(Object.values(state.budgets)),XS.moneyT,`SUM(B5:B${bt})`).set(2,bt,0,XS.moneyT,`SUM(C5:C${bt})`).set(3,bt,'',XS.pctT,`IF(B${bt+1}>0,C${bt+1}/B${bt+1},"")`).set(4,bt,0,XS.moneyT,`SUM(E5:E${bt})`).set(5,bt,'',XS.labelT);
+    BU.cfRule(`D5:D${bt+1}`,'<cfRule type="cellIs" dxfId="1" priority="PRIO" operator="greaterThan"><formula>1</formula></cfRule>');
+    BU.cfRule(`D5:D${bt}`,'<cfRule type="dataBar" priority="PRIO"><dataBar><cfvo type="num" val="0"/><cfvo type="num" val="1"/><color rgb="FFE8B84B"/></dataBar></cfRule>');
+    BU.freeze={r:4};
+
     // ---------- 3. Movimenti (tabella filtrabile) ----------
     const MV=new XSheet('Movimenti','16A34A');sheets.push(MV);
     const mh=['Data','Anno','Mese','Tipo','Categoria','Nota','Ricorrente','Importo','Foto scontrino'];
@@ -2424,6 +2516,18 @@ async function exportExcel(){
     MV.tables.push({name:'TabMovimenti',ref:`A1:I${mvEnd}`,columns:mh});
     MV.freeze={r:1};
 
+    // ---------- 3b. Ricorrenti ----------
+    const RC=new XSheet('Ricorrenti','A855F7');sheets.push(RC);
+    const rh=['Descrizione','Categoria','Importo','Giorno','Dal mese','Fino al mese','Costo annuo'];
+    [28,26,13,8,11,13,14].forEach((w,c)=>RC.width(c,w));
+    rh.forEach((h,c)=>RC.set(c,0,h,XS.head));
+    const recs=[...state.recurring].sort((a,b2)=>a.day-b2.day);
+    recs.forEach((r,i)=>{const rr=i+2;RC.set(0,i+1,r.note||r.category).set(1,i+1,r.category).set(2,i+1,r.amount,XS.money).set(3,i+1,r.day,XS.int)
+      .set(4,i+1,itYm(r.start)).set(5,i+1,r.end?itYm(r.end):'—').set(6,i+1,round2(r.amount*12),XS.money,`C${rr}*12`)});
+    RC.tables.push({name:'TabRicorrenti',ref:`A1:G${Math.max(2,recs.length+1)}`,columns:rh});
+    RC.freeze={r:1};
+    RC.set(8,0,recs.length?`Totale ricorrenti al mese: ${euro(sumBy(recs,()=>true))}`:'Nessuna spesa ricorrente impostata.',XS.muted);
+
     // ---------- 4. Stipendi ----------
     const ST=new XSheet('Stipendi','9333EA');sheets.push(ST);
     const sh2=['Anno','Mese','Nome mese','Stipendio'];
@@ -2433,6 +2537,17 @@ async function exportExcel(){
     ST.tables.push({name:'TabStipendi',ref:`A1:D${Math.max(2,salRows.length+1)}`,columns:sh2});
     ST.freeze={r:1};
     ST.set(5,0,'Puoi aggiungere qui gli stipendi mancanti: il Riepilogo li somma da solo.',XS.muted);
+
+    // ---------- 4b. Cedolini ----------
+    const CE=new XSheet('Cedolini','64748B');sheets.push(CE);
+    const ch=['Anno','Mese','File','Dimensione (KB)','Aggiunto il'];
+    [8,12,36,15,14].forEach((w,c)=>CE.width(c,w));
+    ch.forEach((h,c)=>CE.set(c,0,h,XS.head));
+    const pays=Object.entries(state.payslips).sort(([a],[b2])=>a.localeCompare(b2));
+    pays.forEach(([k,pp],i)=>{const[yy,mm]=k.split('-').map(Number);CE.set(0,i+1,yy,XS.int).set(1,i+1,MONTHS[mm-1]).set(2,i+1,pp.name)
+      .set(3,i+1,Math.max(1,Math.round((pp.size||0)/1024)),XS.int).set(4,i+1,pp.addedAt?new Date(pp.addedAt).toLocaleDateString('it-IT'):'')});
+    CE.tables.push({name:'TabCedolini',ref:`A1:E${Math.max(2,pays.length+1)}`,columns:ch});
+    CE.set(6,0,'I PDF dei cedolini sono nell\u2019app (scheda Anno) e nel backup completo.',XS.muted);
 
     // ---------- 5. Un foglio per ogni mese ----------
     const monthKeys=[...new Set([...moves.map(e=>keyOf(e.date)),...Object.keys(state.salary)])].sort().reverse();
@@ -2479,11 +2594,32 @@ async function exportExcel(){
       S.freeze={r:10};
     }
 
+    // ---------- 0. Indice con i collegamenti ----------
+    const dates=moves.map(e=>e.date);
+    [30,70].forEach((w,c)=>IX.width(c,w));
+    IX.set(0,0,'Budget Flow — i tuoi dati',XS.title);
+    IX.set(0,1,`Creato il ${new Date().toLocaleDateString('it-IT')} con Budget Flow ${APP_VERSION}. Clicca il nome di un foglio per aprirlo.`,XS.muted);
+    const allE=sumBy(state.expenses,()=>true), allI=round2(sumBy(state.incomes,()=>true)+Object.values(state.salary).reduce((t,v)=>t+v,0));
+    [['Periodo',dates.length?`dal ${itDate(dates[0])} al ${itDate(dates[dates.length-1])}`:'—'],
+     ['Movimenti registrati',`${state.expenses.length} spese · ${state.incomes.length} entrate`],
+     ['Totale spese',euro(allE)],['Totale entrate (stipendi compresi)',euro(allI)],['Risparmio complessivo',euro(allI-allE)]]
+      .forEach(([l,v],i)=>IX.set(0,3+i,l,XS.kpiL).set(1,3+i,v,XS.sub));
+    IX.set(0,9,'Foglio',XS.head).set(1,9,'Cosa contiene',XS.head);
+    const DESC={Riepilogo:'I 12 mesi dell\u2019anno scelto (menu nella cella gialla) con entrate, spese, saldo e 3 grafici',
+      Anni:'Confronto anno per anno con grafico',Categorie:'Spese di ogni categoria mese per mese, mappa di colore e grafici',
+      Budget:'Budget mensili, speso nel mese e negli ultimi 12 mesi',Movimenti:'Tutte le spese ed entrate, con filtri su ogni colonna',
+      Ricorrenti:'Mutuo, affitto, abbonamenti e altre spese automatiche',Stipendi:'Lo stipendio di ogni mese',Cedolini:'Elenco dei cedolini PDF allegati'};
+    sheets.slice(1).forEach((sh,i)=>{
+      const r=10+i;
+      IX.set(0,r,sh.name,XS.link).set(1,r,DESC[sh.name]||'Movimenti, totali, stato del budget e grafico del mese');
+      IX.links.push({ref:XL.ref(0,r),loc:`${XL.q(sh.name)}!A1`,text:sh.name});
+    });
+
     const blob=await buildXlsx(sheets);
     download(`budget_${todayStr()}.xlsx`,blob,blob.type);
-    toast(`Excel creato: riepilogo, categorie, movimenti e ${monthKeys.length} fogli mensili`);
+    toast(`Excel scaricato: ${sheets.length} fogli (${monthKeys.length} mensili)`);
   }catch(err){console.error(err);alert('Esportazione non riuscita: '+err.message)}
-  finally{btn.disabled=false;btn.textContent='Esporta Excel (.xlsx)'}
+  finally{xlsBusy=false;btns.forEach(b=>b.disabled=false)}
 }
 
 function resetAll(){
@@ -2769,7 +2905,7 @@ on('syncBadge','click',()=>syncNow(true));
 on('bannerDl','click',()=>downloadJson(false));
 on('bannerLater','click',()=>{local.snoozeUntil=Date.now()+3*864e5;writeJSON(LOCAL_KEY,local);renderBanner()});
 on('btnCsv','click',exportCsv);
-on('btnExcel','click',exportExcel);
+document.addEventListener('click',ev=>{if(ev.target.closest('.xlsBtn'))exportExcel()});
 on('btnJson2','click',()=>downloadJson(false));
 on('btnJsonLight','click',()=>downloadJson(true));
 on('btnFree','click',freeSpace);

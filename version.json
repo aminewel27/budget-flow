@@ -1,8 +1,8 @@
 {
-  "version": "2026.12.4",
+  "version": "2026.12.5",
   "date": "01/12/2026",
   "notes": [
-    "Nuova scheda Calendario con spese, entrate e ricorrenti in arrivo",
-    "Cursore per scorrere tra i giorni (anche col dito, le frecce e la rotellina)"
+    "Pulsante Excel sempre visibile in alto e nelle schede Movimenti, Anno e Dati",
+    "File Excel più completo: indice con collegamenti, anni, budget, ricorrenti e cedolini"
   ]
 }
