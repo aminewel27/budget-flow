@@ -274,6 +274,33 @@ html.booting body>main,html.lockPending body>header,html.lockPending body>main,h
 .chart rect.prev{fill:var(--surface-3);opacity:1}
 .chart line.avg{stroke:var(--muted);stroke-dasharray:4 4;stroke-width:1}
 .chart text{fill:var(--muted);font-size:9px;font-family:inherit}
+.todayCard{padding:16px 20px}
+.tcTop{display:flex;gap:14px;align-items:center}
+.tcTxt{display:grid}
+.tcTxt b{font-size:26px;line-height:1.15;letter-spacing:-.01em}
+.tcTxt b.pos{color:var(--pos)}.tcTxt b.neg{color:var(--neg)}
+.tcBar{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin:12px 0 8px}
+.tcBar i{display:block;height:100%;border-radius:99px;background:var(--pos);transition:width .4s}
+.tcBar.over i{background:var(--neg)}
+.tcInfo{margin:0;font-size:13px}
+.askCard{padding:14px 16px}
+.askRow{display:flex;gap:8px}
+.askRow input{flex:1;min-width:0}
+.askEx{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.askEx button{font-size:12.5px;padding:5px 10px;border-radius:99px;background:var(--surface-2);border:0;box-shadow:none;color:var(--muted);font-weight:500}
+.askEx button:hover{color:var(--text)}
+.askBox{background:var(--accent-soft);border-radius:var(--radius-sm);padding:14px 16px;margin:12px 0 4px}
+.askBox .ans{font-size:17px;font-weight:600;line-height:1.4;margin:0 0 6px}
+.askBox .ans b{color:var(--accent)}
+.askBox .cmp{font-size:13px;margin:0 0 8px}
+.askBox .chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px}
+.askBox .chips span{background:var(--surface);border-radius:99px;padding:3px 9px;color:var(--muted)}
+.askBox .chips button{font-size:12px;padding:3px 9px;border-radius:99px}
+.askBars{display:grid;gap:4px;margin:10px 0 6px}
+.askBars div{display:grid;grid-template-columns:minmax(70px,auto) 1fr auto;gap:8px;align-items:center;font-size:12.5px}
+.askBars i{display:block;height:8px;border-radius:99px;background:var(--accent);min-width:2px}
+.abBox{border-top:1px solid var(--border);margin-top:16px;padding-top:14px}
+.abBox h4{margin:0 0 4px;font-size:15px}
 dialog.wide{max-width:880px}
 .impMap{margin:0 0 12px;background:var(--surface-2);border-radius:var(--radius-sm);padding:10px 14px}
 .impMap summary{cursor:pointer;font-weight:600}
@@ -694,6 +721,11 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
   <button class="primary small" id="updNow">Aggiorna ora</button>
   <button class="ghost small" id="updLater">Più tardi</button>
 </div>
+<div class="banner" id="abBanner" hidden>
+  <span id="abBannerText">È ora del backup automatico: il browser chiede il permesso di scrivere nella cartella.</span>
+  <button class="primary small" id="abBannerGo">Salva il backup</button>
+  <button class="ghost small" id="abBannerLater">Più tardi</button>
+</div>
 <div class="banner" id="backupBanner" hidden>
   <span id="bannerText"></span>
   <button class="primary small" id="bannerDl">Scarica ora</button>
@@ -717,6 +749,14 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
     <div class="gauge" id="gauge" role="progressbar" aria-label="Quota delle entrate spesa" aria-valuemin="0" aria-valuemax="100"><i style="width:0%"></i></div>
     <div class="muted num" id="gaugeCaption"></div>
   </div>
+  <div class="card todayCard" id="todayCard" hidden>
+    <div class="tcTop">
+      <span class="chip" id="tcChip" style="--c:var(--pos)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 7.5a6.5 6.5 0 1 0 0 9"/><path d="M4.5 10.5h9M4.5 13.5h9"/></svg></span>
+      <div class="tcTxt"><span class="muted" id="tcLabel">Oggi puoi spendere ancora</span><b class="num" id="tcVal"></b></div>
+    </div>
+    <div class="tcBar" id="tcBarWrap" role="progressbar" aria-label="Quota di oggi usata" aria-valuemin="0" aria-valuemax="100"><i id="tcBar"></i></div>
+    <p class="muted tcInfo" id="tcInfo"></p>
+  </div>
   <div class="kpis">
     <div class="card kpi"><span class="chip" style="--c:var(--neg)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 17-8.5-8.5-5 5L2 7"/><path d="M16 17h6v-6"/></svg></span><span class="muted">Spese del mese</span><b class="num money" id="tot"></b></div>
     <div class="card kpi"><span class="chip" style="--c:var(--accent-2)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><span class="muted">Media al giorno (variabili)</span><b class="num" id="avgDay"></b></div>
@@ -732,10 +772,11 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
         <button id="kInc" class="inc" aria-pressed="false">Entrata</button>
       </div>
       <span class="scanBtns">
+        <button id="btnBill" class="small" title="Carica una bolletta in PDF: leggo importo, scadenza e fornitore"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h4"/></svg>Bolletta PDF</button>
         <button id="btnCam" class="small" title="Scatta una foto dello scontrino (fotocamera del telefono o webcam del computer)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>Scatta foto</button>
         <button id="btnUpload" class="small" title="Carica una foto dello scontrino dalla galleria o dal computer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></svg>Carica foto</button>
       </span>
-      <span class="muted dropHint">o trascina / incolla (Ctrl+V) la foto di uno scontrino</span>
+      <span class="muted dropHint">o trascina / incolla (Ctrl+V) la foto di uno scontrino o una bolletta PDF</span>
     </div>
     <div class="formGrid">
       <input id="aAmount" inputmode="decimal" placeholder="Importo € (es. 12,50)" class="num" aria-label="Importo" autocomplete="off">
@@ -751,6 +792,18 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
     <div class="sheetBtns"><button class="primary" id="btnAdd">Aggiungi spesa</button></div>
   </div>
 
+  <div class="card askCard">
+    <form id="askForm" class="askRow" role="search">
+      <input id="askQ" type="search" placeholder="Chiedi, es. quanto ho speso al bar quest'anno?" aria-label="Fai una domanda sulle tue spese" autocomplete="off" enterkeyhint="search">
+      <button class="primary" type="submit">Chiedi</button>
+    </form>
+    <div class="askEx" id="askEx">
+      <button type="button" data-ask="quanto ho speso questo mese?">Quanto ho speso questo mese?</button>
+      <button type="button" data-ask="dove ho speso di più quest'anno?">Dove ho speso di più quest'anno?</button>
+      <button type="button" data-ask="spesa più cara del mese scorso">Spesa più cara del mese scorso</button>
+      <button type="button" data-ask="quanto ho risparmiato quest'anno?">Quanto ho risparmiato quest'anno?</button>
+    </div>
+  </div>
   <div class="card">
     <div class="cardHead"><h3>Andamento giornaliero</h3><button class="small" data-goto-tab="graf">Tutti i grafici</button></div>
     <div id="chart" class="chart"></div>
@@ -925,10 +978,11 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
   <div class="card">
     <div class="row">
       <button class="xlsBtn small" title="Scarica tutti i movimenti e i riepiloghi in Excel"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg>Excel</button>
-      <input id="search" type="search" placeholder="Cerca per nota, categoria, data (gg/mm) o importo…" style="flex:2;min-width:180px" aria-label="Cerca movimenti">
+      <input id="search" type="search" placeholder="Cerca o chiedi, es. spese Amazon di ottobre" style="flex:2;min-width:180px" aria-label="Cerca movimenti">
       <select id="fCat" style="flex:1;min-width:150px" aria-label="Filtra"></select>
       <button class="small" id="btnBank2" title="Importa i movimenti dall'estratto conto della banca">Importa dalla banca</button>
     </div>
+    <div id="askBox" class="askBox" hidden aria-live="polite"></div>
     <div class="muted num" id="movSummary" style="margin:10px 2px" aria-live="polite"></div>
     <div id="moves" class="list"></div>
   </div>
@@ -1060,6 +1114,16 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
       <button class="primary" id="btnJson2">Backup completo</button>
       <button id="btnJsonLight">Backup leggero (senza foto)</button>
       <button id="btnImport2">Importa backup</button>
+    </div>
+    <div class="abBox" id="abBox">
+      <h4>Backup automatico in una cartella</h4>
+      <p class="muted" id="abInfo"></p>
+      <div class="row" id="abBtns">
+        <button class="primary" id="abPick">Scegli la cartella</button>
+        <select id="abFreq" aria-label="Ogni quanto" style="width:auto"><option value="d">Ogni giorno</option><option value="w" selected>Ogni settimana</option></select>
+        <button id="abNow" hidden>Fai il backup adesso</button>
+        <button class="danger" id="abOff" hidden>Disattiva</button>
+      </div>
     </div>
   </div>
   <div class="card">
@@ -1217,6 +1281,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
 <button class="fab" id="fab" aria-label="Aggiungi un movimento"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 <div id="toast" role="status" aria-live="polite"></div>
 <input id="pdfPicker" type="file" accept="application/pdf" hidden>
+<input id="billPicker" type="file" accept="application/pdf,.pdf" hidden>
 <input id="scanPicker" type="file" accept="image/*" hidden>
 <input id="camPicker" type="file" accept="image/*" capture="environment" hidden>
 <input id="eCamPicker" type="file" accept="image/*" capture="environment" hidden>
@@ -1236,7 +1301,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.14';
+const APP_VERSION='2026.12.15';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -1372,7 +1437,7 @@ function normalize(src){
   const uid=id=>{id=String(id||'');if(!id||seen.has(id))id=newId();seen.add(id);return id};
   const list=(arr,fn)=>(Array.isArray(arr)?arr:[]).filter(x=>x&&typeof x==='object').map(fn).filter(Boolean);
   const receipt=r=>r&&typeof r==='object'&&/^img_[\w-]+$/.test(r.fid)
-    ?{receipt:{fid:r.fid,size:num(r.size),...(typeof r.data==='string'&&r.data.startsWith('data:image/')?{data:r.data}:{})}}:{};
+    ?{receipt:{fid:r.fid,size:num(r.size),...(r.pdf?{pdf:1}:{}),...(typeof r.data==='string'&&(r.data.startsWith('data:image/')||r.data.startsWith('data:application/pdf'))?{data:r.data}:{})}}:{};
   // "...rest" conserva i campi aggiunti da versioni future dell'app: una versione vecchia non li cancella
   const expenses=list(s.expenses,({rec,receipt:rc,...e})=>DATE_RE.test(e.date)&&Number.isFinite(+e.amount)
     ?{...e,id:uid(e.id),date:e.date,amount:round2(+e.amount),category:String(e.category||'Altro'),note:String(e.note||''),u:num(e.u),
@@ -1691,7 +1756,7 @@ function renderDash(){
   else{vp.textContent='—';vp.className='num'}
   vp.parentElement.title=isCurrent?`Spese dal 1 al ${el} di questo mese contro lo stesso periodo del mese prima`:'Spese del mese contro il mese prima';
 
-  renderChart(avg);renderCalendar();renderDay();renderCats();renderDashGoals();
+  renderChart(avg);renderCalendar();renderDay();renderCats();renderDashGoals();renderToday();
 }
 
 function renderChart(avg){
@@ -1860,12 +1925,16 @@ function renderYearCompare(){
 const MOV_PAGE=150;let movLimit=MOV_PAGE;
 function renderMoves(){
   const q=$('search').value.toLowerCase().trim(), fc=$('fCat').value, global=q||fc;
+  const ask=q&&!fc?parseAsk(q):null;
+  $('askBox').hidden=!ask;
   const match=e=>!q||e.date.includes(q)||itDate(e.date).includes(q)||(e.category||'').toLowerCase().includes(q)
     ||e.note.toLowerCase().includes(q)||numIn(e.amount).includes(q.replace('.',','));
-  const exp=fc===ONLY_INC?[]:(global?state.expenses:expMonth()).filter(e=>(!fc||e.category===fc)&&match(e));
-  const inc=fc&&fc!==ONLY_INC?[]:(global?state.incomes:incMonth()).filter(match);
+  let exp,inc;
+  if(ask)({exp,inc}=renderAsk(ask));
+  else{exp=fc===ONLY_INC?[]:(global?state.expenses:expMonth()).filter(e=>(!fc||e.category===fc)&&match(e));
+    inc=fc&&fc!==ONLY_INC?[]:(global?state.incomes:incMonth()).filter(match)}
   const arr=[...inc.map(e=>({e,inc:true})),...exp.map(e=>({e,inc:false}))].sort((a,b)=>byDateDesc(a.e,b.e));
-  $('movSummary').textContent=(global?'Ricerca in tutto l’archivio: ':MONTHS[m-1]+' '+y+': ')
+  $('movSummary').textContent=(ask?'Movimenti trovati: ':global?'Ricerca in tutto l’archivio: ':MONTHS[m-1]+' '+y+': ')
     +arr.length+(arr.length===1?' movimento':' movimenti')+' · spese '+euro(sum(exp))+(inc.length?' · entrate '+euro(sum(inc)):'');
   if(!arr.length){$('moves').innerHTML='<div class="empty">Nessun movimento trovato.</div>';return}
   const sub=new Map();for(const{e,inc:i}of arr)if(!i)sub.set(e.date,(sub.get(e.date)||0)+e.amount);
@@ -1935,13 +2004,13 @@ async function freeSpace(){
 }
 async function recompressPhotos(){
   const[mx]=PHOTO_Q[pref('photo')];
-  const list=state.expenses.filter(e=>e.receipt);
+  const list=state.expenses.filter(e=>e.receipt&&!e.receipt.pdf);
   if(!list.length){toast('Non ci sono foto da ottimizzare');return}
   if(!confirm(`Ricomprimere le foto salvate su questo dispositivo con la qualità "${({low:'Risparmio',normal:'Normale',high:'Alta'})[pref('photo')]}" (lato lungo ${mx} px)?\nLe foto più leggere vengono lasciate come sono.`))return;
   const btn=$('btnRecompress');btn.disabled=true;let saved=0,done=0;
   for(const e of list){
     btn.textContent=`Ottimizzazione… ${++done}/${list.length}`;
-    const r=e.receipt, data=r.data||await idb.get(r.fid).catch(()=>null);if(!data)continue;
+    const r=e.receipt, data=r.data||await idb.get(r.fid).catch(()=>null);if(!data||isPdfData(data))continue;
     try{
       const blob=dataURLtoBlob(data,imgMime(data,'image/jpeg'));
       const out=await compressImage(blob);
@@ -1971,7 +2040,7 @@ function diagReport(){
 }
 function renderDiag(){const r=diagReport();$('diagLog').textContent=r.text;$('diagCount').textContent=r.count?`${r.count} ${r.count===1?'errore':'errori'}`:'nessun errore'}
 function renderDati(){
-  renderSecurity();
+  renderSecurity();renderAutoBackup();
   renderDiag();
   renderSuspects();renderStorage();renderLook();
   $('dataInfo').textContent=`Spese: ${state.expenses.length} · Entrate: ${state.incomes.length} · Ricorrenti: ${state.recurring.length} · Cedolini: ${Object.keys(state.payslips).length}`;
@@ -2145,7 +2214,7 @@ async function addQuickInner(){
   if(kind==='expenses'){
     e.category=$('aCat').value;
     if(pendingReceipt){
-      const r={fid:`img_${e.id}_${Date.now()}`,size:pendingReceipt.size};
+      const r={fid:`img_${e.id}_${Date.now()}`,size:pendingReceipt.size,...(pendingReceipt.pdf?{pdf:1}:{})};
       try{await idb.put(r.fid,pendingReceipt.data)}catch{r.data=pendingReceipt.data}   // se l'archivio non risponde, la foto resta nei dati
       e.receipt=r;clearPendingReceipt();
     }
@@ -2273,6 +2342,7 @@ async function openAttachment(p,type,what){
       data=await pdfData(p);
     }
     if(!data)throw new Error(sync?`Il file non è ancora stato caricato dal dispositivo su cui l\u2019hai aggiunto: aprilo lì e attendi la sincronizzazione.`:'Il file non è presente su questo dispositivo.');
+    if(isPdfData(data))type='application/pdf';
     const url=URL.createObjectURL(dataURLtoBlob(data,type.startsWith('image/')?imgMime(data,type):type)); // solo tipi immagine/PDF: niente HTML/script
     if(w)w.location.href=url;else window.open(url,'_blank');
     setTimeout(()=>URL.revokeObjectURL(url),60000);
@@ -2488,8 +2558,9 @@ async function renderEditReceipt(e){
   $('eRecAdd').innerHTML='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></svg>'+(r?'Sostituisci':'Carica');$('eRecRemove').hidden=!r;
   img.hidden=!r;img.removeAttribute('src');
   if(!r){$('eRecTitle').textContent='Nessuna foto dello scontrino';$('eRecMsg').textContent='';return}
-  $('eRecTitle').textContent='📎 Foto dello scontrino';
-  $('eRecMsg').textContent=`${Math.max(1,Math.round(r.size/1024))} KB · tocca la miniatura per vederla`;
+  $('eRecTitle').textContent=r.pdf?'📄 Bolletta / documento PDF':'📎 Foto dello scontrino';
+  $('eRecMsg').textContent=`${Math.max(1,Math.round(r.size/1024))} KB · tocca la miniatura per ${r.pdf?'aprirlo':'vederla'}`;
+  if(r.pdf){img.src=PDF_ICON;return}
   const data=await pdfData(r);
   if($('eId').value!==e.id)return;
   // finché la foto non è su questo dispositivo, al suo posto un'icona di download
@@ -4036,6 +4107,301 @@ async function renderSecurity(){
   if(multi){$('profBadge').innerHTML=`<span class="av sm" style="--c:${catColor(PROFILE.name)}" aria-hidden="true">${esc(PROFILE.name[0].toUpperCase())}</span><span class="long"> ${esc(PROFILE.name)}</span>`;document.title='Budget Flow · '+PROFILE.name}
 }
 
+
+// ---------- Oggi puoi spendere ----------
+/* Quota del giorno = (entrate del mese − spese già fatte − spese già previste − ricorrenti in arrivo − risparmio
+   per gli obiettivi) ÷ giorni che restano, oggi compreso. Senza entrate si usa il totale dei budget per categoria. */
+function dailyAllowance(){
+  const t=new Date(),Y=t.getFullYear(),M=t.getMonth()+1,dim=new Date(Y,M,0).getDate(),d=t.getDate(),today=todayStr(),cur=today.slice(0,7);
+  let base=gInc(Y,M),src='entrate',exps=expMonth(Y,M);
+  const budTot=round2(Object.values(state.budgets).reduce((a,b)=>a+b,0));
+  if(!base&&budTot){base=budTot;src='budget';exps=exps.filter(e=>e.category in state.budgets)}
+  if(!base)return null;
+  const spentBefore=round2(exps.reduce((a,e)=>e.date<today?a+e.amount:a,0));
+  const spentToday=round2(exps.reduce((a,e)=>e.date===today?a+e.amount:a,0));
+  const planned=round2(exps.reduce((a,e)=>e.date>today?a+e.amount:a,0));
+  const upcoming=round2(state.recurring.filter(r=>r.start<=cur&&(!r.end||r.end>=cur)&&(src==='entrate'||r.category in state.budgets)).reduce((a,r)=>{
+    const date=`${cur}-${pad(Math.min(r.day,dim))}`;return date>today&&!state.tomb[`r_${r.id}_${cur}`]?a+r.amount:a},0));
+  let goals=0;
+  if(src==='entrate')for(const g of state.goals){
+    if(!g.deadline)continue;const{rest}=goalInfo(g);if(rest<=0)continue;
+    const[dy,dm]=g.deadline.split('-').map(Number),n=(dy-Y)*12+(dm-M)+1;if(n<1)continue;
+    const thisMonth=state.goalMoves.reduce((a,mv)=>mv.goal===g.id&&mv.date.startsWith(cur)?a+mv.amount:a,0);
+    goals+=Math.max(0,Math.ceil((rest+thisMonth)/n)-thisMonth);
+  }
+  goals=round2(goals);
+  const avail=round2(base-spentBefore-planned-upcoming-goals),daysLeft=dim-d+1;
+  const perDay=round2(avail/daysLeft),left=round2(perDay-spentToday);
+  const tomorrow=daysLeft>1?round2((avail-spentToday)/(daysLeft-1)):null;
+  return{src,base,perDay,left,spentToday,planned,upcoming,goals,avail,daysLeft,tomorrow};
+}
+function renderToday(){
+  const card=$('todayCard'),t=new Date(),isCur=y===t.getFullYear()&&m===t.getMonth()+1;
+  card.hidden=!isCur;if(!isCur)return;
+  const a=dailyAllowance(),lbl=$('tcLabel'),val=$('tcVal'),info=$('tcInfo'),bar=$('tcBarWrap');
+  if(!a){lbl.textContent='Quanto puoi spendere oggi?';val.textContent='—';val.className='num';bar.hidden=true;
+    info.textContent='Inserisci lo stipendio del mese (qui sopra) o un budget per categoria: ti dirò ogni giorno quanto puoi spendere.';return}
+  bar.hidden=a.avail<=0;
+  const used=a.perDay>0?Math.min(100,a.spentToday/a.perDay*100):100;
+  $('tcBar').style.width=used.toFixed(1)+'%';bar.classList.toggle('over',a.left<0);bar.setAttribute('aria-valuenow',Math.round(used));
+  $('tcChip').style.setProperty('--c',a.left<0||a.avail<=0?'var(--neg)':'var(--pos)');
+  const parts=[];
+  if(a.planned)parts.push(`spese già previste ${euro(a.planned)}`);
+  if(a.upcoming)parts.push(`ricorrenti in arrivo ${euro(a.upcoming)}`);
+  if(a.goals)parts.push(`risparmio per gli obiettivi ${euro(a.goals)}`);
+  const kept=parts.length?` Ho già tenuto da parte: ${parts.join(', ')}.`:'';
+  const base=a.src==='budget'?' Calcolato sui budget delle categorie.':'';
+  if(a.avail<=0){
+    lbl.textContent='Questo mese hai già usato tutto il disponibile';val.textContent=euro(a.avail);val.className='num neg';
+    info.textContent=`Mancano ${a.daysLeft} ${a.daysLeft===1?'giorno':'giorni'} alla fine del mese.${kept}${base}`;
+  }else if(a.left>=0){
+    lbl.textContent=a.spentToday?'Oggi puoi spendere ancora':'Oggi puoi spendere';val.textContent=euro(a.left);val.className='num pos';
+    info.textContent=`Quota di oggi ${euro(a.perDay)}${a.spentToday?`, già spesi ${euro(a.spentToday)}`:''} · ${a.daysLeft} ${a.daysLeft===1?'giorno':'giorni'} alla fine del mese.${kept}${base}`;
+  }else{
+    lbl.textContent='Oggi hai superato la quota di';val.textContent=euro(-a.left);val.className='num neg';
+    info.textContent=`Quota di oggi ${euro(a.perDay)}, spesi ${euro(a.spentToday)}.${a.tomorrow!=null?` Da domani la quota scende a ${euro(Math.max(0,a.tomorrow))} al giorno.`:''}${kept}${base}`;
+  }
+}
+
+// ---------- Domande in italiano ----------
+const MESI_IT=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+const NUM_IT={un:1,uno:1,una:1,due:2,tre:3,quattro:4,cinque:5,sei:6,sette:7,otto:8,nove:9,dieci:10,undici:11,dodici:12};
+const ASK_STOP=new Set(('quanto quanti quante ho hai abbiamo ha speso spesa spese spendo spendere spend in al alla allo ai agli alle nel nella nei negli nelle per di del della dei degli delle da dal dalla dai dall il lo la i gli le un una uno e ed o a ad tra fra con su sul sulla mio mia miei mie cosa dove quale quali qual che chi volte volta totale media mediamente piu meno quest questo questa questi anno anni mese mesi settimana settimane giorno giorni oggi ieri ultimo ultimi ultima ultime scorso scorsa sempre fino come mi ci ne c tutto tutti tutte soldi euro mostra mostrami elenca elenco dimmi vorrei sapere categoria categorie entrate entrata guadagnato guadagni incassato incassi ricevuto risparmiato risparmio risparmi cara caro care cari alta alto alte massima massimo grande grandi maggiore numero fatto fatte avuto sono stato stata movimenti movimento pagato pagati pagate corrente andato andata andati andate stato stati comprato comprata comprati acquistato acquistati preso presi uscito usciti mangiato bevuto fare fatti '+MESI_IT.join(' ')+' '+Object.keys(NUM_IT).join(' ')).split(' '));
+function parseAsk(raw){
+  const q=nrm(raw);if(!q)return null;
+  const W=q.split(' '),T=new Date(),today=todayStr(),Y0=T.getFullYear(),M0=T.getMonth()+1;
+  const has=re=>re.test(q);
+  let from='',to=today,plabel='',structured=has(/\b(quanto|quanti|quante|quale|qual|dove|media|mediamente|totale|risparmiat|guadagnat|incassat|piu car|piu alt|massim)/);
+  const dISO=dt=>isoDate(dt);
+  const monthRange=(Y,M)=>[`${Y}-${pad(M)}-01`,dISO(new Date(Y,M,0))];
+  const per=(f,t,l)=>{from=f;to=t;plabel=l;structured=true};
+  let mt;
+  if(mt=q.match(/\bdal? (\d{1,2}[\/.\-]\d{1,2}(?:[\/.\-]\d{2,4})?) al? (\d{1,2}[\/.\-]\d{1,2}(?:[\/.\-]\d{2,4})?)/)||raw.match(/\bdal? (\d{1,2}[\/.\-]\d{1,2}(?:[\/.\-]\d{2,4})?) al? (\d{1,2}[\/.\-]\d{1,2}(?:[\/.\-]\d{2,4})?)/i)){
+    const fx=t=>parseBankDate(/\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}/.test(t)?t:t+'/'+Y0);const a=fx(mt[1]),b=fx(mt[2]);if(a&&b)per(a,b,`dal ${itDate(a)} al ${itDate(b)}`);
+  }
+  if(!plabel){
+    const yr=(q.match(/\b(19|20)\d{2}\b/)||[])[0];
+    const ms=[];W.forEach(w=>{const i=MESI_IT.indexOf(w);if(i>=0)ms.push(i+1)});
+    const lastOcc=M=>M>M0?Y0-1:Y0;
+    if(ms.length>=2){const Ya=yr?+yr:lastOcc(ms[0]),Yb=yr?+yr:(ms[1]>=ms[0]?Ya:Ya+1);per(monthRange(Ya,ms[0])[0],monthRange(Yb,ms[1])[1],`da ${MESI_IT[ms[0]-1]} a ${MESI_IT[ms[1]-1]} ${Yb}`)}
+    else if(ms.length===1&&has(/\b(da|dal|dall) /)&&has(new RegExp('\\bda[l]? '+MESI_IT[ms[0]-1]))){const Ya=yr?+yr:lastOcc(ms[0]);per(monthRange(Ya,ms[0])[0],today,`da ${MESI_IT[ms[0]-1]} ${Ya} a oggi`)}
+    else if(ms.length===1){const Ya=yr?+yr:lastOcc(ms[0]);const[a,b]=monthRange(Ya,ms[0]);per(a,b,`a ${MESI_IT[ms[0]-1]} ${Ya}`)}
+    else if(yr)per(`${yr}-01-01`,`${yr}-12-31`,+yr===Y0?'quest\u2019anno':'nel '+yr);
+    else if(mt=q.match(/\bultim[ioae] ?(\d+|un|uno|una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|undici|dodici)? ?(giorni|giorno|settimane|settimana|mesi|mese|anni|anno)\b/)){
+      const n=mt[1]?(+mt[1]||NUM_IT[mt[1]]||1):1,u=mt[2],dt=new Date(T);
+      if(u.startsWith('giorn'))dt.setDate(dt.getDate()-n+1);else if(u.startsWith('settiman'))dt.setDate(dt.getDate()-7*n+1);else if(u.startsWith('mes'))dt.setMonth(dt.getMonth()-n);else dt.setFullYear(dt.getFullYear()-n);
+      const un={giorn:['giorno','giorni'],settiman:['settimana','settimane'],mes:['mese','mesi'],ann:['anno','anni']}[u.replace(/^(giorn|settiman|mes|ann).*/,'$1')];
+      per(dISO(dt),today,n===1?`nell\u2019ultim${un[0]==='settimana'?'a':'o'} ${un[0]}`:`negli ultimi ${n} ${un[1]}`.replace('ultimi '+n+' settimane','ultime '+n+' settimane'));
+    }
+    else if(has(/\boggi\b/))per(today,today,'oggi');
+    else if(has(/\bieri\b/)){const dt=new Date(T);dt.setDate(dt.getDate()-1);per(dISO(dt),dISO(dt),'ieri')}
+    else if(has(/\b(settimana scorsa|scorsa settimana)\b/)){const dt=new Date(T);dt.setDate(dt.getDate()-((dt.getDay()+6)%7)-7);const e=new Date(dt);e.setDate(e.getDate()+6);per(dISO(dt),dISO(e),'la settimana scorsa')}
+    else if(has(/\b(questa settimana|settimana)\b/)){const dt=new Date(T);dt.setDate(dt.getDate()-((dt.getDay()+6)%7));per(dISO(dt),today,'questa settimana')}
+    else if(has(/\b(mese scorso|scorso mese)\b/)){const d=new Date(Y0,M0-2,1);const[a,b]=monthRange(d.getFullYear(),d.getMonth()+1);per(a,b,`a ${MESI_IT[d.getMonth()]} ${d.getFullYear()}`)}
+    else if(has(/\b(questo mese|mese corrente|mese)\b/))per(`${Y0}-${pad(M0)}-01`,today,'questo mese');
+    else if(has(/\b(anno scorso|scorso anno)\b/))per(`${Y0-1}-01-01`,`${Y0-1}-12-31`,'l\u2019anno scorso');
+    else if(has(/\b(quest anno|questo anno|anno)\b/))per(`${Y0}-01-01`,today,'quest\u2019anno');
+    else if(has(/\b(sempre|da sempre|in tutto)\b/))structured=true;
+  }
+  const kind=has(/\brisparmi/)?'save':has(/\b(entrat|guadagn|incass|ricevut|stipend)/)?'inc':'exp';
+  const op=has(/\bquante volte|\bquanti |\bquante (spese|volte)|\bnumero\b/)?'count':has(/\b(media|mediamente|in media)\b/)?'avg':has(/\b(piu car|piu alt|massim|piu grand|spesa maggiore|piu costos)/)?'max':has(/\b(dove|in cosa|per cosa|categori|di piu)\b/)?'top':'sum';
+  // Categorie: per nome (anche al singolare/plurale) o per parole chiave note (benzina → Carburante)
+  const content=W.filter(w=>w.length>=3&&!ASK_STOP.has(w)&&!/^\d+$/.test(w));
+  const cats=new Set(),used=new Set();
+  const stem=w=>w.slice(0,Math.max(4,w.length-2));
+  for(const c of state.cats){const toks=nrm(c).split(' ').filter(t=>t.length>=3);
+    for(const w of content)if(toks.some(t=>t===w||(w.length>=4&&t.length>=4&&(t.startsWith(stem(w))||w.startsWith(stem(t))))))if(cats.add(c))used.add(w)}
+  // parole chiave (benzina → Carburante), ma solo se non sono nomi presenti nelle note (es. "Amazon" resta testo da cercare)
+  let notes=null;const inNotes=w=>(notes??=state.expenses.map(e=>nrm(e.note)).join(' | ')).includes(w);
+  for(const w of content){if(used.has(w)||inNotes(w))continue;
+    for(const[re,cn]of SMART_HINTS)if(re.test(w)){
+      for(const alt of cn.source.split('|')){const hit=state.cats.filter(x=>new RegExp(alt,'i').test(x));if(hit.length){hit.forEach(c=>cats.add(c));used.add(w);break}}
+      break}}
+  const words=content.filter(w=>!used.has(w));
+  if(cats.size||op!=='sum'||kind!=='exp')structured=true;
+  if(!structured)return null;
+  return{from,to,plabel:plabel||'in tutto',kind,op,cats:[...cats],words};
+}
+function askMatch(a){
+  const inP=e=>(!a.from||e.date>=a.from)&&e.date<=a.to;
+  const txt=e=>!a.words.length||a.words.every(w=>{const n=nrm(e.note+' '+(e.category||''));return n.includes(w)||(w.length>=5&&n.includes(w.slice(0,w.length-1)))});
+  const exp=a.kind==='inc'?[]:state.expenses.filter(e=>inP(e)&&(!a.cats.length||a.cats.includes(e.category))&&txt(e));
+  const inc=a.kind==='exp'&&(a.cats.length||a.words.length)?[]:a.kind==='exp'?[]:state.incomes.filter(e=>inP(e)&&txt(e));
+  return{exp,inc};
+}
+function askSalary(a){let t=0;for(const[k,v]of Object.entries(state.salary)){const d=k+'-15';if((!a.from||k>=a.from.slice(0,7))&&k<=a.to.slice(0,7))t+=v}return round2(t)}
+function renderAsk(a){
+  const{exp,inc}=askMatch(a),box=$('askBox');
+  const what=[a.cats.length?(a.cats.length>2?`${a.cats.length} categorie`:a.cats.join(' e ')):'',a.words.length?'“'+a.words.join(' ')+'”':''].filter(Boolean).join(' · ');
+  const per=a.plabel;
+  const tot=sum(exp),n=exp.length;let ans='',cmp='',extra='';
+  const months=new Set(exp.map(e=>e.date.slice(0,7)));
+  if(a.kind==='save'){
+    const incT=round2(sum(state.incomes.filter(e=>(!a.from||e.date>=a.from)&&e.date<=a.to))+askSalary(a)),sp=sum(state.expenses.filter(e=>(!a.from||e.date>=a.from)&&e.date<=a.to)),sv=round2(incT-sp);
+    ans=incT?`${cap(per)} hai ${sv>=0?'risparmiato':'speso più delle entrate di'} <b>${euro(Math.abs(sv))}</b>${sv>=0?` (${pct1(sv/incT*100)} delle entrate)`:''}.`:`Non trovo entrate ${per}: inserisci lo stipendio per calcolare il risparmio.`;
+    if(incT)cmp=`Entrate ${euro(incT)} · spese ${euro(sp)}`;
+  }else if(a.kind==='inc'){
+    const t2=round2(sum(inc)+(a.words.length?0:askSalary(a)));
+    ans=`${cap(per)} hai incassato <b>${euro(t2)}</b>${a.words.length?'':' tra stipendi e altre entrate'}.`;
+  }else if(!n){ans=`Non trovo spese ${what?'per '+what+' ':''}${per}.`}
+  else if(a.op==='count')ans=`${cap(per)} ${what?'per '+what+' ':''}hai fatto <b>${n}</b> ${n===1?'spesa':'spese'}, per un totale di ${euro(tot)}.`;
+  else if(a.op==='avg'){const mm=Math.max(1,months.size);ans=`${cap(per)} ${what?'per '+what+' ':''}spendi in media <b>${euro(tot/mm)}</b> al mese (${euro(tot/n)} a spesa).`}
+  else if(a.op==='max'){const mx=exp.reduce((b,e)=>e.amount>b.amount?e:b);ans=`La spesa più cara ${what?'per '+what+' ':''}${per}: <b>${euro(mx.amount)}</b> il ${itDate(mx.date)} · ${esc(mx.note||mx.category)}.`}
+  else if(a.op==='top'){
+    const by={};for(const e of exp)by[e.category]=(by[e.category]||0)+e.amount;const top=Object.entries(by).sort((x,y2)=>y2[1]-x[1]);
+    ans=`${cap(per)} hai speso di più in <b>${esc(top[0][0])}</b>: ${euro(top[0][1])} (${pct1(top[0][1]/tot*100)} del totale).`;
+    extra=`<div class="askBars">${top.slice(0,5).map(([c,v])=>`<div><span>${esc(c)}</span><i style="width:${(v/top[0][1]*100).toFixed(1)}%;background:${catColor(c)}"></i><span class="num">${euro(v)}</span></div>`).join('')}</div>`;
+  }else ans=`${cap(per)} ${what?'per '+what+' ':''}hai speso <b>${euro(tot)}</b> in ${n} ${n===1?'spesa':'spese'}.`;
+  // confronto con il periodo precedente della stessa durata
+  if(a.kind==='exp'&&n&&a.from&&a.op!=='max'){
+    const d1=new Date(a.from+'T12:00:00'),d2=new Date(a.to+'T12:00:00'),days=Math.round((d2-d1)/864e5)+1,p1=new Date(d1);p1.setDate(p1.getDate()-days);const p2=new Date(d1);p2.setDate(p2.getDate()-1);
+    const prev=askMatch({...a,from:isoDate(p1),to:isoDate(p2)}).exp,pt=sum(prev);
+    if(pt){const dd=(tot-pt)/pt*100;cmp=`${dd>=0?'+':''}${dd.toFixed(0)}% rispetto al periodo precedente (${euro(pt)})`}
+  }
+  if(a.kind==='exp'&&a.op!=='top'&&months.size>=2&&months.size<=24){
+    const by={};for(const e of exp){const k=e.date.slice(0,7);by[k]=(by[k]||0)+e.amount}
+    const ks=Object.keys(by).sort(),mx=Math.max(...Object.values(by));
+    extra=`<div class="askBars">${ks.map(k=>`<div><span>${MESI_IT[+k.slice(5)-1].slice(0,3)} ${k.slice(2,4)}</span><i style="width:${(by[k]/mx*100).toFixed(1)}%"></i><span class="num">${euro(by[k])}</span></div>`).join('')}</div>`;
+  }
+  box.hidden=false;
+  box.innerHTML=`<p class="ans">${ans}</p>${cmp?`<p class="muted cmp">${esc(cmp)}</p>`:''}${extra}
+    <div class="chips"><span>Periodo: ${esc(!a.from?'tutto l’archivio':a.from===a.to?itDate(a.from):`${itDate(a.from||'2000-01-01')} – ${itDate(a.to)}`)}</span>${a.cats.map(c=>`<span>${esc(c)}</span>`).join('')}${a.words.length?`<span>testo: ${esc(a.words.join(' '))}</span>`:''}<button class="ghost" id="askClear">✕ Nuova ricerca</button></div>`;
+  return a.kind==='save'?{exp:state.expenses.filter(e=>(!a.from||e.date>=a.from)&&e.date<=a.to),inc:state.incomes.filter(e=>(!a.from||e.date>=a.from)&&e.date<=a.to)}:{exp,inc};
+}
+(()=>{
+  const go=q=>{q=String(q||'').trim();if(!q)return;$('search').value=q;$('fCat').value='';movLimit=MOV_PAGE;show('mov');window.scrollTo({top:0,behavior:'smooth'})};
+  $('askForm').addEventListener('submit',ev=>{ev.preventDefault();go($('askQ').value);$('askQ').value=''});
+  $('askEx').addEventListener('click',ev=>{const b=ev.target.closest('[data-ask]');if(b)go(b.dataset.ask)});
+  $('askBox').addEventListener('click',ev=>{if(ev.target.id==='askClear'){$('search').value='';renderMoves();$('search').focus()}});
+})();
+
+// ---------- Bollette in PDF ----------
+const PDFJS_URL='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
+let pdfjsP=null;
+const loadPdfJs=()=>pdfjsP??=import(PDFJS_URL).then(mod=>{mod.GlobalWorkerOptions.workerSrc=PDFJS_URL.replace('pdf.min.mjs','pdf.worker.min.mjs');return mod}).catch(err=>{pdfjsP=null;throw err});
+const PDF_ICON='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 68"><rect width="52" height="68" rx="8" fill="#E11D48" fill-opacity=".12"/><path d="M14 10h17l9 9v37a3 3 0 0 1-3 3H14a3 3 0 0 1-3-3V13a3 3 0 0 1 3-3z" fill="#fff" stroke="#E11D48" stroke-width="2"/><text x="26" y="46" font-family="Arial" font-weight="700" font-size="12" text-anchor="middle" fill="#E11D48">PDF</text></svg>');
+const isPdfData=d=>typeof d==='string'&&d.startsWith('data:application/pdf');
+async function pdfText(bytes,onProgress){
+  const pdfjs=await loadPdfJs(),doc=await pdfjs.getDocument({data:bytes,isEvalSupported:false}).promise;
+  let text='';
+  for(let i=1;i<=Math.min(3,doc.numPages);i++){const tc=await(await doc.getPage(i)).getTextContent();for(const it of tc.items)text+=(it.str||'')+(it.hasEOL?'\n':' ');text+='\n'}
+  if(text.replace(/\s/g,'').length>=40)return text;
+  // PDF scansionato (solo immagine): si legge la prima pagina come uno scontrino
+  const page=await doc.getPage(1),vp=page.getViewport({scale:2}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+  await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+  const r=await ocrLocal(c.toDataURL('image/jpeg',.9),onProgress);return r.text||'';
+}
+const BILL_SUPPLIERS=[[/servizio elettrico nazionale/i,'Servizio Elettrico Nazionale'],[/enel energia|\benel\b/i,'Enel Energia'],[/hera ?comm|\bhera\b/i,'Hera'],[/\ba2a\b/i,'A2A'],[/\biren\b/i,'Iren'],[/\bacea\b/i,'Acea'],[/edison/i,'Edison'],[/plenitude|eni gas e luce/i,'Eni Plenitude'],[/sorgenia/i,'Sorgenia'],[/engie/i,'Engie'],[/illumia/i,'Illumia'],[/iberdrola/i,'Iberdrola'],[/octopus/i,'Octopus Energy'],[/e\.on|\beon energia/i,'E.ON'],
+  [/\btim\b|telecom italia/i,'TIM'],[/vodafone/i,'Vodafone'],[/wind ?tre/i,'WindTre'],[/fastweb/i,'Fastweb'],[/\biliad\b/i,'Iliad'],[/sky italia/i,'Sky'],[/tiscali/i,'Tiscali'],[/italgas/i,'Italgas'],
+  [/gruppo cap|acquedotto|\bsmat\b|abbanoa|publiacqua|acque veronesi|metropolitana milanese|acqualatina/i,'Acqua'],[/\btari\b|tassa (sui )?rifiuti/i,'TARI']];
+function parseBill(text){
+  const T=text.replace(/ /g,' ').replace(/[ \t]+/g,' ');
+  const NUM='(\\d{1,3}(?:[.\\s]\\d{3})*,\\d{2}|\\d+[.,]\\d{2})';
+  let amount=0;
+  for(const lab of['totale da pagare','importo da pagare','totale bolletta','totale fattura','totale documento','totale dovuto','importo totale','da pagare','totale'])
+    {const re=new RegExp(lab.replace(/ /g,'\\s+')+'[^\\d\\n]{0,40}(?:\\n[^\\d\\n]{0,25})?(?:€|eur(?:o)?)?\\s*'+NUM,'i');const mt=T.match(re);if(mt){const v=parseNum(mt[1].replace(/\s/g,''));if(v>0&&v<100000){amount=v;break}}}
+  if(!amount){const all=[...T.matchAll(new RegExp('€\\s*'+NUM+'|'+NUM+'\\s*€','g'))].map(x=>parseNum((x[1]||x[2]).replace(/\s/g,''))).filter(v=>v>0&&v<100000);if(all.length)amount=Math.max(...all)}
+  const DATE='(\\d{1,2}[\\/.\\-]\\d{1,2}[\\/.\\-]\\d{2,4}|\\d{1,2}\\s+[a-zà-ú]{3,9}\\s+\\d{4})';
+  let due='',issued='';
+  {const mt=T.match(new RegExp('(?:scadenza|da\\s+pagare\\s+entro|pagare\\s+entro|entro\\s+il|scade\\s+il)[^\\d\\n]{0,30}'+DATE,'i'));if(mt)due=parseBankDate(mt[1])}
+  {const mt=T.match(new RegExp('(?:data\\s+(?:di\\s+)?emissione|emessa\\s+il|data\\s+fattura|del)[^\\d\\n]{0,15}'+DATE,'i'));if(mt)issued=parseBankDate(mt[1])}
+  const supplier=(BILL_SUPPLIERS.find(([re])=>re.test(T))||[])[1]||'';
+  const kind=/energia elettrica|\bkwh\b|fornitura (di )?luce|\bluce\b/i.test(T)&&!/\bsmc\b/i.test(T)?'luce':/\bsmc\b|gas naturale|fornitura (di )?gas/i.test(T)?'gas':/servizio idrico|\bacqua\b/i.test(T)?'acqua':/\btari\b|rifiuti/i.test(T)?'rifiuti':/fibra|adsl|internet|telefon|linea fissa|\bmobile\b/i.test(T)?'telefono e internet':'';
+  return{amount,due,issued,supplier,kind};
+}
+async function scanBill(file){
+  if(!file)return;
+  if(file.size>8*1048576){toast('PDF troppo grande (massimo 8 MB)');return}
+  const my=++scanToken;
+  show('dash');setKind('exp');
+  let data;try{data=await blobToDataURL(new Blob([await file.arrayBuffer()],{type:'application/pdf'}))}catch{toast('Non riesco a leggere il file');return}
+  pendingReceipt={data,size:file.size,pdf:1};$('aRecImg').src=PDF_ICON;
+  setReceiptBox('Lettura della bolletta…','Analisi sul dispositivo (al primo uso scarica il lettore PDF)',0);
+  $('aReceipt').scrollIntoView({block:'nearest',behavior:'smooth'});
+  let b;
+  try{b=parseBill(await pdfText(new Uint8Array(await file.arrayBuffer()),p=>{if(my===scanToken)setReceiptBox('Lettura della bolletta…','Bolletta scansionata: la leggo come una foto',p)}))}
+  catch(err){if(my!==scanToken)return;logError(err,'bolletta PDF');
+    setReceiptBox('📄 Bolletta allegata','Non sono riuscito a leggerla'+(navigator.onLine?'':' (sei offline e il lettore PDF non è ancora stato scaricato)')+': inserisci importo e data a mano.',null);return}
+  if(my!==scanToken||!pendingReceipt)return;
+  if(b.amount)$('aAmount').value=numIn(b.amount);
+  const date=b.due||b.issued;if(date)$('aDate').value=date;
+  const note=[b.supplier||'Bolletta',b.kind].filter(Boolean).join(' · ')+(b.due?` (scad. ${itDate(b.due)})`:'');
+  if(!$('aNote').value.trim())$('aNote').value=note;
+  const cat=suggestCat((b.supplier||'')+' bolletta '+(b.kind||''))||state.cats.find(c=>/bollett|utenz/i.test(c));
+  if(cat){$('aCat').value=cat;$('aCat').dataset.prev=cat;catTouched=true}
+  const found=[b.amount?euro(b.amount):'importo non trovato',b.due?'scadenza '+itDate(b.due):b.issued?'emessa il '+itDate(b.issued):'data non trovata',b.supplier].filter(Boolean).join(' · ');
+  setReceiptBox('📄 Bolletta letta: '+found,b.due?'La data è quella di scadenza: cambiala se l’hai pagata in un altro giorno. Poi premi "Aggiungi spesa".':'Controlla i campi qui sopra e premi "Aggiungi spesa".',null);
+  (b.amount?$('btnAdd'):$('aAmount')).focus();
+}
+(()=>{
+  $('btnBill').addEventListener('click',()=>$('billPicker').click());
+  $('billPicker').addEventListener('change',()=>{const f=$('billPicker').files[0];$('billPicker').value='';scanBill(f)});
+  const card=$('btnAdd').closest('.card');
+  card.addEventListener('dragover',ev=>{if([...ev.dataTransfer.items].some(i=>i.type==='application/pdf')){ev.preventDefault();card.classList.add('dropping')}});
+  card.addEventListener('drop',ev=>{const f=[...ev.dataTransfer.files].find(x=>x.type==='application/pdf'||/\.pdf$/i.test(x.name));if(f){ev.preventDefault();card.classList.remove('dropping');scanBill(f)}});
+  document.addEventListener('paste',ev=>{const f=[...(ev.clipboardData?.files||[])].find(x=>x.type==='application/pdf');if(f&&!$('modal').open){ev.preventDefault();scanBill(f)}});
+})();
+
+// ---------- Backup automatico in una cartella (Chrome / Edge su computer) ----------
+const abSupported=()=>'showDirectoryPicker' in window&&isSecureContext;
+let abDir=null,abBusy=false;
+async function abLoad(){if(!abSupported())return null;try{abDir=await idb.kv.get('autoBackupDir')||null}catch{abDir=null}return abDir}
+async function backupJsonText(){
+  const out={...structuredClone(state),schema:SCHEMA,appVersion:APP_VERSION};let missing=0;
+  for(const p of[...Object.values(out.payslips),...out.expenses.filter(e=>e.receipt).map(e=>e.receipt)])
+    if(!p.data){const d=await idb.get(p.fid).catch(()=>null);if(d)p.data=d;else missing++}
+  return{text:JSON.stringify(out),missing};
+}
+async function abWrite(interactive){
+  if(!abDir||abBusy)return false;abBusy=true;
+  try{
+    let perm=await abDir.queryPermission({mode:'readwrite'});
+    if(perm!=='granted'){if(!interactive){$('abBanner').hidden=false;return false}perm=await abDir.requestPermission({mode:'readwrite'})}
+    if(perm!=='granted'){toast('Permesso non concesso: il backup automatico riproverà più tardi');return false}
+    const{text}=await backupJsonText();
+    const pre='budget_flow_backup_'+(PSUF?nrm(PROFILE.name).replace(/ /g,'-')+'_':'');
+    const fh=await abDir.getFileHandle(`${pre}${todayStr()}.json`,{create:true}),w=await fh.createWritable();await w.write(text);await w.close();
+    // si tengono gli ultimi 12 file: la cartella non si riempie
+    const files=[];for await(const[name,h]of abDir.entries())if(h.kind==='file'&&name.startsWith(pre)&&/^\d{4}-\d{2}-\d{2}\.json$/.test(name.slice(pre.length)))files.push(name);
+    for(const name of files.sort().reverse().slice(12))await abDir.removeEntry(name).catch(()=>{});
+    local.ab={...(local.ab||{}),last:Date.now()};writeJSON(LOCAL_KEY,local);
+    state.meta.lastBackupAt=new Date().toISOString();persistLocal();
+    $('abBanner').hidden=true;renderBackupBadge();renderBanner();if(curTab==='dati')renderAutoBackup();
+    if(interactive)toast('Backup salvato nella cartella «'+abDir.name+'»');
+    return true;
+  }catch(err){logError(err,'backup automatico');if(interactive)toast('Backup automatico non riuscito: '+(err.message||err));return false}
+  finally{abBusy=false}
+}
+async function abTick(){
+  if(!abDir||!local.ab)return;
+  const every=(local.ab.freq==='d'?1:7)*864e5;
+  if(Date.now()-(local.ab.last||0)>=every&&!(local.ab.snooze>Date.now()))await abWrite(false);
+}
+async function renderAutoBackup(){
+  const info=$('abInfo');
+  if(!abSupported()){$('abBtns').hidden=true;info.innerHTML='Disponibile su <b>Chrome</b> o <b>Edge</b> per computer: l’app salva da sola una copia completa in una cartella che scegli tu (anche una di Google Drive o OneDrive). Sul telefono la sincronizzazione tiene già una copia cifrata nel cloud.';return}
+  $('abBtns').hidden=false;const on=!!abDir;
+  $('abPick').textContent=on?'Cambia cartella':'Scegli la cartella';
+  $('abNow').hidden=$('abOff').hidden=!on;$('abFreq').value=local.ab?.freq||'w';
+  info.innerHTML=on?`✓ Attivo nella cartella <b>«${esc(abDir.name)}»</b>, ${local.ab?.freq==='d'?'ogni giorno':'ogni settimana'}. Ultimo backup: ${local.ab?.last?new Date(local.ab.last).toLocaleString('it-IT',{dateStyle:'short',timeStyle:'short'}):'mai'}. Vengono tenuti gli ultimi 12 file.`
+    :'Scegli una cartella (anche una sincronizzata con Google Drive o OneDrive): Budget Flow ci salverà da solo una copia completa, con foto e cedolini. Se il browser chiede il permesso, scegli <b>Consenti sempre</b>.';
+}
+(()=>{
+  $('abPick').addEventListener('click',async()=>{
+    try{const dir=await window.showDirectoryPicker({id:'budget-flow-backup',mode:'readwrite',startIn:'documents'});
+      abDir=dir;await idb.kv.put('autoBackupDir',dir);local.ab={...(local.ab||{}),freq:$('abFreq').value};writeJSON(LOCAL_KEY,local);
+      await abWrite(true);renderAutoBackup();
+    }catch(err){if(err?.name!=='AbortError'){logError(err,'cartella backup');toast('Non riesco a usare questa cartella: '+(err.message||err))}}
+  });
+  $('abNow').addEventListener('click',()=>abWrite(true));
+  $('abFreq').addEventListener('change',ev=>{local.ab={...(local.ab||{}),freq:ev.target.value};writeJSON(LOCAL_KEY,local);renderAutoBackup()});
+  $('abOff').addEventListener('click',async()=>{if(!confirm('Disattivare il backup automatico? I file già salvati restano nella cartella.'))return;
+    abDir=null;await idb.kv.del('autoBackupDir').catch(()=>{});delete local.ab;writeJSON(LOCAL_KEY,local);renderAutoBackup();toast('Backup automatico disattivato')});
+  $('abBannerGo').addEventListener('click',()=>abWrite(true));
+  $('abBannerLater').addEventListener('click',()=>{$('abBanner').hidden=true;local.ab={...(local.ab||{}),snooze:Date.now()+6*3600e3};writeJSON(LOCAL_KEY,local)});
+  setInterval(()=>{abTick().catch(()=>{})},30*60e3);
+})();
+
 // ---------- Categoria suggerita ----------
 const nrm=t=>String(t??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9&]+/g,' ').trim();
 const STOPW=new Set('pagamento pagam pag pos carta card del della delle dei ore presso the fattura bonifico sepa addebito accredito diretto sdd mastercard visa maestro debit credito operazione eur euro rif spa srl snc sas italia www com via data valuta disposizione favore ordinante beneficiario transazione acquisto contactless apple google pay con per nel tramite effettuato internet online mobile cod codice num numero'.split(' '));
@@ -4695,6 +5061,7 @@ $('bootCopy').addEventListener('click',async()=>{const t=diagReport().text+'\n\n
   step('aggiornamenti',renderUpdate);
   migratePdfs().catch(err=>logError(err,'allegati')).then(()=>{syncSt.lastAuto=Date.now();syncNow()});
   setTimeout(()=>checkUpdate(),3000);
+  abLoad().then(()=>setTimeout(()=>abTick().catch(()=>{}),8000)).catch(()=>{});
 })();
 </script>
 </body>
