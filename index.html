@@ -134,7 +134,7 @@ label.f{display:grid;gap:6px;font-size:12.5px;font-weight:600;color:var(--muted)
 .banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--warn-soft);color:var(--text);
   border-radius:var(--radius-sm);padding:12px 16px;font-size:13.5px}
 .banner span{flex:1;min-width:180px}
-.banner.upd{background:var(--accent-soft)}
+.banner.upd,.banner.inst{background:var(--accent-soft)}
 
 /* ---------- Navigazione: barra laterale (PC) / barra in basso (telefono) ---------- */
 .tabs{display:flex;gap:4px}
@@ -518,6 +518,11 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
 </header>
 
 <main>
+<div class="banner inst" id="instBanner" hidden>
+  <span id="instText"></span>
+  <button class="primary small" id="instNow">Installa</button>
+  <button class="ghost small" id="instLater">Non ora</button>
+</div>
 <div class="banner upd" id="updBanner" hidden>
   <span id="updText"></span>
   <button class="primary small" id="updNow">Aggiorna ora</button>
@@ -905,7 +910,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.5';
+const APP_VERSION='2026.12.6';
 const SCHEMA=1;
 const KEY='budget_flow_download_ok_v1';      // dati (invariata: compatibile con le versioni precedenti)
 const SYNC_KEY='budget_flow_sync_v1';         // impostazioni di sincronizzazione: restano solo su questo dispositivo
@@ -3063,9 +3068,28 @@ function renderInstall(){
     ?'Stai aprendo il file dal computer: funziona tutto, ma per usarla anche sul telefono pubblicala gratis online (vedi la guida, capitolo "Primi passi") e poi collega la sincronizzazione.'
     :installEvt?'Installa Budget Flow come un’app: icona sulla schermata Home o sul desktop, apertura a schermo intero e funzionamento anche offline.'
     :ios?'Su iPhone/iPad: tocca il pulsante Condividi di Safari e scegli <b>"Aggiungi alla schermata Home"</b>.'
-    :'Per installarla usa il menu del browser: <b>"Installa app"</b> o <b>"Aggiungi a schermata Home"</b>.';
+    :'Per installarla usa il menu del browser (⋮): <b>"Installa app"</b> oppure <b>"Aggiungi a schermata Home"</b> → <b>Installa</b>.';
+  // Avviso ben visibile in cima: un tocco per installare (Android, PC) o istruzioni (iPhone)
+  const snoozed=local.instSnooze>Date.now(), b=$('instBanner');
+  const show=isOnline&&!isStandalone()&&!snoozed&&(installEvt||ios);
+  b.hidden=!show;
+  if(show){
+    $('instNow').hidden=!installEvt;
+    $('instText').innerHTML=installEvt
+      ?'<b>Installa Budget Flow</b> su questo dispositivo: icona tra le app, schermo intero e funziona anche offline.'
+      :'<b>Installa su iPhone:</b> in Safari tocca <b>Condividi</b> (il quadrato con la freccia) → <b>Aggiungi alla schermata Home</b> → <b>Aggiungi</b>.';
+  }
 }
-on('btnInstall','click',async()=>{if(!installEvt)return;installEvt.prompt();await installEvt.userChoice.catch(()=>{});installEvt=null;renderInstall()});
+async function doInstall(){
+  if(!installEvt)return;
+  installEvt.prompt();
+  const r=await installEvt.userChoice.catch(()=>null);
+  installEvt=null;renderInstall();
+  if(r?.outcome==='accepted')toast('Installazione in corso: troverai Budget Flow tra le tue app');
+}
+on('btnInstall','click',doInstall);
+on('instNow','click',doInstall);
+on('instLater','click',()=>{local.instSnooze=Date.now()+7*864e5;writeJSON(LOCAL_KEY,local);renderInstall()});
 
 // ---------- Aggiornamenti dell'app ----------
 /* Quando pubblichi una nuova versione (index.html + version.json), ogni dispositivo la vede da solo:

@@ -1,8 +1,8 @@
 {
-  "version": "2026.12.5",
+  "version": "2026.12.6",
   "date": "01/12/2026",
   "notes": [
-    "Pulsante Excel sempre visibile in alto e nelle schede Movimenti, Anno e Dati",
-    "File Excel più completo: indice con collegamenti, anni, budget, ricorrenti e cedolini"
+    "Avviso 'Installa' in cima alla Dashboard: un tocco per installare l'app su Android e PC",
+    "Istruzioni di installazione per iPhone direttamente nell'app"
   ]
 }
