@@ -1,9 +1,8 @@
 {
-  "version": "2026.12.8",
+  "version": "2026.12.9",
   "date": "01/12/2026",
   "notes": [
-    "Niente più blocchi quando aggiungi una spesa con la foto dello scontrino",
-    "Un doppio tocco su 'Aggiungi' non crea più spese doppie",
-    "Nuova sezione Dati → Diagnostica per segnalare eventuali problemi"
+    "Avvio più robusto: schermata di caricamento e, in caso di problemi, il motivo esatto con 'Riprova'",
+    "Se il telefono è lento ad aprire i dati, l'app aspetta invece di mostrare errori o dati di esempio"
   ]
 }

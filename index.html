@@ -136,6 +136,13 @@ label.f{display:grid;gap:6px;font-size:12.5px;font-weight:600;color:var(--muted)
   border-radius:var(--radius-sm);padding:12px 16px;font-size:13.5px}
 .banner span{flex:1;min-width:180px}
 .banner.upd,.banner.inst{background:var(--accent-soft)}
+.boot{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;padding:24px}
+.boot[hidden]{display:none}
+.bootBox{max-width:440px;width:100%;display:grid;gap:10px;justify-items:center;text-align:center}
+.bootBox .logo{width:56px;height:56px;border-radius:16px;font-size:26px;animation:pulse 1.2s ease-in-out infinite}
+.bootBox .diagLog{text-align:left;width:100%}
+.boot.err .logo{animation:none;background:var(--neg)}
+@keyframes pulse{50%{transform:scale(.92);opacity:.75}}
 .diagLog{background:var(--surface-2);border-radius:12px;padding:10px 12px;font-size:11.5px;line-height:1.45;max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-word;margin:0 0 12px;color:var(--muted)}
 
 /* ---------- Navigazione: barra laterale (PC) / barra in basso (telefono) ---------- */
@@ -498,6 +505,18 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
 <style id="userStyle"></style>
 </head>
 <body>
+<div id="boot" class="boot" role="status" aria-live="polite">
+  <div class="bootBox">
+    <div class="logo" aria-hidden="true">€</div>
+    <b id="bootTitle">Caricamento…</b>
+    <p id="bootMsg" class="muted">Sto aprendo i tuoi dati.</p>
+    <pre id="bootErr" class="diagLog" hidden></pre>
+    <div class="row" id="bootBtns" hidden>
+      <button class="primary" id="bootRetry">Riprova</button>
+      <button id="bootCopy">Copia rapporto</button>
+    </div>
+  </div>
+</div>
 <nav class="tabs" aria-label="Sezioni">
   <div class="brand navBrand"><div class="logo" aria-hidden="true">€</div><div><h1>Budget Flow</h1><div class="sub">Le tue finanze, semplici</div></div></div>
   <button data-tab="dash" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Dashboard</span></button>
@@ -918,7 +937,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.8';
+const APP_VERSION='2026.12.9';
 const SCHEMA=1;
 const KEY='budget_flow_download_ok_v1';      // dati (invariata: compatibile con le versioni precedenti)
 const SYNC_KEY='budget_flow_sync_v1';         // impostazioni di sincronizzazione: restano solo su questo dispositivo
@@ -976,12 +995,13 @@ let lastErrToast=0;
 window.addEventListener('error',ev=>{
   if(!ev.error&&!ev.message)return;   // risorse esterne che non caricano: non sono errori dell'app
   logError(ev.error||ev.message,'errore');
-  if(Date.now()-lastErrToast>8000){lastErrToast=Date.now();try{toast('Si è verificato un problema: l\u2019ho registrato in Dati → Diagnostica')}catch{}}
+  if(Date.now()-lastErrToast>8000){lastErrToast=Date.now();try{toast('Problema: '+String(ev.error?.message||ev.message).slice(0,90)+' (dettagli in Dati → Diagnostica)')}catch{}}
 });
 window.addEventListener('unhandledrejection',ev=>{
   const m=String(ev.reason?.message||ev.reason||'');
   if(/Failed to fetch|NetworkError|Load failed|AbortError/i.test(m))return;   // rete assente: gestita altrove
   logError(ev.reason,'promessa');
+  if(Date.now()-lastErrToast>8000){lastErrToast=Date.now();try{toast('Problema: '+m.slice(0,90)+' (dettagli in Dati → Diagnostica)')}catch{}}
 });
 function toast(msg,action){
   const t=$('toast');
@@ -1127,7 +1147,13 @@ function pruneTombs(){
 }
 async function loadState(){
   let saved=null;
-  try{saved=await idb.kv.get('state')}catch{storageMode='ls'}
+  try{saved=await idb.kv.get('state')}
+  catch(err){
+    // archivio lento o bloccato: NON si ripiega sui dati di esempio (sembrerebbe che i tuoi dati siano spariti),
+    // si mostra "Riprova". Si passa a localStorage solo se IndexedDB manca davvero o è vietato dal browser.
+    if(typeof indexedDB!=='undefined'&&/non risponde/.test(err?.message||''))throw new Error('L\u2019archivio del browser non risponde. Chiudi le altre schede di Budget Flow e premi Riprova.');
+    storageMode='ls';
+  }
   if(!saved){
     const ls=readJSON(KEY);   // dati delle versioni precedenti: vengono spostati in IndexedDB
     if(ls){
@@ -1249,6 +1275,7 @@ function runRecurring(){
 const TAB_NAMES={dash:'Dashboard',cal:'Calendario',budget:'Budget',anno:'Anno',mov:'Movimenti',dati:'Dati'};
 let curTab='dash';
 function show(id){
+  if(!state)return;            // durante l'avvio i tocchi non fanno nulla
   if(!TABS.includes(id))id='dash';
   curTab=id;
   $('pageTitle').textContent=TAB_NAMES[id];
@@ -1273,15 +1300,17 @@ function goMonth(delta){
 // Contenitori ricostruiti a ogni render in cui conservare focus e testo digitato
 const KEEP_FOCUS=['annualTable','budgetList'];
 function render(){
+  if(!state)return;
   const a=document.activeElement;let keep=null;
   for(const id of KEEP_FOCUS){
     const c=$(id);
     if(c.contains(a)){keep={id,i:[...c.querySelectorAll('input,button,a')].indexOf(a),v:a.tagName==='INPUT'?a.value:null};break}
   }
   buildIndex();
-  renderSelects();
-  ({dash:renderDash,cal:renderCalTab,budget:renderBudget,anno:renderAnnual,mov:renderMoves,dati:renderDati})[curTab]();
-  renderBackupBadge();renderBanner();renderSync();renderInstall();
+  try{renderSelects()}catch(err){logError(err,'menu categorie')}
+  const safe=(fn,name)=>{try{fn()}catch(err){logError(err,'disegno '+name)}};
+  safe(({dash:renderDash,cal:renderCalTab,budget:renderBudget,anno:renderAnnual,mov:renderMoves,dati:renderDati})[curTab],curTab);
+  safe(renderBackupBadge,'backup');safe(renderBanner,'avviso');safe(renderSync,'sincronizzazione');safe(renderInstall,'installazione');
   if(keep){
     const el=[...$(keep.id).querySelectorAll('input,button,a')][keep.i];
     if(el){if(keep.v!=null&&el.tagName==='INPUT')el.value=keep.v;el.focus()}
@@ -1622,7 +1651,7 @@ function diagReport(){
   const lines=[`Budget Flow ${APP_VERSION} · ${new Date().toLocaleString('it-IT')}`,
     `Dispositivo: ${navigator.userAgent}`,
     `App installata: ${isStandalone()?'sì':'no'} · indirizzo: ${location.protocol==='file:'?'file locale':location.host+location.pathname}`,
-    `Archivio: ${storageMode} · movimenti: ${state.expenses.length+state.incomes.length} · foto: ${state.expenses.filter(e=>e.receipt).length}`,
+    `Archivio: ${storageMode} · ${state?`movimenti: ${state.expenses.length+state.incomes.length} · foto: ${state.expenses.filter(e=>e.receipt).length}`:'dati non caricati'}`,
     `Sincronizzazione: ${sync?(syncSt.error?'errore – '+syncSt.error:sync.dirty?'modifiche in attesa':'ok'):'non collegata'} · online: ${navigator.onLine}`,
     '',errs.length?`Ultimi errori (${errs.length}):`:'Nessun errore registrato.',
     ...errs.map(e=>`• ${new Date(e.t).toLocaleString('it-IT')} [${e.v}] ${e.w}: ${e.m}${e.s?'\n    '+e.s:''}`)];
@@ -3430,17 +3459,33 @@ on('catDlg','click',ev=>{if(ev.target===$('catDlg'))$('catDlg').close()});
 on('fab','click',()=>{show('dash');$('quickAdd').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>$('aAmount').focus({preventScroll:true}),350)});
 
 // ---------- Avvio ----------
+/* Avvio protetto: ogni passaggio è separato, così un errore non lascia l'app a metà.
+   Se i dati non si possono caricare compare una schermata con il motivo e i pulsanti Riprova / Copia rapporto. */
+function bootFail(err){
+  logError(err,'avvio');
+  const b=$('boot');b.hidden=false;b.classList.add('err');
+  $('bootTitle').textContent='L\u2019app non è riuscita ad aprirsi';
+  $('bootMsg').textContent='I tuoi dati non vengono cancellati. Premi Riprova; se il problema resta, copia il rapporto e mandalo a chi ti aiuta.';
+  $('bootErr').hidden=false;$('bootErr').textContent=String(err?.message||err)+(err?.stack?'\n'+String(err.stack).split('\n').slice(0,3).join('\n'):'');
+  $('bootBtns').hidden=false;
+}
+$('bootRetry').addEventListener('click',()=>location.reload());
+$('bootCopy').addEventListener('click',async()=>{const t=diagReport().text+'\n\n'+$('bootErr').textContent;try{await navigator.clipboard.writeText(t);$('bootMsg').textContent='Rapporto copiato: incollalo nel messaggio.'}catch{$('bootErr').textContent=t}});
 (async()=>{
-  await loadState();
+  const slow=setTimeout(()=>{$('bootMsg').textContent='L\u2019archivio del browser risponde lentamente, attendi qualche secondo…'},3500);
+  try{await loadState()}
+  catch(err){clearTimeout(slow);bootFail(err);return}
+  clearTimeout(slow);
+  const step=(name,fn)=>{try{fn()}catch(err){logError(err,'avvio: '+name)}};
   // Le versioni precedenti potevano salvare una chiave API: la rimuoviamo (l'app ora è solo gratuita)
-  if(local.claudeKey||local.ocr){delete local.claudeKey;delete local.ocr;writeJSON(LOCAL_KEY,local)}
-  applyTheme();
-  navigator.storage?.persist?.().catch(()=>{});
-  resetRecForm();
-  runRecurring();
-  show(hashTab()||'dash');
-  renderUpdate();
-  migratePdfs().then(()=>{syncSt.lastAuto=Date.now();syncNow()});
+  step('pulizia',()=>{if(local.claudeKey||local.ocr){delete local.claudeKey;delete local.ocr;writeJSON(LOCAL_KEY,local)}});
+  step('aspetto',applyTheme);
+  step('archivio persistente',()=>navigator.storage?.persist?.()?.catch?.(()=>{}));
+  step('ricorrenti',()=>{resetRecForm();runRecurring()});
+  try{show(hashTab()||'dash')}catch(err){bootFail(err);return}
+  $('boot').hidden=true;
+  step('aggiornamenti',renderUpdate);
+  migratePdfs().catch(err=>logError(err,'allegati')).then(()=>{syncSt.lastAuto=Date.now();syncNow()});
   setTimeout(()=>checkUpdate(),3000);
 })();
 </script>

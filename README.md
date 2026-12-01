@@ -42,7 +42,8 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
-| **2026.12.8** | Niente blocchi con le foto degli scontrini; protezione dal doppio tocco; sezione Diagnostica |
+| **2026.12.9** | Avvio protetto: schermata di caricamento, motivo esatto degli errori con "Riprova", mai dati di esempio al posto dei tuoi |
+| 2026.12.8 | Niente blocchi con le foto degli scontrini; protezione dal doppio tocco; sezione Diagnostica |
 | 2026.12.7 | L'app si apre subito anche con rete lenta o filtrata |
 | 2026.12.6 | Avviso "Installa" ben visibile in cima alla Dashboard |
 | 2026.12.5 | Pulsante Excel sempre visibile; Excel con indice, anni, budget, ricorrenti e cedolini |
