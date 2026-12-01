@@ -1,8 +1,8 @@
 {
-  "version": "2026.12.10",
+  "version": "2026.12.11",
   "date": "01/12/2026",
   "notes": [
-    "Avviso chiaro quando un dispositivo NON è sincronizzato (in alto: ☁ ✗)",
-    "Nuovo: 'Collega un altro dispositivo' con codice QR, il telefono riceve il token da solo"
+    "Nuova scheda Grafici: categorie, spesa accumulata, entrate e spese, risparmio, giorni della settimana e categorie mese per mese",
+    "Chi usa l'app per la prima volta può partire da zero con un tocco"
   ]
 }
