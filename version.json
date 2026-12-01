@@ -1,10 +1,10 @@
 {
-  "version": "2026.12.15",
+  "version": "2026.12.16",
   "date": "01/12/2026",
   "notes": [
-    "Nuovo nella Dashboard: 'Oggi puoi spendere', la quota del giorno per restare nel budget del mese",
-    "Fai domande in italiano: 'quanto ho speso al bar quest'anno?', 'spese Amazon di ottobre'",
-    "Bollette in PDF: l'app legge importo, scadenza e fornitore e allega il PDF alla spesa",
-    "Backup automatico in una cartella del computer (Chrome / Edge), ogni giorno o ogni settimana"
+    "Nuovo nella Dashboard: 'In arrivo nei prossimi 7 giorni' con bollette, rate e abbonamenti",
+    "Aggiungi scadenze e spese ricorrenti al calendario del telefono o del PC, con promemoria",
+    "Riepilogo di fine mese: totali, confronti, categorie, budget superati, scaricabile in PDF",
+    "Ricerca e domande in Movimenti fino a 3 volte più veloci"
   ]
 }

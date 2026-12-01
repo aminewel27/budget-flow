@@ -301,6 +301,38 @@ html.booting body>main,html.lockPending body>header,html.lockPending body>main,h
 .askBars i{display:block;height:8px;border-radius:99px;background:var(--accent);min-width:2px}
 .abBox{border-top:1px solid var(--border);margin-top:16px;padding-top:14px}
 .abBox h4{margin:0 0 4px;font-size:15px}
+.sumReady{display:flex;gap:12px;align-items:center;padding:14px 16px;background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.sumReady .srTxt{flex:1;min-width:0;display:grid}
+.sumReady .srTxt span{font-size:13px}
+.upCard .item .when{font-size:12px;color:var(--muted)}
+.upCard .item .when.soon{color:var(--warn-ink,var(--warn));font-weight:600}
+.upBtns{margin-top:10px}
+.sumNav{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.sumNav h3{flex:1;text-align:center;margin:0}
+.sumGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.sumGrid div{background:var(--surface-2);border-radius:var(--radius-sm);padding:10px 12px}
+.sumGrid span{display:block;font-size:12px;color:var(--muted)}
+.sumGrid b{display:block;font-size:18px;margin-top:2px}
+.sumGrid small{display:block;font-size:11.5px;margin-top:2px}
+.sumSec{margin:14px 0 6px;font-size:14.5px}
+.sumRow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);font-size:13.5px}
+.sumRow:last-child{border-bottom:0}
+.sumRow .bar{grid-column:1/-1;height:6px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+.sumRow .bar i{display:block;height:100%;border-radius:99px}
+.sumNote{font-size:13.5px;margin:4px 0}
+#printArea{display:none}
+@media print{
+  @page{size:A4;margin:14mm}
+  html,body{background:#fff!important;color:#111!important}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block!important;font-family:system-ui,Segoe UI,Arial,sans-serif;font-size:11pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #printArea h1{font-size:20pt;margin:0 0 2mm}
+  #printArea .sub{color:#555;margin:0 0 6mm}
+  #printArea .sumGrid div{background:#f3f4f8;break-inside:avoid}
+  #printArea .sumRow{border-color:#ddd;break-inside:avoid}
+  #printArea .sumRow .bar{background:#eee}
+  #printArea .pos{color:#047857}#printArea .neg{color:#be123c}#printArea .muted{color:#555}
+}
 dialog.wide{max-width:880px}
 .impMap{margin:0 0 12px;background:var(--surface-2);border-radius:var(--radius-sm);padding:10px 14px}
 .impMap summary{cursor:pointer;font-weight:600}
@@ -757,6 +789,17 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
     <div class="tcBar" id="tcBarWrap" role="progressbar" aria-label="Quota di oggi usata" aria-valuemin="0" aria-valuemax="100"><i id="tcBar"></i></div>
     <p class="muted tcInfo" id="tcInfo"></p>
   </div>
+  <div class="card sumReady" id="sumReady" hidden>
+    <span class="chip" style="--c:var(--accent)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span>
+    <div class="srTxt"><b id="sumReadyTitle"></b><span class="muted" id="sumReadyInfo"></span></div>
+    <button class="primary small" id="sumReadyOpen">Apri</button>
+    <button class="ghost small" id="sumReadyClose" aria-label="Chiudi">✕</button>
+  </div>
+  <div class="card upCard" id="upCard" hidden>
+    <div class="cardHead"><h3>In arrivo nei prossimi 7 giorni</h3><span class="muted num" id="upTotal"></span></div>
+    <div id="upList" class="list"></div>
+    <div class="row upBtns"><button class="small" id="upIcs" title="Aggiungi scadenze, rate e abbonamenti al calendario del telefono o del PC, con promemoria">📅 Aggiungi al calendario</button></div>
+  </div>
   <div class="kpis">
     <div class="card kpi"><span class="chip" style="--c:var(--neg)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 17-8.5-8.5-5 5L2 7"/><path d="M16 17h6v-6"/></svg></span><span class="muted">Spese del mese</span><b class="num money" id="tot"></b></div>
     <div class="card kpi"><span class="chip" style="--c:var(--accent-2)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><span class="muted">Media al giorno (variabili)</span><b class="num" id="avgDay"></b></div>
@@ -826,7 +869,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
   </div>
 
   <div class="card">
-    <h3>Ripartizione per categoria</h3>
+    <div class="cardHead"><h3>Ripartizione per categoria</h3><button class="small" id="btnSummary">Riepilogo del mese</button></div>
     <div id="catBreakdown"></div>
   </div>
   <div class="card" id="dashGoals" hidden>
@@ -1195,6 +1238,30 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
   </div>
 </dialog>
 
+<dialog id="sumDlg" class="wide" aria-labelledby="sumTitle">
+  <div class="sheet">
+    <div class="sumNav">
+      <button class="navBtn" id="sumPrev" aria-label="Mese precedente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+      <h3 id="sumTitle"></h3>
+      <button class="navBtn" id="sumNext" aria-label="Mese successivo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    </div>
+    <div id="sumBody"></div>
+    <div class="sheetBtns"><button id="sumPdf">Scarica PDF</button><button class="primary" id="sumClose">Chiudi</button></div>
+  </div>
+</dialog>
+<dialog id="icsDlg" aria-labelledby="icsTitle">
+  <form class="sheet" method="dialog" id="icsForm">
+    <h3 id="icsTitle">Aggiungi al calendario</h3>
+    <p class="muted">Creo un file calendario con le spese ricorrenti (affitto, bollette, abbonamenti) e le spese già programmate dei prossimi mesi, con un promemoria il giorno prima. Aprilo dal telefono o dal PC e conferma <b>Aggiungi</b>.</p>
+    <div class="formGrid">
+      <label class="f">Periodo<select id="icsMonths"><option value="3">Prossimi 3 mesi</option><option value="6">Prossimi 6 mesi</option><option value="12" selected>Prossimi 12 mesi</option></select></label>
+      <label class="f">Promemoria<select id="icsAlarm"><option value="day">Il giorno prima alle 18</option><option value="morning">La mattina stessa alle 9</option><option value="none">Nessun promemoria</option></select></label>
+    </div>
+    <p class="muted" style="font-size:12.5px">Su Android, se il file non si apre nel calendario: aprilo da Google Calendar sul computer (Impostazioni → Importa). Se lo importi di nuovo più avanti, gli eventi già presenti non vengono duplicati sull'iPhone; su Google Calendar conviene importarlo una volta sola.</p>
+    <div class="sheetBtns"><button type="button" id="icsCancel">Annulla</button><button class="primary" type="submit" id="icsGo">Crea il file</button></div>
+  </form>
+</dialog>
+<div id="printArea" aria-hidden="true"></div>
 <dialog id="impDlg" class="wide" aria-labelledby="impTitle">
   <div class="sheet">
     <h3 id="impTitle">Importa movimenti</h3>
@@ -1301,7 +1368,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.15';
+const APP_VERSION='2026.12.16';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -1606,7 +1673,7 @@ function buildIndex(){
   const push=(map,k,e)=>{let a=map.get(k);if(!a)map.set(k,a=[]);a.push(e)};
   for(const e of state.expenses){add(byDate,e);push(monthExp,e.date.slice(0,7),e);catCount.set(e.category,(catCount.get(e.category)||0)+1)}
   for(const e of state.incomes){add(incByDate,e);push(monthInc,e.date.slice(0,7),e)}
-  idxValid=true;learnIdx=null;
+  idxValid=true;learnIdx=null;nrmCache=new WeakMap();srchCache=new WeakMap();askNotes=null;
 }
 const ensureIdx=()=>{if(!idxValid)buildIndex()};
 const expMonth=(Y=y,M=m)=>{ensureIdx();return monthExp.get(ym(Y,M))||[]};
@@ -1756,7 +1823,7 @@ function renderDash(){
   else{vp.textContent='—';vp.className='num'}
   vp.parentElement.title=isCurrent?`Spese dal 1 al ${el} di questo mese contro lo stesso periodo del mese prima`:'Spese del mese contro il mese prima';
 
-  renderChart(avg);renderCalendar();renderDay();renderCats();renderDashGoals();renderToday();
+  renderChart(avg);renderCalendar();renderDay();renderCats();renderDashGoals();renderToday();renderUpcoming();renderSumReady();
 }
 
 function renderChart(avg){
@@ -1922,13 +1989,16 @@ function renderYearCompare(){
   $('cmpSummary').textContent=txt;
 }
 
+// formattatori di data creati una volta sola: crearli a ogni riga è lento
+const DF_DAY=new Intl.DateTimeFormat('it-IT',{weekday:'short',day:'numeric',month:'short',year:'numeric'}),DF_UP=new Intl.DateTimeFormat('it-IT',{weekday:'long',day:'numeric',month:'short'});
 const MOV_PAGE=150;let movLimit=MOV_PAGE;
 function renderMoves(){
   const q=$('search').value.toLowerCase().trim(), fc=$('fCat').value, global=q||fc;
   const ask=q&&!fc?parseAsk(q):null;
+  if(!q)warmSearch();
   $('askBox').hidden=!ask;
-  const match=e=>!q||e.date.includes(q)||itDate(e.date).includes(q)||(e.category||'').toLowerCase().includes(q)
-    ||e.note.toLowerCase().includes(q)||numIn(e.amount).includes(q.replace('.',','));
+  const qa=q.replace('.',',');
+  const match=e=>{if(!q)return true;const t=searchText(e);return t.includes(q)||t.includes(qa)};
   let exp,inc;
   if(ask)({exp,inc}=renderAsk(ask));
   else{exp=fc===ONLY_INC?[]:(global?state.expenses:expMonth()).filter(e=>(!fc||e.category===fc)&&match(e));
@@ -1942,7 +2012,7 @@ function renderMoves(){
   for(const{e,inc:i}of arr.slice(0,movLimit)){
     if(e.date!==curDay){
       curDay=e.date;
-      const nice=new Date(curDay+'T12:00:00').toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+      const nice=DF_DAY.format(new Date(curDay+'T12:00:00'));
       html+=`<div class="dayHead"><b>${esc(nice)}</b><span class="muted num">${sub.has(curDay)?euro(sub.get(curDay)):''}</span></div>`;
     }
     html+=i?itemHtml(e,e.note||'Entrata','Entrata',true):itemHtml(e,e.note||e.category,e.note?e.category:'');
@@ -4108,6 +4178,145 @@ async function renderSecurity(){
 }
 
 
+
+// ---------- In arrivo nei prossimi giorni ----------
+function upcomingItems(days=7){
+  const out=[],t=new Date();
+  for(let i=0;i<=days;i++){
+    const dt=new Date(t.getFullYear(),t.getMonth(),t.getDate()+i),date=isoDate(dt);
+    if(i>0)for(const r of upcomingOn(date))out.push({date,amount:r.amount,title:r.note||r.category,category:r.category,kind:'rec'});
+    if(i>0)for(const e of(byDate.get(date)?.items||[]))out.push({date,amount:e.amount,title:e.note||e.category,category:e.category,kind:'planned',id:e.id});
+  }
+  return out;
+}
+function renderUpcoming(){
+  const card=$('upCard'),t=new Date(),isCur=y===t.getFullYear()&&m===t.getMonth()+1;
+  ensureIdx();const items=isCur?upcomingItems(7):[];
+  card.hidden=!items.length;if(!items.length)return;
+  $('upTotal').textContent='Totale '+euro(items.reduce((a,x)=>a+x.amount,0));
+  const tomorrow=isoDate(new Date(t.getFullYear(),t.getMonth(),t.getDate()+1));
+  $('upList').innerHTML=items.map(x=>{
+    const d=new Date(x.date+'T12:00:00'),when=x.date===tomorrow?'Domani':cap(DF_UP.format(d));
+    return`<div class="item"${x.id?` data-id="${esc(x.id)}"`:''}><span class="l">${avatar(x.category,catColor(x.category))}<span><span class="t">${x.kind==='rec'?'↻ ':''}${esc(x.title)}</span><span class="when${x.date===tomorrow?' soon':''}">${esc(when)}${x.kind==='rec'?' · ricorrente':' · già inserita'}</span></span></span><b class="num">${euro(x.amount)}</b></div>`}).join('');
+}
+// File calendario (.ics) con le scadenze dei prossimi mesi
+function buildIcs(months,alarm){
+  const t=new Date(),end=isoDate(new Date(t.getFullYear(),t.getMonth()+months,t.getDate())),today=todayStr(),ev=[];
+  const esc2=v=>String(v).replace(/\\/g,'\\\\').replace(/[,;]/g,c=>'\\'+c).replace(/\n/g,'\\n');
+  for(let i=0;i<=months;i++){
+    const Y=t.getFullYear(),M=t.getMonth()+1+i,dt=new Date(Y,M-1,1),k=ym(dt.getFullYear(),dt.getMonth()+1),dim=new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate();
+    for(const r of state.recurring){
+      if(r.start>k||(r.end&&r.end<k))continue;
+      const date=`${k}-${pad(Math.min(r.day,dim))}`;
+      if(date<=today||date>end||state.tomb[`r_${r.id}_${k}`]||state.expenses.some(e=>e.id===`r_${r.id}_${k}`))continue;
+      ev.push({uid:`r_${r.id}_${k}`,date,title:`${r.note||r.category} · ${euro(r.amount)}`,desc:`Spesa ricorrente (${r.category}) registrata da Budget Flow`});
+    }
+  }
+  for(const e of state.expenses)if(e.date>today&&e.date<=end)ev.push({uid:e.id,date:e.date,title:`${e.note||e.category} · ${euro(e.amount)}`,desc:`Spesa programmata (${e.category}) in Budget Flow`});
+  ev.sort((a,b)=>a.date.localeCompare(b.date));
+  const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Budget Flow//IT','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:Budget Flow · scadenze'];
+  for(const x of ev){
+    const d=x.date.replace(/-/g,''),n=new Date(x.date+'T12:00:00');n.setDate(n.getDate()+1);
+    L.push('BEGIN:VEVENT',`UID:${x.uid}@budget-flow`,`DTSTAMP:${stamp}`,`DTSTART;VALUE=DATE:${d}`,`DTEND;VALUE=DATE:${isoDate(n).replace(/-/g,'')}`,
+      `SUMMARY:${esc2(x.title)}`,`DESCRIPTION:${esc2(x.desc)}`,'TRANSP:TRANSPARENT');
+    if(alarm!=='none')L.push('BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${esc2(x.title)}`,`TRIGGER:${alarm==='day'?'-PT6H':'PT9H'}`,'END:VALARM');
+    L.push('END:VEVENT');
+  }
+  L.push('END:VCALENDAR');
+  // righe al massimo di 75 caratteri, come richiede il formato
+  return{text:L.map(l=>{let o='';while(l.length>74){o+=l.slice(0,74)+'\r\n ';l=l.slice(74)}return o+l}).join('\r\n')+'\r\n',n:ev.length};
+}
+(()=>{
+  $('upIcs').addEventListener('click',()=>$('icsDlg').showModal());
+  $('icsCancel').addEventListener('click',()=>$('icsDlg').close());
+  $('icsForm').addEventListener('submit',()=>{
+    const{text,n}=buildIcs(+$('icsMonths').value,$('icsAlarm').value);
+    if(!n){toast('Non ci sono scadenze nel periodo scelto: aggiungi spese ricorrenti in Budget');return}
+    download('budget-flow-scadenze.ics',text,'text/calendar');
+    toast(`Creato il file con ${n} ${n===1?'scadenza':'scadenze'}: aprilo per aggiungerle al calendario`);
+  });
+})();
+
+// ---------- Riepilogo del mese ----------
+function monthSummary(Y,M){
+  const exps=expMonth(Y,M),spent=sum(exps),inc=gInc(Y,M),dim=new Date(Y,M,0).getDate(),today=todayStr(),key=ym(Y,M);
+  const isCur=key===today.slice(0,7),days=isCur?+today.slice(8):dim;
+  const prev=new Date(Y,M-2,1),pY=prev.getFullYear(),pM=prev.getMonth()+1,prevSpent=totalMonth(pY,pM);
+  const last6=[];for(let k=1;k<=6;k++){const d=new Date(Y,M-1-k,1),v=totalMonth(d.getFullYear(),d.getMonth()+1);if(v)last6.push(v)}
+  const avg6=last6.length?round2(last6.reduce((a,b)=>a+b,0)/last6.length):0;
+  const by={},pby={};for(const e of exps)by[e.category]=(by[e.category]||0)+e.amount;for(const e of expMonth(pY,pM))pby[e.category]=(pby[e.category]||0)+e.amount;
+  const cats=Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>({c,v:round2(v),p:round2(pby[c]||0)}));
+  const over=Object.entries(state.budgets).map(([c,b])=>({c,b,v:round2(by[c]||0)})).filter(x=>x.v>x.b).sort((a,b)=>b.v/b.b-a.v/a.b);
+  const varExps=exps.filter(e=>!e.rec),biggest=varExps.length?varExps.reduce((a,e)=>e.amount>a.amount?e:a):null;
+  const spendDays=new Set(exps.filter(e=>!e.rec&&e.date<=today).map(e=>e.date));
+  const noSpend=Math.max(0,days-spendDays.size);
+  const variable=sum(exps.filter(e=>!e.rec)),fixed=round2(spent-variable);
+  const goalIn=round2(state.goalMoves.filter(mv=>mv.date.startsWith(key)&&mv.amount>0).reduce((a,mv)=>a+mv.amount,0));
+  const ups=cats.filter(x=>x.p>0&&x.v-x.p>=10).sort((a,b)=>(b.v-b.p)-(a.v-a.p)).slice(0,2);
+  const downs=cats.concat(Object.keys(pby).filter(c=>!(c in by)).map(c=>({c,v:0,p:round2(pby[c])}))).filter(x=>x.p-x.v>=10).sort((a,b)=>(b.p-b.v)-(a.p-a.v)).slice(0,2);
+  return{Y,M,key,isCur,spent,inc,saved:inc?round2(inc-spent):null,prevSpent,avg6,cats,over,biggest,noSpend,days,variable,fixed,goalIn,ups,downs,n:exps.length,pM,pY};
+}
+function summaryHtml(S){
+  const dPct=(a,b)=>b?`${a>=b?'+':''}${((a-b)/b*100).toFixed(0)}%`:'';
+  const cmp=(a,b,label)=>b?`<small class="${a>b?'neg':'pos'}">${dPct(a,b)} ${label}</small>`:'';
+  const notes=[];
+  if(S.saved!=null)notes.push(S.saved>=0?`Hai messo da parte <b class="pos">${euro(S.saved)}</b>, il ${pct1(S.saved/S.inc*100)} delle entrate.`:`Hai speso <b class="neg">${euro(-S.saved)}</b> più delle entrate.`);
+  if(S.prevSpent)notes.push(`Rispetto a ${MONTHS[S.pM-1].toLowerCase()} hai speso ${S.spent<=S.prevSpent?`<b class="pos">${euro(S.prevSpent-S.spent)} in meno</b>`:`<b class="neg">${euro(S.spent-S.prevSpent)} in più</b>`}.`);
+  for(const u of S.ups)notes.push(`${esc(u.c)}: <b class="neg">+${euro(u.v-u.p)}</b> rispetto al mese prima.`);
+  for(const d of S.downs)notes.push(`${esc(d.c)}: <b class="pos">−${euro(d.p-d.v)}</b> rispetto al mese prima.`);
+  if(S.noSpend)notes.push(`${S.noSpend} ${S.noSpend===1?'giorno':'giorni'} senza spese variabili${S.isCur?' finora':''}.`);
+  if(S.goalIn)notes.push(`Versati negli obiettivi di risparmio: <b class="pos">${euro(S.goalIn)}</b>.`);
+  const maxC=S.cats[0]?.v||1;
+  return`<div class="sumGrid">
+    <div><span>Speso</span><b class="num">${euro(S.spent)}</b>${cmp(S.spent,S.prevSpent,'sul mese prima')}</div>
+    <div><span>Entrate</span><b class="num ${S.inc?'pos':''}">${S.inc?euro(S.inc):'—'}</b></div>
+    <div><span>Risparmiato</span><b class="num ${S.saved==null?'':S.saved<0?'neg':'pos'}">${S.saved==null?'—':euro(S.saved)}</b>${S.saved!=null&&S.inc?`<small class="muted">${pct1(S.saved/S.inc*100)} delle entrate</small>`:''}</div>
+    <div><span>Media dei 6 mesi prima</span><b class="num">${S.avg6?euro(S.avg6):'—'}</b>${cmp(S.spent,S.avg6,'questo mese')}</div>
+    <div><span>Spese fisse / variabili</span><b class="num">${euro(S.fixed)} / ${euro(S.variable)}</b></div>
+    <div><span>Media al giorno (variabili)</span><b class="num">${euro(S.variable/Math.max(1,S.days))}</b><small class="muted">${S.n} movimenti</small></div>
+  </div>
+  ${notes.length?`<h4 class="sumSec">In breve</h4>${notes.map(n=>`<p class="sumNote">• ${n}</p>`).join('')}`:''}
+  ${S.cats.length?`<h4 class="sumSec">Dove sono andati i soldi</h4>${S.cats.slice(0,8).map(x=>`<div class="sumRow"><span>${esc(x.c)}</span><span class="muted num">${x.p?dPct(x.v,x.p):'nuova'}</span><b class="num">${euro(x.v)}</b><span class="bar"><i style="width:${(x.v/maxC*100).toFixed(1)}%;background:${catColor(x.c)}"></i></span></div>`).join('')}`:''}
+  ${S.over.length?`<h4 class="sumSec">Budget superati</h4>${S.over.map(x=>`<div class="sumRow"><span>${esc(x.c)}</span><span class="muted num">budget ${euro(x.b)}</span><b class="num neg">+${euro(x.v-x.b)}</b></div>`).join('')}`:Object.keys(state.budgets).length&&S.n?`<p class="sumNote pos">✓ Tutti i budget rispettati.</p>`:''}
+  ${S.biggest?`<h4 class="sumSec">Spesa più grande (escluse quelle fisse)</h4><p class="sumNote">${itDate(S.biggest.date)} · ${esc(S.biggest.note||S.biggest.category)} · <b>${euro(S.biggest.amount)}</b> (${esc(S.biggest.category)})</p>`:''}
+  ${!S.n?'<div class="empty">Nessuna spesa registrata in questo mese.</div>':''}`;
+}
+let sumYM=null;
+function openSummary(Y,M){
+  sumYM=[Y,M];const S=monthSummary(Y,M);
+  $('sumTitle').textContent=`Riepilogo di ${MONTHS[M-1].toLowerCase()} ${Y}${S.isCur?' (finora)':''}`;
+  $('sumBody').innerHTML=summaryHtml(S);
+  const t=new Date();$('sumNext').disabled=Y>t.getFullYear()||(Y===t.getFullYear()&&M>=t.getMonth()+1);
+  if(!$('sumDlg').open)$('sumDlg').showModal();
+}
+function prevMonthKey(){const t=new Date(),d=new Date(t.getFullYear(),t.getMonth()-1,1);return[d.getFullYear(),d.getMonth()+1]}
+function renderSumReady(){
+  const t=new Date(),[pY,pM]=prevMonthKey(),key=ym(pY,pM),isCur=y===t.getFullYear()&&m===t.getMonth()+1;
+  const show=isCur&&t.getDate()<=10&&local.sumSeen!==key&&expMonth(pY,pM).length>0;
+  $('sumReady').hidden=!show;if(!show)return;
+  const S=monthSummary(pY,pM);
+  $('sumReadyTitle').textContent=`Com'è andato ${MONTHS[pM-1].toLowerCase()}?`;
+  $('sumReadyInfo').textContent=`Speso ${euro(S.spent)}${S.saved!=null?` · ${S.saved>=0?'risparmiato':'oltre le entrate'} ${euro(Math.abs(S.saved))}`:''}. Guarda il riepilogo completo.`;
+}
+(()=>{
+  const seen=()=>{local.sumSeen=ym(...prevMonthKey());writeJSON(LOCAL_KEY,local);$('sumReady').hidden=true};
+  $('sumReadyOpen').addEventListener('click',()=>{seen();openSummary(...prevMonthKey())});
+  $('sumReadyClose').addEventListener('click',seen);
+  $('btnSummary').addEventListener('click',()=>openSummary(y,m));
+  $('sumClose').addEventListener('click',()=>$('sumDlg').close());
+  $('sumPrev').addEventListener('click',()=>{const d=new Date(sumYM[0],sumYM[1]-2,1);openSummary(d.getFullYear(),d.getMonth()+1)});
+  $('sumNext').addEventListener('click',()=>{const d=new Date(sumYM[0],sumYM[1],1);openSummary(d.getFullYear(),d.getMonth()+1)});
+  // PDF: si stampa solo il riepilogo ("Salva come PDF" nella finestra di stampa)
+  $('sumPdf').addEventListener('click',()=>{
+    const S=monthSummary(...sumYM),pa=$('printArea');
+    pa.innerHTML=`<h1>Budget Flow · ${MONTHS[S.M-1]} ${S.Y}</h1><p class="sub">Riepilogo del mese${profiles.list.length>1?' · '+esc(PROFILE.name):''} · creato il ${itDate(todayStr())}</p>${summaryHtml(S)}`;
+    const t0=document.title;document.title=`Budget Flow - riepilogo ${MONTHS[S.M-1].toLowerCase()} ${S.Y}`;
+    const done=()=>{removeEventListener('afterprint',done);pa.innerHTML='';document.title=t0;if(!$('sumDlg').open)$('sumDlg').showModal()};addEventListener('afterprint',done);
+    $('sumDlg').close();setTimeout(()=>window.print(),50);
+  });
+})();
+
 // ---------- Oggi puoi spendere ----------
 /* Quota del giorno = (entrate del mese − spese già fatte − spese già previste − ricorrenti in arrivo − risparmio
    per gli obiettivi) ÷ giorni che restano, oggi compreso. Senza entrate si usa il totale dei budget per categoria. */
@@ -4212,7 +4421,7 @@ function parseAsk(raw){
   for(const c of state.cats){const toks=nrm(c).split(' ').filter(t=>t.length>=3);
     for(const w of content)if(toks.some(t=>t===w||(w.length>=4&&t.length>=4&&(t.startsWith(stem(w))||w.startsWith(stem(t))))))if(cats.add(c))used.add(w)}
   // parole chiave (benzina → Carburante), ma solo se non sono nomi presenti nelle note (es. "Amazon" resta testo da cercare)
-  let notes=null;const inNotes=w=>(notes??=state.expenses.map(e=>nrm(e.note)).join(' | ')).includes(w);
+  ensureIdx();const inNotes=w=>(askNotes??=state.expenses.map(e=>nrmNote(e)).join(' | ')).includes(w);
   for(const w of content){if(used.has(w)||inNotes(w))continue;
     for(const[re,cn]of SMART_HINTS)if(re.test(w)){
       for(const alt of cn.source.split('|')){const hit=state.cats.filter(x=>new RegExp(alt,'i').test(x));if(hit.length){hit.forEach(c=>cats.add(c));used.add(w);break}}
@@ -4224,7 +4433,7 @@ function parseAsk(raw){
 }
 function askMatch(a){
   const inP=e=>(!a.from||e.date>=a.from)&&e.date<=a.to;
-  const txt=e=>!a.words.length||a.words.every(w=>{const n=nrm(e.note+' '+(e.category||''));return n.includes(w)||(w.length>=5&&n.includes(w.slice(0,w.length-1)))});
+  const txt=e=>!a.words.length||a.words.every(w=>{const n=nrmNote(e);return n.includes(w)||(w.length>=5&&n.includes(w.slice(0,w.length-1)))});
   const exp=a.kind==='inc'?[]:state.expenses.filter(e=>inP(e)&&(!a.cats.length||a.cats.includes(e.category))&&txt(e));
   const inc=a.kind==='exp'&&(a.cats.length||a.words.length)?[]:a.kind==='exp'?[]:state.incomes.filter(e=>inP(e)&&txt(e));
   return{exp,inc};
@@ -4428,7 +4637,14 @@ const SMART_HINTS=[
   [/\b(prelievo|prelevamento|bancomat)/i,/contant|prelie/i],
   [/\b(commission|canone conto|imposta di bollo|spese tenuta)/i,/banca|commission|bancar/i],
 ];
-let learnIdx=null;
+let learnIdx=null,nrmCache=new WeakMap(),askNotes=null;
+// testo normalizzato di nota + categoria, calcolato una volta sola finché i dati non cambiano
+// testo di ricerca di ogni movimento (nota, categoria, data in due formati, importo), preparato una volta sola
+let srchCache=new WeakMap();
+const searchText=e=>{let v=srchCache.get(e);if(v===undefined){v=`${e.date} ${itDate(e.date)} ${(e.category||'').toLowerCase()} ${e.note.toLowerCase()} ${numIn(e.amount)}`;srchCache.set(e,v)}return v};
+let warmT=0;function warmSearch(){if(warmT)return;const go=()=>{for(const e of state.expenses)searchText(e);for(const e of state.incomes)searchText(e);ensureIdx();for(const e of state.expenses)nrmNote(e);askNotes??=state.expenses.map(e=>nrmNote(e)).join(' | ');warmT=0};
+  warmT=1;(window.requestIdleCallback||setTimeout)(go,{timeout:2000})}
+const nrmNote=e=>{let v=nrmCache.get(e);if(v===undefined){v=nrm(e.note+' '+(e.category||''));nrmCache.set(e,v)}return v};
 function learnCats(){
   if(learnIdx)return learnIdx;
   const idx=new Map();
