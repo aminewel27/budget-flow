@@ -42,7 +42,8 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
-| **2026.12.21** | Correzioni: macrocategorie non più doppie con la sincronizzazione, Annulla organizzazione su tutti i dispositivi, pulsanti in alto sicuri durante l'apertura |
+| **2026.12.22** | Macrocategoria Salute, creazione delle tue macrocategorie con scelta delle sottocategorie, suggerimenti per farmacia, dentista e analisi |
+| 2026.12.21 | Correzioni: macrocategorie non più doppie con la sincronizzazione, Annulla organizzazione su tutti i dispositivi, pulsanti in alto sicuri durante l'apertura |
 | 2026.12.20 | Macrocategorie con sottocategorie e budget proprio, organizzazione guidata, grafici, riepilogo ed Excel per macrocategoria |
 | 2026.12.19 | Nuovo logo e icone, logo e nome a scelta, stili pronti, sfondi, riquadri, caratteri, tema Nero, Dashboard personalizzabile |
 | 2026.12.18 | Spese frequenti a un tocco, controllo spese strane, previsione per categoria, avvisi e consigli di risparmio |

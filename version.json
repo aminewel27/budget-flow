@@ -1,10 +1,10 @@
 {
-  "version": "2026.12.21",
+  "version": "2026.12.22",
   "date": "02/12/2026",
   "notes": [
-    "Sincronizzazione: le macrocategorie create su due dispositivi non si duplicano più e i budget non si perdono",
-    "Le macrocategorie doppie già presenti vengono unite da sole",
-    "\"Annulla\" dopo l'organizzazione vale anche sugli altri dispositivi",
-    "Corretto un errore se si toccava Excel o Backup mentre l'app si stava ancora aprendo"
+    "Nuova macrocategoria Salute: visite mediche, medicinali, analisi ed esami, dentista",
+    "Se avevi già organizzato, Salute viene aggiunta da sola e ci finiscono le categorie come Farmacia",
+    "Crea le tue macrocategorie: Budget → ＋ Nuova macrocategoria, scegli le sottocategorie e aggiungine di nuove",
+    "Suggerimenti più precisi per farmacia, dentista e analisi"
   ]
 }
