@@ -42,7 +42,8 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
-| **2026.12.25** | Riquadri spostabili e nascondibili in ogni scheda (trascinando o con le frecce), ordine per dispositivo |
+| **2026.12.26** | AI gratuita e facoltativa (spenta di base) per scontrini e cedolini, tutta sul dispositivo; frasi veloci e dettatura; pagina «Oggi» per la schermata Home; archivio documenti con scadenze; importi nascosti; statistiche per negozio |
+| 2026.12.25 | Riquadri spostabili e nascondibili in ogni scheda (trascinando o con le frecce), ordine per dispositivo |
 | 2026.12.24 | Importazione del tuo Excel delle spese (un foglio per mese o un elenco), note delle celle, stipendi e budget, domande quando l'app ha un dubbio |
 | 2026.12.23 | Conti e contanti, chi deve a chi (spese divise), eventi ed etichette, confronto annuale per macrocategoria, scorciatoie dall'icona e Condividi verso l'app, Dashboard più ordinata, guida aggiornata |
 | 2026.12.22 | Macrocategoria Salute, creazione delle tue macrocategorie con scelta delle sottocategorie, suggerimenti per farmacia, dentista e analisi |

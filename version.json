@@ -1,10 +1,10 @@
 {
-  "version": "2026.12.25",
+  "version": "2026.12.26",
   "date": "02/12/2026",
   "notes": [
-    "Sposta i riquadri: in Dashboard, Grafici, Budget, Anno e Dati premi ✥ in alto, poi trascina la maniglia viola o usa ↑ ↓",
-    "Puoi nascondere i riquadri che non usi e farli ricomparire quando vuoi; «Ordine iniziale» rimette tutto com'era",
-    "L'ordine vale per il singolo dispositivo: telefono e PC possono essere diversi",
-    "Sui telefoni piccoli la barra in alto è più ordinata (Excel resta in Dati e in Anno)"
+    "✨ AI gratuita e facoltativa (spenta di base): lettura più precisa degli scontrini e lettura dei cedolini, tutto sul dispositivo",
+    "Cedolini: netto, lordo, trattenute e mese da PDF o foto, con proposta dello stipendio del mese",
+    "Frasi veloci e dettatura: scrivi o detta «12 euro bar ieri» nella nota",
+    "Pagina «Oggi» da mettere nella schermata Home, archivio documenti con scadenze, importi nascosti con l'occhio, statistiche per negozio in Grafici"
   ]
 }

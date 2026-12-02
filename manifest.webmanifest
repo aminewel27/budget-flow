@@ -30,6 +30,19 @@
   ],
   "shortcuts": [
     {
+      "name": "Oggi",
+      "short_name": "Oggi",
+      "description": "Quanto puoi spendere oggi e aggiunta veloce",
+      "url": "./?view=oggi",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
       "name": "Aggiungi spesa",
       "short_name": "Spesa",
       "description": "Apri l'app pronta per scrivere una spesa",
