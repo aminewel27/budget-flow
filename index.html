@@ -471,6 +471,14 @@ dialog.wide{max-width:880px}
 #profBadge .av{width:22px;height:22px;font-size:11px;border-radius:7px}
 @media(max-width:520px){#lockTop{display:none!important}#profBadge{padding:3px}}
 .impTools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.impAsk{margin:0 0 12px;border:1.5px solid var(--accent);border-radius:var(--radius-sm);padding:10px 14px;background:var(--accent-soft)}
+.impAsk summary{cursor:pointer;font-weight:700}
+.askQ{padding:10px 0;border-top:1px solid var(--border)}
+.askQ:first-of-type{margin-top:8px}
+.askQ p{margin:0 0 8px}
+.askQ select,.askQ input{max-width:100%}
+.askQ.done p b::before{content:'✓ ';color:var(--pos,#10B981)}
+.impRow small.doubt{color:var(--warn,#B45309)}
 .impList{max-height:min(48vh,560px);overflow:auto;border:1px solid var(--border);border-radius:var(--radius-sm)}
 .impRow{display:grid;grid-template-columns:22px 54px minmax(0,1fr) auto minmax(120px,190px);gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--border)}
 .impRow:last-child{border-bottom:0}
@@ -1243,10 +1251,10 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
     <div id="trfList"></div>
   </div>
   <div class="card" id="impCard">
-    <div class="xlsHead"><span class="chip" style="--c:var(--accent-2)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3"/></svg></span><div><h3>Importa i movimenti dalla banca</h3>
-      <p class="muted">Scarica dall'home banking la <b>lista movimenti</b> in formato <b>Excel (.xlsx)</b> o <b>CSV</b> e caricala qui: l'app riconosce da sola le colonne, propone la categoria di ogni spesa e salta quelle che hai già inserito. Prima di importare vedi tutto e puoi correggere.</p></div></div>
+    <div class="xlsHead"><span class="chip" style="--c:var(--accent-2)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3"/></svg></span><div><h3>Importa dalla banca o dal tuo Excel</h3>
+      <p class="muted">Carica la <b>lista movimenti</b> dell'home banking (<b>Excel</b> o <b>CSV</b>) oppure <b>il tuo foglio Excel delle spese</b>, anche fatto a mano: un foglio per mese con i giorni in colonna, oppure un elenco con data, descrizione, importo e categoria. L'app riconosce da sola il formato, legge anche le note delle celle e salta quello che hai già inserito. <b>Se ha un dubbio te lo chiede</b> e la prossima volta ricorda la risposta.</p></div></div>
     <div class="row">
-      <button class="primary" id="btnBank"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M5 21h14"/></svg>Scegli il file della banca</button>
+      <button class="primary" id="btnBank"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M5 21h14"/></svg>Scegli il file</button>
       <span class="muted" style="font-size:12.5px">o trascinalo qui · Intesa, UniCredit, Poste, BPER, Fineco, N26, Revolut, Hype e altre</span>
     </div>
     <input type="file" id="impFile" accept=".csv,.xlsx,.xls,.txt,.tsv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
@@ -1518,6 +1526,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
   <div class="sheet">
     <h3 id="impTitle">Importa movimenti</h3>
     <p class="muted" id="impSummary" aria-live="polite"></p>
+    <div class="impAsk" id="impAsk" hidden></div>
     <details class="impMap" id="impMapBox"><summary>Colonne del file <span class="muted" id="impMapInfo"></span></summary>
       <div class="formGrid">
         <label class="f">Data<select id="impCDate"></select></label>
@@ -1529,7 +1538,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
       </div>
     </details>
     <div class="impTools">
-      <div class="seg" id="impFilter" role="group" aria-label="Mostra"><button data-f="all" class="on">Tutti</button><button data-f="new">Da importare</button><button data-f="dup">Già presenti</button></div>
+      <div class="seg" id="impFilter" role="group" aria-label="Mostra"><button data-f="all" class="on">Tutti</button><button data-f="new">Da importare</button><button data-f="dup">Già presenti</button><button data-f="doubt" hidden>Da controllare</button></div>
       <span class="spacer"></span>
       <button class="small ghost" id="impAll">Seleziona tutti</button><button class="small ghost" id="impNone">Nessuno</button>
     </div>
@@ -1672,7 +1681,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.23';
+const APP_VERSION='2026.12.24';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -5743,31 +5752,54 @@ async function unzipText(buf,want){
   }
   return out;
 }
-async function xlsxRows(buf){
-  const f=await unzipText(buf,n=>/^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/.test(n));
+// Legge tutti i fogli di un file Excel, con le formule e i commenti delle celle
+async function xlsxBook(buf){
+  const f=await unzipText(buf,n=>/^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^/]+\.xml|worksheets\/_rels\/[^/]+\.rels|comments[^/]*\.xml)$/.test(n));
   const X=t=>new DOMParser().parseFromString(t||'<x/>','application/xml');
-  let sheetPath='';
-  try{
-    const wb=X(f.get('xl/workbook.xml')),first=wb.getElementsByTagName('sheet')[0];
-    const rid=first&&(first.getAttribute('r:id')||first.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id'));
-    for(const r of X(f.get('xl/_rels/workbook.xml.rels')).getElementsByTagName('Relationship'))
-      if(r.getAttribute('Id')===rid){sheetPath='xl/'+r.getAttribute('Target').replace(/^\/?xl\//,'').replace(/^\//,'');break}
-  }catch{}
-  if(!f.has(sheetPath))sheetPath=[...f.keys()].filter(k=>k.startsWith('xl/worksheets/')).sort()[0];
-  if(!sheetPath)throw new Error('Nel file Excel non c’è nessun foglio');
+  const rels=p=>{const m={};for(const r of X(f.get(p)).getElementsByTagName('Relationship'))m[r.getAttribute('Id')]={t:r.getAttribute('Target')||'',type:r.getAttribute('Type')||''};return m};
+  const join=(base,t)=>{if(t.startsWith('/'))return t.slice(1);const out=[];for(const p of(base+t).split('/')){if(p==='..')out.pop();else if(p&&p!=='.')out.push(p)}return out.join('/')};
+  const colIdx=L=>{let c=0;for(const ch of L)c=c*26+ch.charCodeAt(0)-64;return c-1};
   const sst=[...X(f.get('xl/sharedStrings.xml')).getElementsByTagName('si')].map(si=>[...si.getElementsByTagName('t')].map(t=>t.textContent).join(''));
-  const rows=[];
-  for(const r of X(f.get(sheetPath)).getElementsByTagName('row')){
-    const ri=(+r.getAttribute('r')||rows.length+1)-1,row=[];
-    for(const c of r.getElementsByTagName('c')){
-      const ref=c.getAttribute('r')||'',L=(ref.match(/^[A-Z]+/)||[''])[0];
-      let ci=row.length;if(L){ci=0;for(const ch of L)ci=ci*26+ch.charCodeAt(0)-64;ci--}
-      const t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0]?.textContent;
-      row[ci]=t==='s'?sst[+v]??'':t==='inlineStr'?[...c.getElementsByTagName('t')].map(x=>x.textContent).join(''):t==='str'||t==='e'||t==='b'?v??'':v==null?'':Number(v);
+  let list=[];
+  try{
+    const wr=rels('xl/_rels/workbook.xml.rels');
+    for(const s of X(f.get('xl/workbook.xml')).getElementsByTagName('sheet')){
+      const r=wr[s.getAttribute('r:id')||s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')];
+      if(r)list.push({name:s.getAttribute('name')||'',path:join('xl/',r.t)});
     }
-    rows[ri]=[...row].map(x=>x??'');
+  }catch{}
+  if(!list.some(s=>f.has(s.path)))list=[...f.keys()].filter(k=>/^xl\/worksheets\/[^/]+\.xml$/.test(k)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).map((p,i)=>({name:'Foglio '+(i+1),path:p}));
+  const book=[];
+  for(const{name,path}of list){
+    if(!f.has(path))continue;
+    const rows=[],fx=new Map(),notes=new Map(),shared={};
+    for(const r of X(f.get(path)).getElementsByTagName('row')){
+      const ri=(+r.getAttribute('r')||rows.length+1)-1,row=[];
+      for(const c of r.getElementsByTagName('c')){
+        const L=((c.getAttribute('r')||'').match(/^[A-Z]+/)||[''])[0],ci=L?colIdx(L):row.length;
+        const t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0]?.textContent,fe=c.getElementsByTagName('f')[0];
+        row[ci]=t==='s'?sst[+v]??'':t==='inlineStr'?[...c.getElementsByTagName('t')].map(x=>x.textContent).join(''):t==='str'||t==='e'||t==='b'?v??'':v==null?'':Number(v);
+        if(fe){const si=fe.getAttribute('si'),ft=fe.textContent;if(ft&&si!=null)shared[si]=ft;fx.set(ri+','+ci,ft||(si!=null&&shared[si])||'#')}
+      }
+      rows[ri]=[...row].map(x=>x??'');
+    }
+    // le note scritte sulle celle (commenti): spesso dicono cos'è la spesa
+    const rp=path.replace(/([^/]+)$/,'_rels/$1.rels');
+    if(f.has(rp))for(const r of Object.values(rels(rp))){
+      if(!/\/comments$/.test(r.type))continue;
+      const cx=X(f.get(join(path.replace(/[^/]+$/,''),r.t)));
+      const authors=[...cx.getElementsByTagName('author')].map(a=>a.textContent.trim()).filter(Boolean);
+      for(const cm of cx.getElementsByTagName('comment')){
+        const ref=cm.getAttribute('ref')||'',L=(ref.match(/^[A-Z]+/)||[''])[0],rn=+(ref.match(/\d+$/)||[0])[0];
+        let txt=[...cm.getElementsByTagName('t')].map(t=>t.textContent).join('').trim();
+        for(const a of authors)if(txt.startsWith(a+':')){txt=txt.slice(a.length+1).trim();break}
+        if(L&&rn&&txt)notes.set((rn-1)+','+colIdx(L),txt);
+      }
+    }
+    book.push({name,rows:[...rows].map(r=>r||[]),fx,notes});
   }
-  return[...rows].map(r=>r||[]);
+  if(!book.length)throw new Error('Nel file Excel non c’è nessun foglio');
+  return book;
 }
 function parseCsv(text,d){
   const rows=[];let row=[],f='',q=false;
@@ -5797,9 +5829,9 @@ function htmlRows(text){
   if(!t)throw new Error('Nel file non ho trovato nessuna tabella di movimenti');
   return[...t.rows].map(r=>[...r.cells].map(c=>c.textContent.replace(/\s+/g,' ').trim()));
 }
-async function readTableFile(file){
+async function readBook(file){
   const buf=await file.arrayBuffer(),u=new Uint8Array(buf);
-  if(u[0]===0x50&&u[1]===0x4B)return xlsxRows(buf);
+  if(u[0]===0x50&&u[1]===0x4B)return xlsxBook(buf);
   if(u[0]===0xD0&&u[1]===0xCF&&u[2]===0x11&&u[3]===0xE0)throw new Error('È un file Excel del vecchio formato (.xls): aprilo con Excel o Google Fogli, salvalo come .xlsx o .csv e caricalo di nuovo.');
   if(u[0]===0x25&&u[1]===0x50&&u[2]===0x44&&u[3]===0x46)throw new Error('Il PDF dell’estratto conto non si può importare: scarica dall’home banking la lista movimenti in Excel o CSV.');
   let text;
@@ -5807,7 +5839,7 @@ async function readTableFile(file){
   else if(u[0]===0xFE&&u[1]===0xFF)text=new TextDecoder('utf-16be').decode(u);
   else try{text=new TextDecoder('utf-8',{fatal:true}).decode(u)}catch{text=new TextDecoder('windows-1252').decode(u)}
   text=text.replace(/^﻿/,'');
-  return/^\s*</.test(text)?htmlRows(text):csvRows(text);
+  return[{name:file.name,rows:/^\s*</.test(text)?htmlRows(text):csvRows(text),fx:new Map(),notes:new Map()}];
 }
 const MESI={gen:1,feb:2,mar:3,apr:4,mag:5,giu:6,lug:7,ago:8,set:9,ott:10,nov:11,dic:12,jan:1,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,dec:12};
 const okDate=(Y,M,D)=>M<1||M>12||D<1||Y<1990||Y>2100||D>new Date(Y,M,0).getDate()?'':`${Y}-${pad(M)}-${pad(D)}`;
@@ -5839,6 +5871,7 @@ const IMP_COLS={
   credit:[[/^(entrate|accrediti|accredito|avere|credit|credito|importo avere|entrata|incassi)$/,5]],
   sign:[[/^(segno|d a|dare avere|cr db|debit credit|segno movimento)$/,5]],
   state:[[/^(state|stato|status)$/,5]],
+  cat:[[/^(categoria|category|categorie|tipo spesa|voce|cat)$/,5]],
 };
 function mapHeader(row){
   const h=row.map(nrm),m={desc2:-1};
@@ -5885,8 +5918,9 @@ const hashStr=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))
 const GENERIC_RE=/^(bonifico|pagamento|pagamenti|addebito|accredito|prelievo|operazione|debit|credit|giroconto|commissioni|disposizione|sdd|pos|carta|acquisto)( \w+)?$/i;
 const SAL_RE=/stipend|emolument|retribuz|salary|payroll|cedolino|competenze mese|accredito competenze/i;
 const SKIP_RE=/^(saldo|totale|saldo iniziale|saldo finale|saldo contabile|saldo disponibile)\b/i;
-const imp={rows:[],map:null,txs:[],flip:false,filter:'all',name:'',limit:200};
+const imp={rows:[],map:null,txs:[],flip:false,filter:'all',name:'',limit:200,mode:'list',book:[],qs:[],ans:{},over:{},qstat:{},lab:{},newCats:{}};
 function buildTxs(){
+  Object.assign(imp,{qs:[],qstat:{},lab:{},newCats:{},budPlan:null});
   const{rows,map}=imp,txs=[],occ={},today=todayStr();
   const fallback=state.cats.includes('Altro')?'Altro':state.cats[state.cats.length-1];
   for(let i=map.head+1;i<rows.length;i++){
@@ -5909,8 +5943,15 @@ function buildTxs(){
     if(SKIP_RE.test(desc))continue;
     const kind=v<0?'exp':'inc',amount=round2(Math.abs(v)),key=`${date}|${v}|${nrm(desc)}`;
     occ[key]=(occ[key]||0)+1;
+    let cat='',doubt='',lt=null;
+    const lab=map.cat>=0?String(r[map.cat]??'').trim():'';
+    if(kind==='exp'){
+      if(lab){lt=labelTarget(lab);if(lt.skip)continue;({cat,doubt}=catFor(lt,note))}
+      else{cat=suggestCat(desc);if(!cat){cat=fallback;doubt='Categoria da controllare'}}
+    }
     txs.push({date,amount,kind,desc,note:note.slice(0,70),id:'bk_'+hashStr(key+'|'+occ[key]),future:date>today,
-      sal:kind==='inc'&&SAL_RE.test(desc),cat:kind==='exp'?suggestCat(desc)||fallback:'',manual:false});
+      sal:kind==='inc'&&SAL_RE.test(desc),cat,doubt,manual:false});
+    if(lt)qStat(lt.q,amount,note);
   }
   // Doppioni: già importati (stesso id) o inseriti a mano (stesso importo, data entro 3 giorni)
   const ids=new Set([...state.expenses,...state.incomes].map(e=>e.id)),used=new Set();
@@ -5927,66 +5968,407 @@ function buildTxs(){
     if(t.future&&!t.dup)t.dup='Data futura';
     t.sel=!t.dup;
   }
+  // stesso negozio, categoria sconosciuta: lo chiedo una volta sola
+  const grp={};
+  for(const t of txs)if(t.doubt==='Categoria da controllare'&&!t.dup){const k=words(t.note).slice(0,2).join(' ');if(k)(grp[k]||(grp[k]=[])).push(t)}
+  Object.entries(grp).filter(([,l])=>l.length>=2).sort((a,b)=>b[1].length-a[1].length).slice(0,6).forEach(([k,l])=>{
+    const id='mer:'+k,a=impAsk({id,kind:'cat',title:`Non so dove mettere «${l[0].note}»: dove lo metto?`,def:'c:'+fallback});
+    for(const t of l)qStat(id,t.amount,'');
+    if(imp.ans[id]==null)return;
+    for(const t of l){if(a==='skip')t.sel=false;else{t.cat=a.startsWith('new:')?pendingCat(a.slice(4),''):a.slice(2);t.doubt=''}}
+  });
+  for(const t of txs){const o=imp.over[t.id];if(o){if(o.cat&&t.kind==='exp')t.cat=o.cat,t.doubt='';if('sel'in o)t.sel=o.sel}}
   imp.txs=txs.sort((a,b)=>b.date.localeCompare(a.date));
 }
 const shiftYm=(date,k)=>{const d=new Date(+date.slice(0,4),+date.slice(5,7)-1+k,1);return[d.getFullYear(),d.getMonth()+1]};
+// ---------- Domande: quando l'app non è sicura, chiede ----------
+function impAsk(q){if(!imp.qs.some(x=>x.id===q.id))imp.qs.push(q);return ansOf(q.id)}
+function ansOf(id){const q=imp.qs.find(x=>x.id===id);return imp.ans[id]??(q?q.def:'')}
+const ymLabel=k=>MONTHS[+k.slice(5,7)-1]+' '+k.slice(0,4);
+function qStat(id,amount,note){if(!id)return;const s=imp.qstat[id]||(imp.qstat[id]={n:0,tot:0,ex:[]});s.n++;s.tot=round2(s.tot+amount);if(note&&s.ex.length<3&&!s.ex.includes(note))s.ex.push(note)}
+const grpByKey=k=>state.groups.find(g=>g.id==='g_'+k)||state.groups.find(g=>{const d=ORG_DEFAULT.find(x=>x.k===k);return d&&sameCat(g.name,d.name)})||null;
+const isGenericGroup=g=>!!g&&(g.id==='g_altro'||/^altr/.test(nrm(g.name)));
+function pendingCat(name,gid){name=String(name).replace(/\s+/g,' ').trim().slice(0,30);const ex=state.cats.find(c=>sameCat(c,name));if(ex)return ex;if(!(name in imp.newCats))imp.newCats[name]=gid||'';return name}
+// voci tipiche dei fogli fatti a mano → macrocategoria e sottocategoria più probabile
+const LABEL_SYN=[
+  [/^(affitt|pigion|canone)/,'affitto'],
+  [/^mutu/,'mutuo','Mutuo'],
+  [/^(bollet|utenz|luce|gas|acqua|internet|telefon)/,'boll',''],
+  [/^(trasport|treno|treni|bus|mezzi|metro|viagg|biglie)/,'trasp','Biglietti treno e bus'],
+  [/^(auto|macchin|carbur|benzin|diesel|gasolio|moto)/,'trasp','Carburante'],
+  [/^(cib|alimentar|spesa|supermerc|grocer|casa e cibo)/,'spesa','Supermercato'],
+  [/^(aper|cena|cene|ristor|uscit|bar|pizz|pranz|mangiar|svago)/,'cena','Ristorante'],
+  [/^(salut|medic|farmac|sanit)/,'salute',''],
+  [/^(extra|altro|altre|varie|vari|divers|imprevist|misc)/,'altro','',1],
+];
+const XL_RULES=[[/gelat|colazion|caff[eè]|cappucc|cornett|brioche/i,'cena','Bar e caffè'],[/autostrad|pedagg|casello|telepass/i,'trasp','Pedaggi'],[/ruot|gomm|batteri|avviator|meccanic|officin|tagliand|revision|autolavagg|lavaggio auto/i,'trasp','Manutenzione auto'],[/\bbus\b|autobus|tram|metro|flixbus|marinobus|italo|trenitalia|treno/i,'trasp','Biglietti treno e bus']];
+function catInGroup(name,g){return state.cats.find(c=>sameCat(c,name)&&(!g||state.catGroup[c]===g.id))||''}
+// categoria dalla nota (es. "Spesa Lidl" → Supermercato), dentro la macrocategoria se indicata
+function noteCat(note,g){
+  if(!note)return'';
+  if(g){const fn=SPLIT_SUB[String(g.id).replace(/^g_/,'')];if(fn){const c=catInGroup(fn(note),g);if(c&&!(fn===billSub&&fn('')===fn(note))&&!(fn===healthSub&&fn('')===fn(note)))return c}}
+  const s=suggestCat(note);if(s&&(!g||state.catGroup[s]===g.id))return s;
+  const n=nrm(note);
+  for(const[re,k,sub]of[...XL_RULES,...ORG_RULES]){
+    if(!sub||!re.test(re.source.startsWith('^')?'':n))continue;
+    const gg=grpByKey(k);if(g&&gg!==g)continue;
+    const c=catInGroup(sub,gg);if(c)return c;
+  }
+  if(g){const k=String(g.id).replace(/^g_/,''),fn=SPLIT_SUB[k];if(fn){const c=catInGroup(fn(note),g);if(c)return c}}
+  return'';
+}
+function defCatOf(g,sub){
+  const fn=SPLIT_SUB[String(g.id).replace(/^g_/,'')];
+  if(fn&&!sub)return catInGroup(fn(''),g)||pendingCat(fn(''),g.id);
+  return(sub&&catInGroup(sub,g))||groupCats(g.id).find(c=>sameCat(c,g.name))||groupCats(g.id)[0]
+    ||(isGenericGroup(g)&&state.cats.find(c=>/^altr/.test(nrm(c))))||pendingCat(g.name,g.id);
+}
+function autoTarget(label){
+  const L=nrm(label),mem=(local.xlsMap||{})[L];
+  if(mem&&(mem.startsWith('c:')?state.cats.includes(mem.slice(2)):mem.startsWith('g:')?state.groups.some(g=>g.id===mem.slice(2)):mem==='skip'))return{enc:mem,sure:true};
+  const syn=LABEL_SYN.find(([re])=>re.test(L));
+  const c=state.cats.find(x=>sameCat(x,label));
+  if(c&&syn&&syn[3]&&grpByKey(syn[1]))return{enc:'g:'+grpByKey(syn[1]).id,sure:true,sub:c,gen:1};
+  if(c)return{enc:'c:'+c,sure:true};
+  const g=state.groups.find(x=>sameCat(x.name,label));if(g)return{enc:'g:'+g.id,sure:true};
+  if(syn){
+    const[,k,sub,gen]=syn;
+    if(k==='affitto'){const a=state.cats.find(x=>/affitt|pigion/.test(nrm(x)));return a?{enc:'c:'+a,sure:true}:{enc:'new:Affitto',sure:false,gk:'mutuo'}}
+    const gg=grpByKey(k);
+    if(gg)return{enc:'g:'+gg.id,sure:true,sub,gen};
+    const cc=(sub&&state.cats.find(x=>sameCat(x,sub)))||state.cats.find(x=>syn[0].test(nrm(x)));
+    if(cc)return{enc:'c:'+cc,sure:true};
+  }
+  const s=suggestCat(label);
+  return{enc:s?'c:'+s:'',sure:false,gk:syn?syn[1]:''};
+}
+// a quale categoria vanno le spese di una voce del foglio: se non è sicura, lo chiede
+function labelTarget(label){
+  const L=nrm(label)||'senza nome';
+  if(imp.lab[L])return imp.lab[L];
+  const auto=autoTarget(label),id='lab:'+L,nm=titleCase(label).slice(0,30);
+  let enc=auto.enc,q='';
+  if(!auto.sure){enc=impAsk({id,kind:'cat',label,title:`Dove metto le spese della voce «${label}»?`,def:auto.enc||'new:'+nm});q=id}
+  let t;
+  if(enc==='skip')t={skip:true};
+  else if(enc.startsWith('g:')){const g=state.groups.find(x=>x.id===enc.slice(2));t=g?{g,generic:!!auto.gen||isGenericGroup(g),def:defCatOf(g,auto.sub)}:{cat:pendingCat(nm,'')}}
+  else if(enc.startsWith('new:')){const gg=grpByKey(auto.gk||'altro');t={cat:pendingCat(enc.slice(4),gg?gg.id:'')}}
+  else{const c=enc.slice(2);t={cat:state.cats.includes(c)?c:pendingCat(c,''),labelNote:!auto.sure&&!sameCat(c,label)}}
+  t.q=q;
+  return imp.lab[L]=t;
+}
+function catFor(t,note){
+  if(t.cat)return{cat:t.cat,doubt:''};
+  const k=noteCat(note,t.generic?null:t.g);
+  if(k)return{cat:k,doubt:''};
+  const s=!t.generic&&note?suggestCat(note):'';
+  return{cat:t.def,doubt:s&&s!==t.def&&state.catGroup[s]!==t.g.id?`Forse è «${s}»?`:''};
+}
+// ---------- Excel fatto a mano: un foglio per mese, i giorni in colonna ----------
+const MESE_RE=/\b(gen(?:naio)?|feb(?:braio)?|mar(?:zo)?|apr(?:ile)?|mag(?:gio)?|giu(?:gno)?|lug(?:lio)?|ago(?:sto)?|set(?:tembre)?|ott(?:obre)?|nov(?:embre)?|dic(?:embre)?|january|february|march|april|may|june|july|august|september|october|november|december|jan|jun|jul|aug|sep|oct|dec)\b/;
+function sheetMonth(sh,h){
+  const tr=t=>{const s=nrm(t),m=s.match(MESE_RE),y=s.match(/\b(19[89]\d|20\d\d)\b/);return m&&y&&MESI[m[1].slice(0,3)]?`${y[1]}-${pad(MESI[m[1].slice(0,3)])}`:''};
+  let k=tr(sh.name);if(k)return k;
+  for(let r=0;r<=Math.min(h,8);r++)for(const v of sh.rows[r]||[])if(typeof v==='string'&&(k=tr(v)))return k;
+  return'';
+}
+function gridHead(rows){
+  for(let r=0;r<Math.min(rows.length,40);r++){
+    const row=rows[r]||[];
+    for(let c=0;c<row.length;c++){
+      if(row[c]===''||+row[c]!==1)continue;
+      let k=1;while(k<31&&row[c+k]!==''&&+row[c+k]===k+1)k++;
+      if(k>=28)return{h:r,c0:c,n:k};
+    }
+  }
+  return null;
+}
+const LIT_RE=/^[\d\s.,+\-*/()]+$/;
+const SKIPLAB_RE=/^(tot|totale|totali|somma|subtotale|spese giorni|saldo|rimanente|rimasto|media|differenza|percentuale|giorno|giorni|data|tetto)\b/;
+const PART_RE=/(\d{1,5}(?:[.,]\d{1,2})?)\s*(?:€\s*[x×*]\s*(\d{1,2})(?!\d)|[x×*]\s*(\d{1,2})\s*€|€)/i;
+const flatNote=t=>String(t||'').split(/\n+/).map(s=>s.replace(/^[\s\-–•*·=]+/,'').trim()).filter(Boolean).join(' · ').replace(/\s+/g,' ').slice(0,140);
+// "3,8 x 2 € cioccolata\n6 € pizza" → due spese con la loro nota
+function noteParts(text){
+  const parts=[];let ctx='';
+  for(const ln of String(text||'').split(/\n+/).map(s=>s.replace(/^[\s\-–•*·=]+/,'').trim()).filter(Boolean)){
+    const m=ln.match(PART_RE);
+    if(!m){ctx=ln.replace(/[:\s]+$/,'').slice(0,40);continue}
+    const a=round2(parseNum(m[1])*(+(m[2]||m[3])||1));
+    const d=(ln.slice(0,m.index)+' '+ln.slice(m.index+m[0].length)).replace(/\s+/g,' ').replace(/^[\s\-–:·,]+|[\s\-–:·,]+$/g,'').trim();
+    parts.push({amount:a,note:((ctx&&d?ctx+': ':ctx)+d).slice(0,90)});
+  }
+  return parts;
+}
+function buildGrid(){
+  Object.assign(imp,{qs:[],qstat:{},lab:{},newCats:{},budPlan:null,skipped:[],sheets:0});
+  const today=todayStr(),txs=[],sal={},bud={},ann=[];let neg=0;
+  // 1) quali fogli sono mesi
+  const found=[];
+  for(const sh of imp.book){
+    const g=gridHead(sh.rows);
+    if(!g){if(sh.rows.some(r=>r&&r.some(x=>x!=='')))imp.skipped.push(sh.name);continue}
+    let ym=sheetMonth(sh,g.h);
+    if(!ym){const id='mon:'+sh.name;ym=impAsk({id,kind:'month',title:`Di che mese è il foglio «${sh.name}»?`,detail:'Non trovo il mese nel nome del foglio. Lascia vuoto per saltarlo.',def:''});if(!/^\d{4}-\d{2}$/.test(ym))continue}
+    found.push({sh,g,ym});
+  }
+  const byM={};for(const x of found)(byM[x.ym]||(byM[x.ym]=[])).push(x);
+  const use=[];
+  for(const[ym,l]of Object.entries(byM)){
+    if(l.length===1){use.push(l[0]);continue}
+    const a=impAsk({id:'dupm:'+ym,kind:'chips',title:`Ci sono ${l.length} fogli per ${ymLabel(ym)}. Quale importo?`,opts:[...l.map(x=>[x.sh.name,'«'+x.sh.name+'»']),['all','Tutti']],def:l[l.length-1].sh.name});
+    use.push(...l.filter(x=>a==='all'||x.sh.name===a));
+  }
+  imp.sheets=use.length;imp.months=use.map(x=>x.ym).sort();
+  // 2) le righe di ogni foglio
+  for(const{sh,g,ym}of use){
+    const[Y,M]=ym.split('-').map(Number),dim=new Date(Y,M,0).getDate(),hdr=sh.rows[g.h]||[];
+    const budCol=hdr.findIndex((v,i)=>i<g.c0&&/budget|previst|limite/.test(nrm(v)));
+    sh.rows.forEach((row,r)=>(row||[]).forEach((v,c)=>{
+      if(c>=g.c0||typeof v!=='string')return;const n=nrm(v);
+      if(!/^stip/.test(n)||/stima|previst|annu|medi|mens$/.test(n))return;
+      for(let k=c+1;k<=c+3&&k<g.c0+1;k++){const x=row[k];if(typeof x==='number'&&x>0){(sal[ym]||(sal[ym]=[])).push({label:v,amount:round2(x),month:n.includes(MESI_IT[M-1])});break}}
+    }));
+    for(let r=g.h+1;r<sh.rows.length;r++){
+      const row=sh.rows[r]||[];
+      let label='';for(let c=g.c0-1;c>=0;c--){const v=row[c];if(typeof v==='string'&&v&&!/^[\d\s.,%€+\-=]+$/.test(v)){label=v;break}}
+      const ln=nrm(label);
+      if(SKIPLAB_RE.test(ln)||/^stip/.test(ln))continue;
+      const vals=[];let comp=0;
+      for(let d=1;d<=g.n;d++){
+        const c=g.c0+d-1,v=row[c],fx=sh.fx.get(r+','+c),note=sh.notes.get(r+','+c)||'';
+        if(v===''||v==null)continue;
+        if(typeof v==='string'){
+          if(fx)continue;
+          const n=parseBankNum(v);
+          if(Number.isFinite(n)&&/^[\d\s.,€+\-]+$/.test(v)){if(n)vals.push({d,c,v:round2(n),note})}
+          else if(d<=dim)ann.push({date:`${ym}-${pad(d)}`,text:v});
+          continue;
+        }
+        if(fx&&!LIT_RE.test(fx)){comp++;continue}
+        if(v<0){neg++;continue}
+        if(v)vals.push({d,c,v,note});
+      }
+      if(label&&budCol>=0&&typeof row[budCol]==='number'&&row[budCol]>0)(bud[ym]||(bud[ym]=[])).push({label,amount:round2(row[budCol])});
+      if(!vals.length||comp>vals.length)continue;
+      if(!label)label='Senza nome';
+      const t=labelTarget(label);if(t.skip)continue;
+      const lim=Math.min(dim,g.n),spread=vals.length>=lim-3&&vals.length>=20&&vals.every(x=>Math.abs(x.v-vals[0].v)<.01);
+      const cells=spread?[{d:1,c:vals[0].c,v:round2(vals.reduce((a,x)=>a+x.v,0)),note:vals.find(x=>x.note)?.note||''}]:vals;
+      for(const x of cells){
+        const date=`${ym}-${pad(Math.min(x.d,dim))}`,ref=sh.name+'|'+r+','+x.c;
+        let parts=x.note?noteParts(x.note):[];
+        const one=parts.length===1&&Math.abs(parts[0].amount-x.v)<=.02;
+        if(!(parts.length>=2&&Math.abs(round2(parts.reduce((a,p)=>a+p.amount,0))-x.v)<=.02))
+          parts=[{amount:round2(x.v),note:x.note?(one&&parts[0].note?parts[0].note:flatNote(x.note)):(t.labelNote||spread?titleCase(label):'')}];
+        parts.forEach((p,i)=>{
+          if(!(p.amount>0))return;
+          const{cat,doubt}=catFor(t,p.note);
+          txs.push({date,amount:p.amount,kind:'exp',desc:[label,parts.length>1?flatNote(x.note):''].filter(Boolean).join(' · '),note:p.note,label,cat,doubt,
+            id:'xl_'+hashStr(ref+'|'+i+'/'+parts.length),future:date>today,manual:false});
+          qStat(t.q,p.amount,p.note);
+        });
+      }
+    }
+  }
+  imp.neg=neg;
+  // 3) stipendi
+  for(const[k,l]of Object.entries(sal)){
+    const uniq=[...new Map(l.map(s=>[s.amount,s])).values()];
+    let pick=uniq.find(s=>s.month)||uniq[uniq.length-1];
+    const have0=+state.salary[k]||0,tot=round2(uniq.reduce((t,s)=>t+s.amount,0));
+    if(uniq.length>1&&have0&&(Math.abs(have0-tot)<.005||uniq.some(s=>Math.abs(s.amount-have0)<.005)))pick={amount:have0};
+    else if(uniq.length>1){
+      const a=impAsk({id:'sal:'+k,kind:'chips',title:`Stipendio di ${ymLabel(k)}: nel foglio ci sono ${uniq.length} valori. Quale uso?`,
+        opts:[...uniq.map(s=>[String(s.amount),`${euro(s.amount)} («${s.label}»)`]),['sum','La somma'],['none','Nessuno']],def:String(pick.amount)});
+      if(a==='none')continue;
+      pick=a==='sum'?{amount:round2(uniq.reduce((t,s)=>t+s.amount,0))}:uniq.find(s=>String(s.amount)===a)||pick;
+    }
+    const have=+state.salary[k]||0,tx={date:k+'-01',amount:pick.amount,kind:'inc',sal:true,note:'Stipendio',desc:'Stipendio di '+ymLabel(k),id:'xls_'+k,future:k>today.slice(0,7)};
+    if(have&&Math.abs(have-pick.amount)<.005)tx.dup='Stipendio del mese già inserito';
+    else if(have){
+      const a=impAsk({id:'salx:'+k,kind:'chips',title:`Stipendio di ${ymLabel(k)}: nell'app c'è ${euro(have)}, nel file ${euro(pick.amount)}. Quale tengo?`,opts:[['file','Quello del file'],['app',"Quello dell'app"]],def:'file'});
+      if(a==='file')tx.replace=true;else tx.dup="Tieni quello dell'app";
+    }
+    txs.push(tx);
+  }
+  // 4) scritte nei giorni (es. "Trasferta Tunisia")
+  if(ann.length){
+    const ex=[...new Set(ann.map(a=>a.text))].slice(0,3);
+    if(imp.ans.ann==null&&local.xlsAnn)imp.ans.ann=local.xlsAnn;
+    const a=impAsk({id:'ann',kind:'chips',title:`Nel file ci sono ${ann.length} scritte nei giorni che non sono importi (es. «${ex.join('», «')}»). Cosa ne faccio?`,
+      opts:[['skip','Le ignoro'],['tag',"Etichetta sulle spese di quel giorno"]],def:'skip'});
+    if(a==='tag'){const by={};for(const x of ann)by[x.date]=titleCase(x.text).slice(0,30);for(const t of txs)if(t.kind==='exp'&&by[t.date])t.tag=by[t.date]}
+  }
+  // 5) già presenti?
+  const byId=new Map(state.expenses.map(e=>[e.id,e])),used=new Set(),changed=[];
+  const dd=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5;
+  for(const t of txs){
+    if(t.kind!=='exp'){t.dup=t.dup||(t.future?'Mese futuro':'');continue}
+    const ex=byId.get(t.id);t.dup='';
+    if(state.tomb[t.id])t.dup='Importato in passato e poi eliminato';
+    else if(ex){if(Math.abs(ex.amount-t.amount)<.005)t.dup='Già importato';else changed.push([t,ex])}
+    else{
+      const[Y,M]=t.date.split('-').map(Number);
+      const mt=expMonth(Y,M).find(e=>!used.has(e.id)&&!String(e.id).startsWith('xl_')&&Math.abs(e.amount-t.amount)<.005&&dd(e.date,t.date)<=1);
+      if(mt){used.add(mt.id);t.dup=`Forse già inserita: ${itDate(mt.date)}${mt.note?' · '+mt.note:''}`}
+    }
+    if(t.future&&!t.dup)t.dup='Data futura';
+  }
+  if(changed.length){
+    const[t0,e0]=changed[0];
+    const a=impAsk({id:'upd',kind:'chips',title:`${changed.length} ${changed.length===1?'spesa già importata è cambiata':'spese già importate sono cambiate'} nel file (es. ${itDate(t0.date)}: ${euro(e0.amount)} → ${euro(t0.amount)}). Le aggiorno?`,opts:[['yes','Sì, aggiornale'],['no','No, lasciale']],def:'yes'});
+    for(const[t,ex]of changed){if(a==='yes')t.upd=ex.id;else t.dup='Già importata (importo diverso)'}
+  }
+  // 6) budget del file
+  const bm=Object.keys(bud).sort().pop();
+  if(bm){
+    const rows=bud[bm].map(b=>({...b,t:imp.lab[nrm(b.label)]})).filter(b=>b.t&&!b.t.skip);
+    const plan={};for(const b of rows){const k=b.t.g?'g:'+b.t.g.id:'c:'+b.t.cat;plan[k]=round2((plan[k]||0)+b.amount)}
+    const same=Object.entries(plan).every(([k,v])=>k.startsWith('g:')?(state.groups.find(g=>g.id===k.slice(2))?.budget||0)===v:(state.budgets[k.slice(2)]||0)===v);
+    if(rows.length&&!same){
+      const hasB=Object.values(state.budgets).some(v=>v>0)||state.groups.some(g=>g.budget>0);
+      const a=impAsk({id:'bud',kind:'chips',title:`Nel file ci sono i budget mensili (l'ultimo foglio è ${ymLabel(bm)}). Li uso anche nell'app?`,
+        detail:rows.map(b=>`${b.label} ${euro(b.amount)}`).join(' · '),opts:[['yes','Sì, usa questi budget'],['no',hasB?'No, tengo i miei':'No']],def:hasB?'no':'yes'});
+      if(a==='yes')imp.budPlan=rows;
+    }
+  }
+  for(const t of txs){t.sel=!t.dup;const o=imp.over[t.id];if(o){if(o.cat&&t.kind==='exp')t.cat=o.cat,t.doubt='';if('sel'in o)t.sel=o.sel}}
+  imp.txs=txs.sort((a,b)=>b.date.localeCompare(a.date)||(a.kind==='inc')-(b.kind==='inc'));
+}
+function targetOptions(q,a){
+  const o=(v,l)=>`<option value="${esc(v)}"${v===a?' selected':''}>${esc(l)}</option>`;let h='';
+  if(q.label){const nm=titleCase(q.label).slice(0,30);h+=o('new:'+nm,`＋ Nuova categoria «${nm}»`)}
+  if(a.startsWith('new:')&&!(q.label&&a==='new:'+titleCase(q.label).slice(0,30)))h+=o(a,`＋ Nuova categoria «${a.slice(4)}»`);
+  if(q.label&&hasGroups())h+=`<optgroup label="Tutta una macrocategoria (la sottocategoria la scelgo dalla nota)">${sortedGroups().map(g=>o('g:'+g.id,(g.icon?g.icon+' ':'')+g.name+' (tutta)')).join('')}</optgroup>`;
+  if(hasGroups()){
+    for(const g of sortedGroups()){const cs=groupCats(g.id);if(cs.length)h+=`<optgroup label="${esc((g.icon?g.icon+' ':'')+g.name)}">${cs.map(c=>o('c:'+c,c)).join('')}</optgroup>`}
+    const rest=ungrouped();if(rest.length)h+=`<optgroup label="Altre categorie">${rest.map(c=>o('c:'+c,c)).join('')}</optgroup>`;
+  }else h+=state.cats.map(c=>o('c:'+c,c)).join('');
+  return h+o('skip','Non importarle');
+}
+function renderImpAsk(){
+  const box=$('impAsk'),qs=imp.qs||[];
+  if(!qs.length){box.hidden=true;box.innerHTML='';return}
+  const open=box.querySelector('details')?box.querySelector('details').open:true;
+  box.hidden=false;
+  box.innerHTML=`<details${open?' open':''}><summary>${qs.length===1?'Ho un dubbio':`Ho ${qs.length} dubbi`} <span class="muted">· ho già scelto la risposta più probabile: controlla e cambia se serve</span></summary>`+qs.map(q=>{
+    const a=ansOf(q.id),st=imp.qstat[q.id];
+    const det=q.detail?esc(q.detail):st?`${st.n} ${st.n===1?'spesa':'spese'} per ${euro(st.tot)}${st.ex.length?' · es. '+st.ex.map(x=>'«'+esc(x)+'»').join(', '):''}`:'';
+    const ctl=q.kind==='cat'?`<select data-q="${esc(q.id)}" aria-label="${esc(q.title)}">${targetOptions(q,a)}</select>`
+      :q.kind==='month'?`<input type="month" data-q="${esc(q.id)}" value="${esc(a)}" aria-label="${esc(q.title)}">`
+      :`<div class="subPick" role="group" aria-label="${esc(q.title)}">${q.opts.map(([v,l])=>`<button type="button" data-q="${esc(q.id)}" data-v="${esc(v)}" aria-pressed="${v===a}">${esc(l)}</button>`).join('')}</div>`;
+    return`<div class="askQ${imp.ans[q.id]!=null?' done':''}"><p><b>${esc(q.title)}</b>${det?`<br><span class="muted">${det}</span>`:''}</p>${ctl}</div>`;
+  }).join('')+'</details>';
+}
+function listRows(book){
+  const withH=book.map(sh=>({sh,m:detectColumns(sh.rows)})).filter(x=>x.m.head>=0);
+  if(!withH.length)return(book.find(sh=>sh.rows.some(r=>r&&r.length))||book[0]).rows;
+  const key=x=>(x.sh.rows[x.m.head]||[]).map(nrm).join('|'),k0=key(withH[0]),same=withH.filter(x=>key(x)===k0);
+  return[...same[0].sh.rows,...same.slice(1).flatMap(x=>x.sh.rows.slice(x.m.head+1))];
+}
+const impPass=t=>imp.filter==='all'||(imp.filter==='new'?!t.dup:imp.filter==='doubt'?!!t.doubt&&!t.dup:!!t.dup);
+function impGoLabel(){
+  const s2=imp.txs.filter(t=>t.sel),ne=s2.filter(t=>t.kind==='exp'&&!t.upd).length,nu=s2.filter(t=>t.upd).length,ns=s2.filter(t=>t.sal).length,ni=s2.length-ne-nu-ns;
+  const parts=[ne&&`${ne} ${ne===1?'spesa':'spese'}`,nu&&`${nu} ${nu===1?'modifica':'modifiche'}`,ns&&`${ns} ${ns===1?'stipendio':'stipendi'}`,ni&&`${ni} ${ni===1?'entrata':'entrate'}`].filter(Boolean);
+  $('impGo').textContent=parts.length?'Importa '+parts.join(', ').replace(/, ([^,]*)$/,' e $1'):'Importa';
+  $('impGo').disabled=!s2.length;
+}
 function renderImp(){
-  const tx=imp.txs,nSel=tx.filter(t=>t.sel),nDup=tx.filter(t=>t.dup).length;
-  const ne=nSel.filter(t=>t.kind==='exp'),ni=nSel.filter(t=>t.kind==='inc');
+  const tx=imp.txs,nDup=tx.filter(t=>t.dup).length,nDoubt=tx.filter(t=>t.doubt&&!t.dup).length,grid=imp.mode==='grid';
   $('impTitle').textContent='Importa: '+imp.name;
-  $('impSummary').textContent=tx.length
+  if(grid){
+    const ex=tx.filter(t=>t.kind==='exp'),m=imp.months||[];
+    $('impSummary').textContent=`Ho letto ${imp.sheets} ${imp.sheets===1?'foglio mensile':'fogli mensili'}${m.length?` (${ymLabel(m[0])}${m.length>1?' – '+ymLabel(m[m.length-1]):''})`:''}: ${ex.length} spese per ${euro(round2(ex.reduce((a,t)=>a+t.amount,0)))}${tx.some(t=>t.sal)?` e ${tx.filter(t=>t.sal).length} stipendi`:''}. Le note delle celle diventano la nota della spesa${nDup?` · ${nDup} già presenti o da controllare (non selezionate)`:''}.`
+      +(imp.skipped.length?` Salto i fogli «${imp.skipped.join('», «')}»: non hanno i giorni in colonna (sono riepiloghi).`:'')+(imp.neg?` Salto ${imp.neg} importi negativi.`:'');
+  }else $('impSummary').textContent=tx.length
     ?`Trovati ${tx.length} movimenti${tx.length?` dal ${itDate(tx[tx.length-1].date)} al ${itDate(tx[0].date)}`:''}${nDup?` · ${nDup} già presenti o da controllare (non selezionati)`:''}. Controlla le categorie, poi premi Importa.`
     :'Non ho trovato movimenti: apri "Colonne del file" e indica quali colonne contengono data e importo.';
-  const cols=(imp.rows[imp.map.head]||imp.rows[0]||[]).map((h,i)=>imp.map.head>=0?String(h||'Colonna '+(i+1)):'Colonna '+(i+1)+(h!==''?` (es. ${String(h).slice(0,18)})`:''));
-  const opts=(k)=>`<option value="-1">—</option>`+cols.map((c,i)=>`<option value="${i}"${imp.map[k]===i?' selected':''}>${esc(c)}</option>`).join('');
-  $('impCDate').innerHTML=opts('date');$('impCDesc').innerHTML=opts('desc');$('impCAmt').innerHTML=opts('amount');$('impCDeb').innerHTML=opts('debit');$('impCCred').innerHTML=opts('credit');
-  $('impFlip').checked=imp.flip;
-  const nm=i=>i>=0?cols[i]:'';
-  $('impMapInfo').textContent='· '+[nm(imp.map.date),nm(imp.map.desc),nm(imp.map.amount)||[nm(imp.map.debit),nm(imp.map.credit)].filter(Boolean).join(' / ')].filter(Boolean).join(' · ');
-  const catOpts=catOptionsHtml();
-  const show=tx.map((t,i)=>[t,i]).filter(([t])=>imp.filter==='all'||(imp.filter==='new'?!t.dup:!!t.dup));
-  $('impList').innerHTML=show.length?show.slice(0,imp.limit).map(([t,i])=>`<div class="impRow${t.sel?'':' off'}" data-i="${i}">
-    <input type="checkbox" data-sel${t.sel?' checked':''} aria-label="Importa ${esc(t.note)}">
+  renderImpAsk();
+  $('impMapBox').hidden=grid;
+  if(!grid){
+    const cols=(imp.rows[imp.map.head]||imp.rows[0]||[]).map((h,i)=>imp.map.head>=0?String(h||'Colonna '+(i+1)):'Colonna '+(i+1)+(h!==''?` (es. ${String(h).slice(0,18)})`:''));
+    const opts=(k)=>`<option value="-1">—</option>`+cols.map((c,i)=>`<option value="${i}"${imp.map[k]===i?' selected':''}>${esc(c)}</option>`).join('');
+    $('impCDate').innerHTML=opts('date');$('impCDesc').innerHTML=opts('desc');$('impCAmt').innerHTML=opts('amount');$('impCDeb').innerHTML=opts('debit');$('impCCred').innerHTML=opts('credit');
+    $('impFlip').checked=imp.flip;
+    const nm=i=>i>=0?cols[i]:'';
+    $('impMapInfo').textContent='· '+[nm(imp.map.date),nm(imp.map.desc),nm(imp.map.amount)||[nm(imp.map.debit),nm(imp.map.credit)].filter(Boolean).join(' / ')].filter(Boolean).join(' · ');
+  }
+  const extra=Object.keys(imp.newCats).filter(n=>!state.cats.includes(n));
+  const catOpts=(extra.length?`<optgroup label="Nuove categorie">${extra.map(n=>`<option>${esc(n)}</option>`).join('')}</optgroup>`:'')+catOptionsHtml();
+  const show=tx.map((t,i)=>[t,i]).filter(([t])=>impPass(t));
+  $('impList').innerHTML=show.length?show.slice(0,imp.limit).map(([t,i])=>{
+    const sub=t.dup||t.doubt||(t.upd?'Aggiorna la spesa già importata':'')||(t.note&&t.desc!==t.note?t.desc:'');
+    return`<div class="impRow${t.sel?'':' off'}" data-i="${i}">
+    <input type="checkbox" data-sel${t.sel?' checked':''} aria-label="Importa ${esc(t.note||t.desc)}">
     <span class="d num">${itDate(t.date).slice(0,5)}<small class="muted" style="display:block;font-size:11px">${t.date.slice(0,4)}</small></span>
-    <span class="ds"><b title="${esc(t.desc)}">${esc(t.note)}</b><small class="${t.dup?'dup':''}" title="${esc(t.dup||t.desc)}">${esc(t.dup||(t.desc!==t.note?t.desc:''))}</small></span>
+    <span class="ds"><b title="${esc(t.desc)}">${esc(t.note||t.desc)}</b>${t.tag?` <span class="tagPill">🏷 ${esc(t.tag)}</span>`:''}<small class="${t.dup?'dup':t.doubt?'doubt':''}" title="${esc(sub)}">${t.doubt&&!t.dup?'❓ ':''}${esc(sub)}</small></span>
     <b class="num ${t.kind==='inc'?'pos':''}">${t.kind==='inc'?'+':'−'}${euro(t.amount)}</b>
     ${t.kind==='exp'?`<select data-cat aria-label="Categoria">${catOpts.replace(`<option>${esc(t.cat)}</option>`,`<option selected>${esc(t.cat)}</option>`)}</select>`
       :`<span class="tag">${t.sal?'→ Stipendio del mese':'Entrata'}</span>`}
-  </div>`).join('')+(show.length>imp.limit?`<button class="ghost" id="impMore" style="width:100%;margin:6px 0">Mostra altri ${Math.min(300,show.length-imp.limit)} (ne restano ${show.length-imp.limit})</button>`:''):'<div class="empty">Nessun movimento da mostrare.</div>';
-  $('impGo').textContent=nSel.length?`Importa ${ne.length} ${ne.length===1?'spesa':'spese'}${ni.length?` e ${ni.length} ${ni.length===1?'entrata':'entrate'}`:''}`:'Importa';
-  $('impGo').disabled=!nSel.length;
+  </div>`}).join('')+(show.length>imp.limit?`<button class="ghost" id="impMore" style="width:100%;margin:6px 0">Mostra altri ${Math.min(300,show.length-imp.limit)} (ne restano ${show.length-imp.limit})</button>`:''):'<div class="empty">Nessun movimento da mostrare.</div>';
+  impGoLabel();
+  const db=document.querySelector('#impFilter [data-f="doubt"]');db.hidden=!nDoubt;db.textContent=`Da controllare (${nDoubt})`;
+  if(imp.filter==='doubt'&&!nDoubt)imp.filter='all';
   document.querySelectorAll('#impFilter button').forEach(b=>b.classList.toggle('on',b.dataset.f===imp.filter));
 }
+const rebuildImp=()=>{if(imp.mode==='grid')buildGrid();else buildTxs();renderImp()};
 async function startImport(file){
   if(!file)return;
   try{
-    const rows=(await readTableFile(file)).map(r=>(r||[]).map(x=>typeof x==='string'?x.trim():x));
-    if(!rows.length)throw new Error('Il file è vuoto');
-    Object.assign(imp,{rows,map:detectColumns(rows),flip:false,filter:'all',name:file.name,limit:200});
-    if(imp.map.date<0)imp.map.head=-1;
-    buildTxs();
-    // Se quasi tutto risulta "entrata" la banca scrive le spese in positivo: inverto il segno
-    if(imp.map.amount>=0&&imp.map.sign<0&&imp.txs.length>=5&&imp.txs.filter(t=>t.kind==='inc').length/imp.txs.length>.85){imp.flip=true;buildTxs()}
-    $('impMapBox').open=!imp.txs.length;
+    const book=(await readBook(file)).map(sh=>({...sh,rows:sh.rows.map(r=>(r||[]).map(x=>typeof x==='string'?x.trim():x))}));
+    Object.assign(imp,{book,ans:{},over:{},flip:false,filter:'all',name:file.name,limit:200,mode:'list',skipped:[],neg:0});
+    if(book.some(sh=>gridHead(sh.rows))){imp.mode='grid';buildGrid();if(!imp.txs.length&&!imp.qs.length)imp.mode='list'}
+    if(imp.mode==='list'){
+      const rows=listRows(book);
+      if(!rows.length||!rows.some(r=>r&&r.length))throw new Error('Il file è vuoto');
+      Object.assign(imp,{rows,map:detectColumns(rows)});
+      if(imp.map.date<0)imp.map.head=-1;
+      buildTxs();
+      // Se quasi tutto risulta "entrata" la banca scrive le spese in positivo: inverto il segno
+      if(imp.map.amount>=0&&imp.map.sign<0&&imp.txs.length>=5&&imp.txs.filter(t=>t.kind==='inc').length/imp.txs.length>.85){imp.flip=true;buildTxs()}
+      $('impMapBox').open=!imp.txs.length;
+    }
     renderImp();$('impDlg').showModal();
   }catch(err){logError(err,'importazione');alert('Non sono riuscito a leggere il file.\n\n'+(err.message||err))}
 }
 function doImport(){
   const chosen=imp.txs.filter(t=>t.sel);if(!chosen.length)return;
-  const added=[],salPrev={};let ne=0,ni=0,ns=0;
+  const added=[],salPrev={},updPrev=[],budPrev={b:{},g:{}},created=[],src=imp.mode==='grid'?'excel':'banca';let ne=0,ni=0,ns=0,nu=0;
+  for(const[n,gid]of Object.entries(imp.newCats))if(!state.cats.includes(n)&&chosen.some(t=>t.kind==='exp'&&t.cat===n)){
+    state.cats.push(n);stamp('cats',n);if(gid&&state.groups.some(g=>g.id===gid))setCatGroup(n,gid);created.push(n)}
+  if(created.length)state.cats.sort((a,b)=>a.localeCompare(b,'it'));
   const have=new Set([...state.expenses,...state.incomes].map(e=>e.id));
   for(const t of chosen){
+    if(t.upd){const e=state.expenses.find(x=>x.id===t.upd);if(e){updPrev.push({...e});e.amount=t.amount;if(t.note)e.note=t.note;e.u=now();nu++;continue}}
     let id=t.id;while(have.has(id))id=t.id+'_'+Math.random().toString(36).slice(2,6);have.add(id);
-    if(t.kind==='exp'){state.expenses.push({id,date:t.date,amount:t.amount,category:t.cat,note:t.note,u:now(),src:'banca'});added.push(id);ne++}
-    else if(t.sal&&!state.salary[t.date.slice(0,7)]){const k=t.date.slice(0,7);salPrev[k]=state.salary[k]||0;state.salary[k]=t.amount;stamp('salary',k);ns++}
-    else{state.incomes.push({id,date:t.date,amount:t.amount,note:t.note,u:now(),src:'banca'});added.push(id);ni++}
+    if(t.kind==='exp'){const o={id,date:t.date,amount:t.amount,category:state.cats.includes(t.cat)?t.cat:(state.cats.includes('Altro')?'Altro':state.cats[0]),note:t.note,u:now(),src};if(t.tag)o.tag=t.tag;state.expenses.push(o);added.push(id);ne++}
+    else if(t.sal&&(t.replace||!state.salary[t.date.slice(0,7)])){const k=t.date.slice(0,7);if(!(k in salPrev))salPrev[k]=state.salary[k]||0;state.salary[k]=t.amount;stamp('salary',k);ns++}
+    else if(!t.sal){state.incomes.push({id,date:t.date,amount:t.amount,note:t.note,u:now(),src});added.push(id);ni++}
   }
+  // budget del file
+  if(imp.budPlan){
+    const bc={},bg={};
+    for(const b of imp.budPlan){const t=b.t;if(t.g)bg[t.g.id]=round2((bg[t.g.id]||0)+b.amount);else if(t.cat&&state.cats.includes(t.cat))bc[t.cat]=round2((bc[t.cat]||0)+b.amount)}
+    for(const[c,v]of Object.entries(bc)){budPrev.b[c]=state.budgets[c];state.budgets[c]=v;stamp('budgets',c)}
+    for(const[id,v]of Object.entries(bg)){const g=state.groups.find(x=>x.id===id);if(g){budPrev.g[id]=g.budget;g.budget=v;g.u=now()}}
+  }
+  // ricordo le risposte: la prossima volta non chiedo di nuovo
+  local.xlsMap=local.xlsMap||{};
+  for(const q of imp.qs)if(q.kind==='cat'&&q.label){const a=ansOf(q.id);local.xlsMap[nrm(q.label)]=a.startsWith('new:')?'c:'+(state.cats.find(c=>sameCat(c,a.slice(4)))||a.slice(4)):a}
+  if(imp.qs.some(q=>q.id==='ann'))local.xlsAnn=ansOf('ann');
+  writeJSON(LOCAL_KEY,local);
   idxValid=false;learnIdx=null;save();$('impDlg').close();
-  const parts=[ne&&`${ne} ${ne===1?'spesa':'spese'}`,ni&&`${ni} ${ni===1?'entrata':'entrate'}`,ns&&`${ns} ${ns===1?'stipendio':'stipendi'}`].filter(Boolean);
+  const nb=Object.keys(budPrev.b).length+Object.keys(budPrev.g).length;
+  const parts=[ne&&`${ne} ${ne===1?'spesa':'spese'}`,nu&&`${nu} ${nu===1?'spesa aggiornata':'spese aggiornate'}`,ni&&`${ni} ${ni===1?'entrata':'entrate'}`,ns&&`${ns} ${ns===1?'stipendio':'stipendi'}`,nb&&`${nb} budget`].filter(Boolean);
   toast('Importati: '+parts.join(', '),{label:'Annulla',fn:()=>{
     const del=new Set(added);for(const id of added)tombstone(id);
     state.expenses=state.expenses.filter(e=>!del.has(e.id));state.incomes=state.incomes.filter(e=>!del.has(e.id));
+    for(const o of updPrev){const e=state.expenses.find(x=>x.id===o.id);if(e)Object.assign(e,o,{u:now()})}
     for(const[k,v]of Object.entries(salPrev)){if(v)state.salary[k]=v;else delete state.salary[k];stamp('salary',k)}
+    for(const[c,v]of Object.entries(budPrev.b)){if(v==null)delete state.budgets[c];else state.budgets[c]=v;stamp('budgets',c)}
+    for(const[id,v]of Object.entries(budPrev.g)){const g=state.groups.find(x=>x.id===id);if(g){g.budget=v||0;g.u=now()}}
+    const t=now();
+    for(const n of created)if(!state.expenses.some(e=>e.category===n)&&!state.recurring.some(r=>r.category===n)){state.cats=state.cats.filter(c=>c!==n);state.tomb['cat:'+n]=t;if(state.catGroup[n]){delete state.catGroup[n];stamp('catGroup',n)}}
     idxValid=false;learnIdx=null;save();toast('Importazione annullata');
   }});
 }
@@ -6000,23 +6382,26 @@ function doImport(){
   card.addEventListener('drop',ev=>{ev.preventDefault();ev.stopPropagation();card.classList.remove('drag');startImport(ev.dataTransfer.files[0])});
   $('impList').addEventListener('change',ev=>{
     const row=ev.target.closest('.impRow');if(!row)return;const t=imp.txs[+row.dataset.i];
-    if(ev.target.matches('[data-sel]')){t.sel=ev.target.checked;row.classList.toggle('off',!t.sel);renderImpCount();return}
+    if(ev.target.matches('[data-sel]')){t.sel=ev.target.checked;(imp.over[t.id]||(imp.over[t.id]={})).sel=t.sel;row.classList.toggle('off',!t.sel);impGoLabel();return}
     if(ev.target.matches('[data-cat]')){
-      t.cat=ev.target.value;t.manual=true;
+      t.cat=ev.target.value;t.manual=true;(imp.over[t.id]||(imp.over[t.id]={})).cat=t.cat;
+      if(t.doubt){t.doubt='';row.querySelector('small.doubt')?.remove()}
       // stessa categoria anche per gli altri movimenti dello stesso negozio non ancora toccati
       const k=words(t.note).slice(0,2).join(' ');let n=0;
-      if(k)for(const o of imp.txs)if(o!==t&&o.kind==='exp'&&!o.manual&&words(o.note).slice(0,2).join(' ')===k){o.cat=t.cat;n++}
+      if(k)for(const o of imp.txs)if(o!==t&&o.kind==='exp'&&!o.manual&&words(o.note).slice(0,2).join(' ')===k){o.cat=t.cat;o.doubt='';(imp.over[o.id]||(imp.over[o.id]={})).cat=t.cat;n++}
       if(n){renderImp();toast(`Categoria applicata anche ad altri ${n} movimenti simili`)}
     }
   });
-  const renderImpCount=()=>{const s2=imp.txs.filter(t=>t.sel),ne=s2.filter(t=>t.kind==='exp').length,ni=s2.length-ne;
-    $('impGo').textContent=s2.length?`Importa ${ne} ${ne===1?'spesa':'spese'}${ni?` e ${ni} ${ni===1?'entrata':'entrate'}`:''}`:'Importa';$('impGo').disabled=!s2.length};
   $('impFilter').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b){imp.filter=b.dataset.f;imp.limit=200;renderImp()}});
   $('impList').addEventListener('click',ev=>{if(ev.target.id==='impMore'){const top=$('impList').scrollTop;imp.limit+=300;renderImp();$('impList').scrollTop=top}});
-  $('impAll').addEventListener('click',()=>{for(const t of imp.txs)if(imp.filter==='all'||(imp.filter==='new'?!t.dup:!!t.dup))t.sel=true;renderImp()});
-  $('impNone').addEventListener('click',()=>{for(const t of imp.txs)t.sel=false;renderImp()});
+  $('impAll').addEventListener('click',()=>{for(const t of imp.txs)if(impPass(t)){t.sel=true;(imp.over[t.id]||(imp.over[t.id]={})).sel=true}renderImp()});
+  $('impNone').addEventListener('click',()=>{for(const t of imp.txs){t.sel=false;(imp.over[t.id]||(imp.over[t.id]={})).sel=false}renderImp()});
+  // risposte alle domande
+  const answer=(id,v)=>{imp.ans[id]=v;const top=$('impList').scrollTop;rebuildImp();$('impList').scrollTop=top};
+  $('impAsk').addEventListener('change',ev=>{const el=ev.target.closest('[data-q]');if(el&&el.tagName!=='BUTTON')answer(el.dataset.q,el.value)});
+  $('impAsk').addEventListener('click',ev=>{const b=ev.target.closest('button[data-q]');if(b)answer(b.dataset.q,b.dataset.v)});
   for(const[id,k]of[['impCDate','date'],['impCDesc','desc'],['impCAmt','amount'],['impCDeb','debit'],['impCCred','credit']])
-    $(id).addEventListener('change',ev=>{imp.map[k]=+ev.target.value;if(k==='desc')imp.map.desc2=-1;if(imp.map.head<0&&k==='date')imp.map.head=-1;buildTxs();renderImp()});
+    $(id).addEventListener('change',ev=>{imp.map[k]=+ev.target.value;if(k==='desc')imp.map.desc2=-1;if(imp.map.head<0&&k==='date')imp.map.head=-1;imp.over={};buildTxs();renderImp()});
   $('impFlip').addEventListener('change',ev=>{imp.flip=ev.target.checked;buildTxs();renderImp()});
   $('impCancel').addEventListener('click',()=>$('impDlg').close());
   $('impGo').addEventListener('click',doImport);

@@ -1,12 +1,11 @@
 {
-  "version": "2026.12.23",
+  "version": "2026.12.24",
   "date": "02/12/2026",
   "notes": [
-    "Conti e contanti: saldo di conto, carta e portafoglio, prelievi e giroconti (Dati → Conti)",
-    "Chi deve a chi: dividi una spesa con 👥 Dividi e segna quando vi restituite i soldi",
-    "Eventi: con 🏷 Etichetta raggruppi le spese di un viaggio e vedi quanto è costato (Anno → Eventi)",
-    "Anno: dove spendi di più o di meno rispetto all'anno prima, per macrocategoria",
-    "Tieni premuta l'icona per Aggiungi spesa, Scontrino e Bolletta; su Android condividi PDF, foto e testi verso Budget Flow",
-    "Dashboard più ordinata, indice in cima alla scheda Dati, guida PDF aggiornata"
+    "Importa il tuo Excel delle spese: un foglio per mese con i giorni in colonna, oppure un elenco con data, descrizione e importo",
+    "Legge anche le note delle celle, gli importi scritti come formule, gli stipendi e i budget del file",
+    "Se ha un dubbio te lo chiede (voci sconosciute, stipendi diversi, budget…) e la volta dopo ricorda la risposta",
+    "Ricaricando il file aggiornato importa solo le spese nuove e chiede se aggiornare quelle cambiate",
+    "Banca: un negozio sconosciuto che compare più volte viene chiesto una volta sola"
   ]
 }
