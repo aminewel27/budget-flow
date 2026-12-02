@@ -375,7 +375,27 @@ a.linkBtn:hover{background:var(--surface-2)}
 .dashParts .dp.off span{color:var(--faint);text-decoration:line-through}
 .dashParts .dp input{width:18px;height:18px;margin:0}
 .dashParts .dp button{padding:3px 9px;min-width:0}
-.dashOff{display:none!important}
+.tab>p{order:999}
+body:not(.arrange) .tab>.blkOff{display:none!important}
+body.arrange .tab>.blkOff{opacity:.45}
+body.arrange .tab>.card,body.arrange .tab>.grid2,body.arrange .tab>.kpis{position:relative;margin-top:30px;outline:2px dashed color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:5px;border-radius:var(--radius)}
+body.arrange .tab>.hero,body.arrange .tab>.card:has(#gPeriod){outline:0;margin-top:0}
+.blkBar{position:absolute;left:0;right:0;top:-36px;display:flex;align-items:center;gap:6px;z-index:6;pointer-events:none}
+.blkBar>*{pointer-events:auto}
+.blkBar button{min-height:30px;padding:3px 10px;font-size:13px;border-radius:9px;background:var(--surface);box-shadow:var(--shadow-sm,0 1px 3px rgba(0,0,0,.12))}
+.blkBar .blkGrip{touch-action:none;cursor:grab;padding:3px 8px;background:var(--accent);color:#fff;border-color:var(--accent)}
+.blkBar .blkGrip svg{width:18px;height:18px;fill:currentColor;stroke:none}
+.blkBar .blkName{flex:1;min-width:0;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--bg);padding:2px 6px;border-radius:7px;justify-self:start;flex:0 1 auto;margin-right:auto}
+.blkBar .blkEye[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+body.arrange .tab>.dragging{opacity:.85;transform:scale(.985);box-shadow:0 12px 30px rgba(0,0,0,.25);z-index:5;transition:none}
+body.arrange .tab>.dragging .blkGrip{cursor:grabbing}
+#arrBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;
+  width:min(560px,calc(100% - 32px));padding:10px 12px;border-radius:16px;background:var(--surface);border:1.5px solid var(--accent);box-shadow:0 10px 30px rgba(0,0,0,.22)}
+#arrBar[hidden]{display:none}
+#arrBar p{margin:0;flex:1 1 220px;font-size:13px}
+@media(max-width:999px){#arrBar{bottom:calc(84px + env(safe-area-inset-bottom))}}
+body.arrange .fab{display:none}
+#arrangeBtn[aria-pressed="true"]{background:var(--accent);color:#fff}
 .sw.auto{background:var(--surface-2);color:var(--muted);font-weight:700;font-size:12px;display:grid;place-items:center;padding:0}
 html[data-font="system"] body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 html[data-font="rounded"] body{font-family:Nunito,ui-rounded,"SF Pro Rounded",system-ui,sans-serif}
@@ -808,6 +828,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
 .xlsList li{margin-bottom:4px;break-inside:avoid}
 .xlsList b{color:var(--text)}
 @media(max-width:999px){.xlsTop{width:34px;height:34px;padding:0}.xlsTop span{display:none}}
+@media(max-width:520px){.xlsTop{display:none!important}}
 @media(max-width:760px){.xlsList{columns:1}}
 </style>
 <style id="userStyle"></style>
@@ -866,6 +887,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
     <button id="syncBadge" class="badge num" hidden title="Sincronizza ora"></button>
     <button id="backupBadge" class="badge num" title="Scarica subito un backup JSON"></button>
     <button class="xlsTop xlsBtn" title="Scarica il file Excel completo" aria-label="Scarica Excel"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg><span>Excel</span></button>
+    <button id="arrangeBtn" class="iconBtn" title="Sposta i riquadri di questa scheda" aria-label="Sposta i riquadri" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M12 2l-3 3m3-3 3 3M12 22l-3-3m3 3 3-3M2 12l3-3m-3 3 3 3M22 12l-3-3m3 3-3 3"/></svg></button>
     <button id="themeBtn" class="iconBtn" title="Tema chiaro / scuro" aria-label="Cambia tema"></button>
   </div>
 </header>
@@ -1318,7 +1340,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
       <div class="seg" data-opt="nav" data-scope="local"><button data-v="labels">Icone e nomi</button><button data-v="icons">Solo icone</button></div></div>
     <div class="setRow"><div class="setLbl"><b>Scheda all'apertura</b><span class="muted">Solo questo dispositivo</span></div>
       <select id="startTab" style="width:auto;min-width:160px" aria-label="Scheda all'apertura"></select></div>
-    <div class="setRow col"><div class="setLbl"><b>Dashboard: cosa vedere e in che ordine</b><span class="muted">Solo questo dispositivo · usa le frecce per spostare</span></div>
+    <div class="setRow col"><div class="setLbl"><b>Dashboard: cosa vedere e in che ordine</b><span class="muted">Solo questo dispositivo · in ogni scheda puoi anche usare il pulsante <b>✥</b> in alto e trascinare i riquadri</span></div>
       <div class="dashParts" id="dashParts"></div></div>
     <p class="muted" style="margin:12px 0 0">Per cambiare colore e simbolo di una singola categoria, tocca la sua icona nella scheda <b>Budget</b>.</p>
   </div>
@@ -1522,6 +1544,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
   </form>
 </dialog>
 <div id="printArea" aria-hidden="true"></div>
+<div id="arrBar" role="region" aria-label="Sposta i riquadri" hidden><p><b>Sposta i riquadri</b><br><span class="muted">Trascina la maniglia viola o usa ↑ ↓. Puoi anche nasconderli.</span></p><button id="arrReset" class="small ghost">Ordine iniziale</button><button id="arrDone" class="primary small">Fine</button></div>
 <dialog id="impDlg" class="wide" aria-labelledby="impTitle">
   <div class="sheet">
     <h3 id="impTitle">Importa movimenti</h3>
@@ -1681,7 +1704,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.24';
+const APP_VERSION='2026.12.25';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -2055,7 +2078,9 @@ let curTab='dash';
 function show(id){
   if(!state)return;            // durante l'avvio i tocchi non fanno nulla
   if(!TABS.includes(id))id='dash';
+  if(arranging&&arranging!==id)stopArrange();
   curTab=id;document.body.dataset.tab=id;
+  $('arrangeBtn').hidden=!canArrange(id);
   $('pageTitle').textContent=TAB_NAMES[id];
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.id===id));
   document.querySelectorAll('.tabs button').forEach(b=>{b.classList.toggle('on',b.dataset.tab===id);b.setAttribute('aria-current',b.dataset.tab===id?'page':'false')});
@@ -2088,6 +2113,7 @@ function render(){
   try{renderSelects()}catch(err){logError(err,'menu categorie')}
   const safe=(fn,name)=>{try{fn()}catch(err){logError(err,'disegno '+name)}};
   safe(({dash:renderDash,cal:renderCalTab,budget:renderBudget,anno:renderAnnual,mov:renderMoves,dati:renderDati,graf:renderGraphs})[curTab],curTab);
+  if(arranging===curTab)safe(drawBars,'blocchi');
   safe(renderBackupBadge,'backup');safe(renderBanner,'avviso');safe(renderDemo,'benvenuto');safe(renderSyncHint,'avviso sincronizzazione');safe(renderSync,'sincronizzazione');safe(renderInstall,'installazione');
   if(keep){
     const el=[...$(keep.id).querySelectorAll('input,button,a')][keep.i];
@@ -4361,16 +4387,96 @@ function applyPreset(x){
 const DASH_PARTS=[['todayCard','Oggi puoi spendere'],['quickAdd','Aggiunta rapida'],['sumReady','Riepilogo del mese appena finito'],['tipsCard','Avvisi e consigli'],['upCard','In arrivo nei prossimi 7 giorni'],
   ['kpiRow','I quattro numeri del mese'],['askCard','Chiedi'],['chartCard','Andamento giornaliero'],['calRow','Calendario e dettaglio del giorno'],
   ['catCard','Ripartizione per categoria'],['dashGoals','Obiettivi di risparmio'],['accCard','I tuoi conti'],['debtCard','Chi deve a chi']];
-function dashLayout(){
-  const ids=DASH_PARTS.map(x=>x[0]),d=local.dash||{};
-  const order=[...(Array.isArray(d.order)?d.order.filter(x=>ids.includes(x)):[]),...ids.filter(x=>!(d.order||[]).includes(x))];
-  return{order,off:(Array.isArray(d.off)?d.off:[]).filter(x=>ids.includes(x)&&x!=='quickAdd')};
+// ---------- Blocchi spostabili in ogni scheda ----------
+// ogni scheda: i riquadri si possono riordinare (trascinando o con le frecce) e nascondere; vale solo su questo dispositivo
+const ARR_TABS=['dash','graf','budget','anno','dati'];
+function blocksOf(tab){
+  const sec=$(tab);if(!sec)return[];
+  const list=[...sec.children].filter(el=>el.matches('.card,.grid2,.kpis')&&!el.matches('.hero')&&!el.querySelector('#gPeriod'));
+  let n=0;for(const el of list)if(!el.id&&!el.dataset.blk)el.dataset.blk=tab+':'+(++n);
+  return list;
 }
-function saveDash(L2){local.dash=L2;writeJSON(LOCAL_KEY,local);applyDashLayout();renderLook()}
-function applyDashLayout(){
-  const L2=dashLayout();
-  L2.order.forEach((id,i)=>{const el=$(id);if(el){el.style.order=i+1;el.classList.toggle('dashOff',L2.off.includes(id))}});
+const blkKey=el=>el.id||el.dataset.blk;
+const blkName=el=>(el.id&&(DASH_PARTS.find(x=>x[0]===el.id)||[])[1])||(el.querySelector('h3,h2')?.textContent||'').trim().replace(/\s+/g,' ').slice(0,40)||'Riquadro';
+function layoutOf(tab){
+  const keys=blocksOf(tab).map(blkKey),d=(tab==='dash'?local.dash:(local.layout||{})[tab])||{};
+  const order=(Array.isArray(d.order)?d.order:[]).filter((k,i,a)=>keys.includes(k)&&a.indexOf(k)===i);
+  keys.forEach((k,i)=>{if(!order.includes(k)){const prev=keys.slice(0,i).reverse().find(x=>order.includes(x));order.splice(prev?order.indexOf(prev)+1:0,0,k)}});
+  return{order,off:(Array.isArray(d.off)?d.off:[]).filter(k=>keys.includes(k)&&k!=='quickAdd')};
 }
+function saveLayout(tab,L){
+  if(tab==='dash')local.dash=L;else{local.layout=local.layout||{};local.layout[tab]=L}
+  writeJSON(LOCAL_KEY,local);applyLayout(tab);
+  if(tab==='dash'&&curTab==='dati')renderLook();
+}
+function applyLayout(tab){
+  const L=layoutOf(tab),by=new Map(blocksOf(tab).map(el=>[blkKey(el),el]));
+  L.order.forEach((k,i)=>{const el=by.get(k);if(el){el.style.order=i+1;el.classList.toggle('blkOff',L.off.includes(k))}});
+}
+const dashLayout=()=>layoutOf('dash');
+const saveDash=L2=>saveLayout('dash',L2);
+function applyDashLayout(){for(const t of ARR_TABS)applyLayout(t)}
+let arranging='';
+function canArrange(tab){return ARR_TABS.includes(tab)&&blocksOf(tab).length>1}
+function startArrange(){
+  if(!canArrange(curTab))return;
+  arranging=curTab;document.body.classList.add('arrange');applyLayout(arranging);drawBars();
+  $('arrBar').hidden=false;$('arrangeBtn').setAttribute('aria-pressed','true');
+}
+function stopArrange(){
+  if(!arranging)return;arranging='';document.body.classList.remove('arrange');
+  document.querySelectorAll('.blkBar').forEach(x=>x.remove());$('arrBar').hidden=true;$('arrangeBtn').setAttribute('aria-pressed','false');
+}
+function drawBars(){
+  if(!arranging)return;
+  const L=layoutOf(arranging),vis=L.order.filter(k=>{const el=blocksOf(arranging).find(e=>blkKey(e)===k);return el&&!el.hidden});
+  for(const el of blocksOf(arranging)){
+    const k=blkKey(el),i=vis.indexOf(k),off=L.off.includes(k),nm=esc(blkName(el));
+    let bar=el.querySelector(':scope>.blkBar');if(!bar){bar=document.createElement('div');bar.className='blkBar';el.prepend(bar)}
+    bar.innerHTML=`<button type="button" class="blkGrip" data-arr-drag="${esc(k)}" aria-label="Trascina ${nm}" title="Tieni premuto e trascina"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/></svg></button>`
+      +`<span class="blkName">${nm}</span>`
+      +`<button type="button" data-arr-up="${esc(k)}"${i>0?'':' disabled'} aria-label="Sposta su ${nm}">↑</button><button type="button" data-arr-down="${esc(k)}"${i>=0&&i<vis.length-1?'':' disabled'} aria-label="Sposta giù ${nm}">↓</button>`
+      +`<button type="button" class="blkEye" data-arr-hide="${esc(k)}" aria-pressed="${off}"${k==='quickAdd'?' disabled title="L’aggiunta rapida resta sempre visibile"':''}>${off?'Mostra':'Nascondi'}</button>`;
+  }
+}
+function moveBlock(k,dir){
+  const tab=arranging,L=layoutOf(tab),els=new Map(blocksOf(tab).map(e=>[blkKey(e),e]));
+  const vis=L.order.filter(x=>els.get(x)&&!els.get(x).hidden),vi=vis.indexOf(k),other=vis[vi+dir];if(!other)return;
+  const a=L.order.indexOf(k),b=L.order.indexOf(other);L.order.splice(a,1);L.order.splice(b,0,k);
+  saveLayout(tab,L);drawBars();
+  const el=els.get(k);el.scrollIntoView({block:'nearest',behavior:'smooth'});
+  requestAnimationFrame(()=>el.querySelector(`[data-arr-${dir<0?'up':'down'}]:not([disabled])`)?.focus()||el.querySelector('[data-arr-drag]')?.focus());
+}
+on('arrangeBtn','click',()=>arranging?stopArrange():startArrange());
+on('arrDone','click',stopArrange);
+on('arrReset','click',()=>{const tab=arranging;if(!tab)return;if(tab==='dash')delete local.dash;else if(local.layout)delete local.layout[tab];writeJSON(LOCAL_KEY,local);applyLayout(tab);drawBars();toast('Ordine iniziale ripristinato')});
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('.blkBar button');if(!b||!arranging)return;
+  if(b.dataset.arrUp)moveBlock(b.dataset.arrUp,-1);
+  else if(b.dataset.arrDown)moveBlock(b.dataset.arrDown,1);
+  else if(b.dataset.arrHide){const L=layoutOf(arranging),k=b.dataset.arrHide;L.off=L.off.includes(k)?L.off.filter(x=>x!==k):[...L.off,k];saveLayout(arranging,L);drawBars()}
+});
+// trascinamento: col dito o col mouse, tenendo premuta la maniglia
+document.addEventListener('pointerdown',ev=>{
+  const g=ev.target.closest('[data-arr-drag]');if(!g||!arranging||ev.button>0)return;
+  ev.preventDefault();
+  const tab=arranging,el=g.closest('.tab>*'),k=g.dataset.arrDrag,L=layoutOf(tab),by=new Map(blocksOf(tab).map(e=>[blkKey(e),e]));
+  try{g.setPointerCapture(ev.pointerId)}catch{}
+  el.classList.add('dragging');let y=ev.clientY,timer=0,moved=false;
+  const place=()=>{
+    const cur=L.order.indexOf(k),vis=L.order.filter(x=>x!==k&&by.get(x)&&!by.get(x).hidden&&by.get(x).getClientRects().length);
+    let t=null;
+    for(const x of vis){const ci=L.order.indexOf(x);if(ci>cur)break;const r=by.get(x).getBoundingClientRect();if(y<r.top+r.height/2){t=ci;break}}
+    if(t==null)for(const x of[...vis].reverse()){const ci=L.order.indexOf(x);if(ci<cur)break;const r=by.get(x).getBoundingClientRect();if(y>r.top+r.height/2){t=ci;break}}
+    if(t!=null&&t!==cur){L.order.splice(cur,1);L.order.splice(t,0,k);L.order.forEach((x,i)=>{const e2=by.get(x);if(e2)e2.style.order=i+1});moved=true}
+  };
+  const scroll=()=>{const h=innerHeight,v=y<90?-(90-y)/4:y>h-150?(y-(h-150))/4:0;if(v){scrollBy(0,v);place()}timer=requestAnimationFrame(scroll)};
+  timer=requestAnimationFrame(scroll);
+  const move=e=>{y=e.clientY;place()};
+  const end=()=>{cancelAnimationFrame(timer);g.removeEventListener('pointermove',move);g.removeEventListener('pointerup',end);g.removeEventListener('pointercancel',end);
+    el.classList.remove('dragging');if(moved){saveLayout(tab,L);drawBars()}};
+  g.addEventListener('pointermove',move);g.addEventListener('pointerup',end);g.addEventListener('pointercancel',end);
+});
 
 // ---------- Tema chiaro / scuro ----------
 const THEME_IC={auto:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',

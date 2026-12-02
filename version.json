@@ -1,11 +1,10 @@
 {
-  "version": "2026.12.24",
+  "version": "2026.12.25",
   "date": "02/12/2026",
   "notes": [
-    "Importa il tuo Excel delle spese: un foglio per mese con i giorni in colonna, oppure un elenco con data, descrizione e importo",
-    "Legge anche le note delle celle, gli importi scritti come formule, gli stipendi e i budget del file",
-    "Se ha un dubbio te lo chiede (voci sconosciute, stipendi diversi, budget…) e la volta dopo ricorda la risposta",
-    "Ricaricando il file aggiornato importa solo le spese nuove e chiede se aggiornare quelle cambiate",
-    "Banca: un negozio sconosciuto che compare più volte viene chiesto una volta sola"
+    "Sposta i riquadri: in Dashboard, Grafici, Budget, Anno e Dati premi ✥ in alto, poi trascina la maniglia viola o usa ↑ ↓",
+    "Puoi nascondere i riquadri che non usi e farli ricomparire quando vuoi; «Ordine iniziale» rimette tutto com'era",
+    "L'ordine vale per il singolo dispositivo: telefono e PC possono essere diversi",
+    "Sui telefoni piccoli la barra in alto è più ordinata (Excel resta in Dati e in Anno)"
   ]
 }
