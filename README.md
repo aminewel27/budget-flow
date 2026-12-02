@@ -42,7 +42,8 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
-| **2026.12.17** | Guida completa in PDF, raggiungibile anche dall'app (Dati → Versione e aggiornamenti) |
+| **2026.12.18** | Spese frequenti a un tocco, controllo spese strane, previsione per categoria, avvisi e consigli di risparmio |
+| 2026.12.17 | Guida completa in PDF, raggiungibile anche dall'app (Dati → Versione e aggiornamenti) |
 | 2026.12.16 | Scadenze in arrivo + calendario del telefono, riepilogo di fine mese in PDF, ricerca più veloce |
 | 2026.12.15 | "Oggi puoi spendere", domande in italiano, bollette PDF, backup automatico in una cartella |
 | 2026.12.14 | Ottimizzazione: Excel 2× più veloce e senza blocchi, import 3× più veloce, niente salti all'apertura, contrasto migliore |

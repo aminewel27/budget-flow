@@ -335,6 +335,23 @@ a.linkBtn:hover{background:var(--surface-2)}
   #printArea .sumRow .bar{background:#eee}
   #printArea .pos{color:#047857}#printArea .neg{color:#be123c}#printArea .muted{color:#555}
 }
+.freqRow{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;margin:-2px -2px 2px;scrollbar-width:thin}
+.freqRow button.freq{flex:none;display:inline-flex;align-items:center;gap:7px;padding:5px 12px 5px 5px;border-radius:99px;background:var(--surface-2);border:1px solid var(--border);box-shadow:none;font-weight:500;font-size:13px;color:var(--text);white-space:nowrap}
+.freqRow button.freq:hover{border-color:var(--accent)}
+.freqRow button.freq b{font-weight:700}
+.freqRow button.freq .av{width:24px;height:24px;font-size:13px;border-radius:8px}
+.freqRow button.freq.var b{color:var(--muted);font-weight:500}
+.tipsCard #tipsList{display:grid;gap:10px}
+.tipItem{display:grid;grid-template-columns:28px 1fr;gap:4px 10px;padding:12px;border-radius:var(--radius-sm);background:var(--surface-2)}
+.tipItem.alert{background:var(--warn-soft)}
+.tipItem.good{background:var(--pos-soft)}
+.tipItem .ti{font-size:19px;line-height:1.3}
+.tipItem p{margin:0;font-size:14px;line-height:1.45}
+.tipItem .ta{grid-column:2;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+#tipsMore{margin-top:8px}
+.budRow .fc{font-size:12px}
+#chkMsg p{margin:0 0 10px;line-height:1.5}
+.chkBtns{flex-wrap:wrap}
 dialog.wide{max-width:880px}
 .impMap{margin:0 0 12px;background:var(--surface-2);border-radius:var(--radius-sm);padding:10px 14px}
 .impMap summary{cursor:pointer;font-weight:600}
@@ -500,10 +517,10 @@ dialog::backdrop{background:rgba(8,10,20,.55);backdrop-filter:blur(4px)}
 }
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,90px);background:var(--text);color:var(--bg);
   padding:11px 18px;border-radius:14px;font-size:13.5px;font-weight:500;z-index:40;opacity:0;transition:.3s cubic-bezier(.2,.8,.2,1);
-  pointer-events:none;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:14px;box-shadow:0 12px 30px rgba(0,0,0,.3)}
+  pointer-events:none;width:max-content;max-width:min(560px,calc(100vw - 32px));display:flex;align-items:center;gap:14px;box-shadow:0 12px 30px rgba(0,0,0,.3)}
 #toast.on{transform:translate(-50%,0);opacity:1}
 #toast.on.act{pointer-events:auto}
-#toast button{padding:4px 12px;border-radius:9px;font-size:12.5px;color:var(--bg);background:transparent;border:1px solid color-mix(in srgb,var(--bg) 40%,transparent);box-shadow:none}
+#toast button{flex:none;padding:4px 12px;border-radius:9px;font-size:12.5px;color:var(--bg);background:transparent;border:1px solid color-mix(in srgb,var(--bg) 40%,transparent);box-shadow:none}
 @media(max-width:999px){#toast{bottom:calc(92px + env(safe-area-inset-bottom))}}
 
 /* Pulsante "+" (telefono) */
@@ -802,6 +819,11 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
     <div id="upList" class="list"></div>
     <div class="row upBtns"><button class="small" id="upIcs" title="Aggiungi scadenze, rate e abbonamenti al calendario del telefono o del PC, con promemoria">📅 Aggiungi al calendario</button></div>
   </div>
+  <div class="card tipsCard" id="tipsCard" hidden>
+    <div class="cardHead"><h3>Avvisi e consigli</h3><span class="muted" id="tipsCount"></span></div>
+    <div id="tipsList"></div>
+    <button class="ghost small" id="tipsMore" hidden></button>
+  </div>
   <div class="kpis">
     <div class="card kpi"><span class="chip" style="--c:var(--neg)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 17-8.5-8.5-5 5L2 7"/><path d="M16 17h6v-6"/></svg></span><span class="muted">Spese del mese</span><b class="num money" id="tot"></b></div>
     <div class="card kpi"><span class="chip" style="--c:var(--accent-2)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><span class="muted">Media al giorno (variabili)</span><b class="num" id="avgDay"></b></div>
@@ -823,6 +845,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
       </span>
       <span class="muted dropHint">o trascina / incolla (Ctrl+V) la foto di uno scontrino o una bolletta PDF</span>
     </div>
+    <div class="freqRow" id="freqRow" hidden aria-label="Spese frequenti: un tocco per aggiungerle"></div>
     <div class="formGrid">
       <input id="aAmount" inputmode="decimal" placeholder="Importo € (es. 12,50)" class="num" aria-label="Importo" autocomplete="off">
       <input id="aDate" type="date" aria-label="Data">
@@ -1240,6 +1263,13 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
   </div>
 </dialog>
 
+<dialog id="chkDlg" aria-labelledby="chkTitle">
+  <div class="sheet">
+    <h3 id="chkTitle">Controlla questa spesa</h3>
+    <div id="chkMsg"></div>
+    <div class="sheetBtns chkBtns"><button id="chkEdit">Modifica</button><button id="chkFix" hidden></button><button class="primary" id="chkOk">Sì, aggiungila</button></div>
+  </div>
+</dialog>
 <dialog id="sumDlg" class="wide" aria-labelledby="sumTitle">
   <div class="sheet">
     <div class="sumNav">
@@ -1370,7 +1400,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.17';
+const APP_VERSION='2026.12.18';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -1825,7 +1855,7 @@ function renderDash(){
   else{vp.textContent='—';vp.className='num'}
   vp.parentElement.title=isCurrent?`Spese dal 1 al ${el} di questo mese contro lo stesso periodo del mese prima`:'Spese del mese contro il mese prima';
 
-  renderChart(avg);renderCalendar();renderDay();renderCats();renderDashGoals();renderToday();renderUpcoming();renderSumReady();
+  renderChart(avg);renderCalendar();renderDay();renderCats();renderDashGoals();renderToday();renderUpcoming();renderSumReady();renderTips();renderFreq();
 }
 
 function renderChart(avg){
@@ -1916,7 +1946,8 @@ function renderBudget(){
     return `<div class="budRow">
       <button class="avBtn" data-cat-style="${esc(c)}" title="Cambia colore e simbolo" aria-label="Personalizza ${esc(c)}">${avatar(c,col)}</button>
       <span class="nm"><span class="name">${esc(c)}</span>
-        <span class="spent num ${cls}">${b?`${euro(v)} di ${euro(b)} · ${Math.round(p)}%`:v?`${euro(v)} questo mese`:n?`${n} ${n===1?'spesa':'spese'} in archivio`:'Nessuna spesa'}</span></span>
+        <span class="spent num ${cls}">${b?`${euro(v)} di ${euro(b)} · ${Math.round(p)}%`:v?`${euro(v)} questo mese`:n?`${n} ${n===1?'spesa':'spese'} in archivio`:'Nessuna spesa'}</span>${(()=>{const f=b?catForecast(c):null;if(!f||f.proj==null||f.over)return'';
+          return f.overDay?`<span class="fc warnTxt num">📈 Previsione: ${euro(f.proj)} a fine mese · superi il budget verso il ${f.overDay}</span>`:`<span class="fc muted num">Previsione: ${euro(f.proj)} a fine mese ✓</span>`})()}</span>
       <input data-budget="${esc(c)}" value="${numIn(b)}" inputmode="decimal" placeholder="Budget €" class="num" aria-label="Budget mensile ${esc(c)}">
       <span class="acts">
         <button class="ghost" data-cat-ren="${esc(c)}" title="Rinomina" aria-label="Rinomina ${esc(c)}"><svg class="i" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>
@@ -2266,6 +2297,7 @@ function setKind(k){
   $('aNote').placeholder=k==='inc'?'Descrizione (es. Rimborso, Tredicesima)':'Nota (facoltativa)';
   $('btnAdd').textContent=k==='inc'?'＋ Aggiungi entrata':'＋ Aggiungi spesa';
   if(k==='inc')clearPendingReceipt();
+  try{renderFreq()}catch{}
 }
 let adding=false;
 async function addQuick(){
@@ -2285,17 +2317,19 @@ async function addQuickInner(){
   let warn='';
   if(kind==='expenses'){
     e.category=$('aCat').value;
+    if(await checkExpense(e)==='edit'){$('aAmount').focus();return}
     if(pendingReceipt){
       const r={fid:`img_${e.id}_${Date.now()}`,size:pendingReceipt.size,...(pendingReceipt.pdf?{pdf:1}:{})};
       try{await idb.put(r.fid,pendingReceipt.data)}catch{r.data=pendingReceipt.data}   // se l'archivio non risponde, la foto resta nei dati
       e.receipt=r;clearPendingReceipt();
     }
     const[Y,M]=date.split('-').map(Number), before=catMonth(e.category,Y,M);
-    state.expenses.push(e);idxValid=false;warn=budgetWarning(e.category,date,before);
+    state.expenses.push(e);idxValid=false;warn=budgetWarning(e.category,date,before)||forecastWarning(e.category);
   }else state.incomes.push(e);
   $('aAmount').value='';$('aNote').value='';
   persist();setSel(date);
-  toast((kind==='incomes'?'Entrata di ':'Spesa di ')+euro(amount)+' aggiunta'+warn,
+  $('aAmount').placeholder='Importo € (es. 12,50)';
+  toast((kind==='incomes'?'Entrata di ':'Spesa di ')+euro(e.amount)+' aggiunta'+warn,
     {label:'Annulla',fn:()=>removeItem(e.id,true)});
   $('aAmount').focus();
 }
@@ -4180,6 +4214,218 @@ async function renderSecurity(){
 }
 
 
+
+
+// ---------- Statistiche di base ----------
+const median=a=>{const v=[...a].sort((x,y)=>x-y),n=v.length;return n?(n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2):0};
+const quant=(a,q)=>{const v=[...a].sort((x,y)=>x-y);return v.length?v[Math.min(v.length-1,Math.floor(q*(v.length-1)))]:0};
+
+// ---------- 1. Spese frequenti a un tocco ----------
+/* Impara dalle spese degli ultimi 6 mesi: stesso negozio e categoria almeno 3 volte. Conta di più quello che fai
+   spesso di recente, a quest'ora (l'ora in cui le avevi inserite) e in questo giorno della settimana. */
+function frequentExpenses(dateStr){
+  const today=todayStr(),cut=isoDate(new Date(Date.now()-180*864e5)),H=new Date().getHours();
+  const wd=new Date((dateStr||today)+'T12:00:00').getDay(),hide=new Set(local.freqHide||[]),g=new Map();
+  for(const e of state.expenses){
+    if(e.rec||e.date<cut||e.date>today||!e.note?.trim())continue;
+    const k=nrm(e.note)+'|'+e.category;if(hide.has(k))continue;
+    let x=g.get(k);if(!x)g.set(k,x={k,note:e.note.trim(),category:e.category,list:[]});x.list.push(e);
+  }
+  const out=[];
+  for(const x of g.values()){
+    if(x.list.length<3)continue;
+    x.list.sort((a,b)=>b.date.localeCompare(a.date)||b.u-a.u);
+    const last=x.list.slice(0,5).map(e=>e.amount),med=median(last);
+    const fixed=last.every(a=>Math.abs(a-med)<=Math.max(.05,med*.05));
+    let score=0,hourHits=0,hourN=0,wdHits=0;
+    for(const e of x.list){
+      score+=Math.pow(.5,(Date.parse(today)-Date.parse(e.date))/864e5/45);
+      if(new Date(e.date+'T12:00:00').getDay()===wd)wdHits++;
+      if(e.u>1e12){const t=new Date(e.u);if(isoDate(t)===e.date){hourN++;if(Math.abs(t.getHours()-H)<=2)hourHits++}}
+    }
+    if(hourN>=3)score*=.6+hourHits/hourN*1.4;
+    score*=.8+wdHits/x.list.length*1.4;
+    out.push({k:x.k,note:x.list[0].note.trim(),category:x.category,amount:fixed?round2(med):0,typical:round2(med),score});
+  }
+  return out.sort((a,b)=>b.score-a.score).slice(0,6);
+}
+let freqItems=[];
+function renderFreq(){
+  const row=$('freqRow');
+  freqItems=addKind==='exp'?frequentExpenses($('aDate').value):[];
+  row.hidden=!freqItems.length;if(!freqItems.length){row.innerHTML='';return}
+  row.innerHTML=freqItems.map((f,i)=>`<button type="button" class="freq${f.amount?'':' var'}" data-fi="${i}" title="${f.amount?'Un tocco per aggiungerla':'Riempie nota e categoria: tu scrivi solo l’importo'} · tieni premuto per non suggerirla più">${avatar(f.category,catColor(f.category))}<span>${esc(f.note)}</span><b class="num">${f.amount?euro(f.amount):'≈ '+euro(f.typical)}</b></button>`).join('');
+}
+(()=>{
+  const row=$('freqRow');
+  row.addEventListener('click',async ev=>{
+    const b=ev.target.closest('[data-fi]');if(!b)return;const f=freqItems[+b.dataset.fi];if(!f)return;
+    if(!f.amount){$('aNote').value=f.note;$('aCat').value=f.category;$('aCat').dataset.prev=f.category;catTouched=true;$('aAmount').placeholder=`Importo € (di solito ${euro(f.typical)})`;$('aAmount').focus();return}
+    const date=$('aDate').value||todayStr();
+    const e={id:newId(),date,amount:f.amount,category:f.category,note:f.note,u:now()};
+    if(await checkExpense(e)==='edit'){$('aNote').value=f.note;$('aCat').value=f.category;$('aAmount').value=numIn(e.amount);$('aAmount').focus();return}
+    const[Y,M]=date.split('-').map(Number),before=catMonth(e.category,Y,M);
+    state.expenses.push(e);idxValid=false;
+    const warn=budgetWarning(e.category,date,before)||forecastWarning(e.category);
+    persist();setSel(date);
+    toast(`${f.note} · ${euro(e.amount)} aggiunta${warn}`,{label:'Annulla',fn:()=>removeItem(e.id,true)});
+  });
+  row.addEventListener('contextmenu',ev=>{
+    const b=ev.target.closest('[data-fi]');if(!b)return;ev.preventDefault();const f=freqItems[+b.dataset.fi];if(!f)return;
+    if(!confirm(`Non suggerire più “${f.note}”?`))return;
+    local.freqHide=[...new Set([...(local.freqHide||[]),f.k])];writeJSON(LOCAL_KEY,local);renderFreq();toast('Non verrà più suggerita');
+  });
+  $('aDate').addEventListener('change',()=>renderFreq());
+})();
+
+// ---------- 4. Spese strane: doppioni e importi insoliti ----------
+function typicalAmount(e){
+  const cut=isoDate(new Date(Date.now()-365*864e5));
+  const pool=state.expenses.filter(x=>x.id!==e.id&&!x.rec&&x.date>=cut&&x.category===e.category);
+  const w=words(e.note||'')[0];
+  if(w){const own=pool.filter(x=>nrm(x.note).split(' ').includes(w)).map(x=>x.amount);
+    if(own.length>=4)return{label:'“'+cap(w)+'”',med:round2(median(own)),p90:quant(own,.9),max:Math.max(...own)}}
+  if(pool.length>=8){const a=pool.map(x=>x.amount);return{label:e.category,med:round2(median(a)),p90:quant(a,.9),max:Math.max(...a)}}
+  return null;
+}
+let chkResolve=null;
+function checkExpense(e){
+  const parts=[];let fix=0;
+  const dup=state.expenses.find(x=>x.date===e.date&&Math.abs(x.amount-e.amount)<.005&&(x.category===e.category||(e.note&&nrm(x.note)===nrm(e.note))));
+  if(dup)parts.push(`<p>📋 Hai già una spesa uguale in questa data: <b>${esc(dup.note||dup.category)} · ${euro(dup.amount)}</b>. È un doppione?</p>`);
+  const st=typicalAmount(e);
+  if(st&&e.amount>=Math.max(st.med*3,st.p90*1.5)&&e.amount-st.med>=15){
+    parts.push(`<p>🔎 <b>${euro(e.amount)}</b> è molto più del solito per ${esc(st.label)}: di solito circa <b>${euro(st.med)}</b>, al massimo ${euro(st.max)}.</p>`);
+    const d=round2(e.amount/100);if(d>=st.med*.3&&d<=st.max*1.5)fix=d;
+  }
+  if(!parts.length)return Promise.resolve('ok');
+  if(fix)parts.push(`<p class="muted">Forse hai dimenticato la virgola e volevi scrivere <b>${euro(fix)}</b>?</p>`);
+  $('chkMsg').innerHTML=parts.join('');
+  $('chkFix').hidden=!fix;$('chkFix').textContent=fix?`Correggi in ${euro(fix)}`:'';
+  $('chkOk').textContent=dup?'Sì, aggiungila lo stesso':'Sì, è giusta';
+  return new Promise(res=>{chkResolve=v=>{chkResolve=null;if(v==='fix')e.amount=fix;res(v==='edit'?'edit':'ok')};$('chkDlg').showModal()});
+}
+(()=>{
+  const done=v=>{const r=chkResolve;$('chkDlg').close();r?.(v)};
+  $('chkOk').addEventListener('click',()=>done('ok'));
+  $('chkFix').addEventListener('click',()=>done('fix'));
+  $('chkEdit').addEventListener('click',()=>done('edit'));
+  $('chkDlg').addEventListener('close',()=>{if(chkResolve)chkResolve('edit')});
+})();
+
+// ---------- 3. Previsione per categoria ----------
+/* Ritmo di spesa variabile del mese, smussato con la media dei 3 mesi precedenti, più le spese già previste
+   e le ricorrenti in arrivo: si simula giorno per giorno quando si supera il budget. */
+function catForecast(c){
+  const t=new Date(),Y=t.getFullYear(),M=t.getMonth()+1,b=state.budgets[c];
+  if(!b||y!==Y||m!==M)return null;
+  const today=todayStr(),cur=today.slice(0,7),dim=new Date(Y,M,0).getDate(),d=t.getDate();
+  const exps=expMonth(Y,M).filter(e=>e.category===c);
+  const spent=round2(exps.reduce((a,e)=>e.date<=today?a+e.amount:a,0));
+  const variable=exps.reduce((a,e)=>!e.rec&&e.date<=today?a+e.amount:a,0);
+  let hist=0,hn=0;
+  for(let k=1;k<=3;k++){const dd=new Date(Y,M-1-k,1),py=dd.getFullYear(),pm=dd.getMonth()+1,arr=expMonth(py,pm).filter(e=>e.category===c&&!e.rec);if(arr.length){hist+=sum(arr)/new Date(py,pm,0).getDate();hn++}}
+  if(d<4&&!hn)return{b,spent,proj:null,overDay:null,over:spent>b};
+  const W=7,rate=hn?(variable+hist/hn*W)/(d+W):variable/Math.max(d,1);
+  const extra={};
+  for(const e of exps)if(e.date>today){const dd=+e.date.slice(8);extra[dd]=(extra[dd]||0)+e.amount}
+  for(const r of state.recurring)if(r.category===c&&r.start<=cur&&(!r.end||r.end>=cur)){const dd=Math.min(r.day,dim);if(dd>d&&!state.tomb[`r_${r.id}_${cur}`]&&!exps.some(e=>e.id===`r_${r.id}_${cur}`))extra[dd]=(extra[dd]||0)+r.amount}
+  let cum=spent,overDay=null;
+  for(let dd=d+1;dd<=dim;dd++){cum+=rate+(extra[dd]||0);if(overDay==null&&spent<=b&&cum>b)overDay=dd}
+  const fixedLeft=Object.values(extra).reduce((a,v)=>a+v,0);
+  return{b,spent,proj:round2(cum),overDay,over:spent>b,rate,fixedLeft,daysLeft:dim-d};
+}
+function forecastWarning(c){
+  const f=catForecast(c);
+  return f&&f.overDay&&!f.over?` — a questo ritmo superi il budget "${c}" verso il ${f.overDay} ${MONTHS[m-1].toLowerCase()}`:'';
+}
+
+// ---------- 7. Avvisi e consigli ----------
+const STREAMING=/netflix|spotify|disney|prime video|amazon prime|dazn|now tv|\bsky\b|apple|icloud|youtube|audible|infinity|paramount|tim vision|timvision|crunchyroll/i;
+let tipActs=new Map(),tipsAll=false;
+function buildTips(){
+  const tips=[],t=new Date(),Y=t.getFullYear(),M=t.getMonth()+1,d=t.getDate(),dim=new Date(Y,M,0).getDate(),mon=MONTHS[M-1].toLowerCase(),cur=ym(Y,M);
+  const add=x=>tips.push(x);
+  // a) budget già superati o che verranno superati
+  for(const c of Object.keys(state.budgets)){
+    const f=catForecast(c);if(!f)continue;
+    if(f.over)add({id:`over:${c}:${cur}`,kind:'alert',icon:'⚠️',score:1000,text:`Hai già superato il budget <b>${esc(c)}</b>: ${euro(f.spent)} su ${euro(f.b)}.`});
+    else if(f.overDay){const perDay=Math.max(0,(f.b-f.spent-f.fixedLeft)/Math.max(1,f.daysLeft));
+      add({id:`fc:${c}:${cur}`,kind:'alert',icon:'📈',score:900,text:`A questo ritmo supererai il budget <b>${esc(c)}</b> verso il <b>${f.overDay} ${mon}</b> (previsti ${euro(f.proj)} su ${euro(f.b)}). `+(perDay>=1?`Per restarci dentro: circa <b>${euro(perDay)} al giorno</b> fino a fine mese.`:`Ti restano solo <b>${euro(Math.max(0,f.b-f.spent-f.fixedLeft))}</b> fino a fine mese.`)})}
+  }
+  // mesi completi precedenti con dati
+  const prev=[];for(let k=1;k<=3;k++){const dd=new Date(Y,M-1-k,1),py=dd.getFullYear(),pm=dd.getMonth()+1;if(expMonth(py,pm).length)prev.push([py,pm])}
+  if(prev.length>=2){
+    const N=prev.length,pExp=prev.flatMap(([py,pm])=>expMonth(py,pm)),varExp=pExp.filter(e=>!e.rec);
+    const byCat={};for(const e of varExp)(byCat[e.category]??=[]).push(e);
+    const avgCat=c=>(byCat[c]||[]).reduce((a,e)=>a+e.amount,0)/N;
+    // b) categorie in forte aumento questo mese
+    if(d>=10){
+      const curBy={};for(const e of expMonth(Y,M))if(!e.rec&&e.date<=todayStr())curBy[e.category]=(curBy[e.category]||0)+e.amount;
+      Object.entries(curBy).map(([c,v])=>({c,proj:v/d*dim,avg:avgCat(c)})).filter(x=>x.avg>=30&&x.proj>=x.avg*1.4&&x.proj-x.avg>=30&&!state.budgets[x.c])
+        .sort((a,b)=>(b.proj-b.avg)-(a.proj-a.avg)).slice(0,2)
+        .forEach(x=>add({id:`up:${x.c}:${cur}`,kind:'alert',icon:'📊',score:700,text:`<b>${esc(x.c)}</b>: questo mese stai spendendo più del solito, a fine mese circa ${euro(x.proj)} contro una media di ${euro(x.avg)}.`}));
+    }
+    // c) tante piccole spese
+    for(const[c,arr]of Object.entries(byCat)){
+      const per=arr.length/N,monthly=arr.reduce((a,e)=>a+e.amount,0)/N;
+      if(median(arr.map(e=>e.amount))<=10&&per>=8&&monthly>=20)
+        add({id:`small:${c}`,kind:'tip',icon:'☕',score:monthly*6,text:`<b>${esc(c)}</b>: circa ${Math.round(per)} piccole spese al mese, in media <b>${euro(monthly)} al mese</b> (${euro(monthly*12)} l'anno). Dimezzandole risparmieresti circa <b>${euro(monthly*6)} l'anno</b>.`});
+    }
+    // d) abbonamenti
+    const subs=new Map();
+    for(const r of state.recurring)if((r.end===''||r.end>=cur)&&(/abbonam|stream/i.test(r.category)||STREAMING.test(r.note)))subs.set(nrm(r.note||r.category),{name:r.note||r.category,amount:r.amount});
+    const g=new Map();for(const e of varExp){if(!STREAMING.test(e.note))continue;const k=nrm(e.note);(g.get(k)||g.set(k,[]).get(k)).push(e)}
+    for(const[k,arr]of g)if(!subs.has(k)&&new Set(arr.map(e=>e.date.slice(0,7))).size>=Math.min(3,N))subs.set(k,{name:arr[0].note,amount:round2(median(arr.map(e=>e.amount)))});
+    if(subs.size>=2){const list=[...subs.values()],tot=round2(list.reduce((a,x)=>a+x.amount,0));
+      add({id:`subs:${list.map(x=>nrm(x.name)).sort().join(',')}`,kind:'tip',icon:'📺',score:tot*12*.3,text:`Hai <b>${list.length} abbonamenti</b> per <b>${euro(tot)} al mese</b> (${euro(tot*12)} l'anno): ${list.map(x=>esc(x.name)).join(', ')}. Li usi davvero tutti?`})}
+    // e) giorno della settimana in cui si spende di più
+    const since=isoDate(new Date(Y,M-1,d-90)),wd=[0,0,0,0,0,0,0],wn=[0,0,0,0,0,0,0];
+    for(let i=1;i<=90;i++){const dt=new Date(Y,M-1,d-i);wn[dt.getDay()]++}
+    for(const e of state.expenses)if(!e.rec&&e.date>=since&&e.date<todayStr())wd[new Date(e.date+'T12:00:00').getDay()]+=e.amount;
+    const avgW=wd.map((v,i)=>wn[i]?v/wn[i]:0),mx=avgW.indexOf(Math.max(...avgW)),others=avgW.filter((_,i)=>i!==mx),oAvg=others.reduce((a,b)=>a+b,0)/6;
+    if(oAvg>0&&avgW[mx]>=oAvg*1.8&&avgW[mx]-oAvg>=10){const dn=['la domenica','il lunedì','il martedì','il mercoledì','il giovedì','il venerdì','il sabato'][mx];
+      add({id:`wd:${mx}`,kind:'tip',icon:'📅',score:(avgW[mx]-oAvg)*52*.2,text:`${cap(dn)} spendi in media <b>${euro(avgW[mx])}</b>, ${(avgW[mx]/oAvg).toFixed(1).replace('.',',')} volte gli altri giorni. Vale la pena programmare prima cosa ti serve.`})}
+    // f) quanto si risparmia
+    const inc=prev.reduce((a,[py,pm])=>a+gInc(py,pm),0),sp=prev.reduce((a,[py,pm])=>a+totalMonth(py,pm),0);
+    if(inc>0){const rate=(inc-sp)/inc;
+      if(rate<.1)add({id:`save:${cur}`,kind:'alert',icon:'💡',score:500,text:`Negli ultimi ${N} mesi hai ${rate<0?'speso più delle entrate':'risparmiato solo il '+pct1(rate*100)+' delle entrate'} (${euro((inc-sp)/N)} al mese). Un traguardo comune è mettere da parte almeno il 10–20%: i consigli qui sotto possono aiutarti.`});
+      else if(rate>=.2)add({id:`good:${cur}`,kind:'good',icon:'🎉',score:20,text:`Ottimo: negli ultimi ${N} mesi hai risparmiato il <b>${pct1(rate*100)}</b> delle entrate, circa ${euro((inc-sp)/N)} al mese.`})}
+    // g) fondo emergenze
+    if(!state.goals.some(x=>/emergenz|imprevist|riserva|scorta/i.test(x.name))){
+      const target=Math.max(500,Math.round(sp/N*3/100)*100);
+      tipActs.set('goal:emerg',()=>{$('btnNewGoal').click();$('gName').value='Fondo emergenze';$('gTarget').value=numIn(target)});
+      add({id:'goal:emerg',kind:'tip',icon:'🛟',score:60,act:'Crea l’obiettivo',text:`Non hai ancora un <b>fondo emergenze</b>. Di solito si consiglia di tenere da parte circa 3 mesi di spese: per te circa <b>${euro(target)}</b>.`});
+    }
+    // h) budget mancanti sulle categorie che pesano di più
+    Object.keys(byCat).filter(c=>!state.budgets[c]&&avgCat(c)>=50).sort((a,b)=>avgCat(b)-avgCat(a)).slice(0,2).forEach(c=>{
+      const sugg=Math.max(10,Math.floor(avgCat(c)*.9/10)*10);
+      tipActs.set('bud:'+c,()=>{state.budgets[c]=sugg;stamp('budgets',c);save();toast(`Budget ${c}: ${euro(sugg)} al mese`)});
+      add({id:'bud:'+c,kind:'tip',icon:'🎯',score:30,act:`Imposta ${euro(sugg)}`,text:`<b>${esc(c)}</b> non ha un budget: in media spendi ${euro(avgCat(c))} al mese. Un limite un po' più basso ti aiuta a risparmiare circa ${euro((avgCat(c)-sugg)*12)} l'anno.`});
+    });
+  }
+  const hidden=local.tipHide||{},nowT=Date.now();
+  return tips.filter(x=>!(hidden[x.id]>nowT)).sort((a,b)=>(b.kind==='alert')-(a.kind==='alert')||b.score-a.score);
+}
+function renderTips(){
+  const card=$('tipsCard'),t=new Date(),isCur=y===t.getFullYear()&&m===t.getMonth()+1;
+  tipActs=new Map();const tips=isCur?buildTips():[];
+  card.hidden=!tips.length;if(!tips.length)return;
+  const shown=tipsAll?tips:tips.slice(0,3);
+  $('tipsCount').textContent=tips.length>1?`${tips.length}`:'';
+  $('tipsList').innerHTML=shown.map(x=>`<div class="tipItem ${x.kind}"><span class="ti" aria-hidden="true">${x.icon}</span><p>${x.text}</p><div class="ta">${x.act?`<button class="small primary" data-tip-act="${esc(x.id)}">${esc(x.act)}</button>`:''}<button class="ghost small" data-tip-hide="${esc(x.id)}">${x.kind==='good'?'Ok':'Non mi interessa'}</button></div></div>`).join('');
+  $('tipsMore').hidden=tips.length<=3;$('tipsMore').textContent=tipsAll?'Mostra meno':`Mostra altri ${tips.length-3}`;
+}
+(()=>{
+  $('tipsList').addEventListener('click',ev=>{
+    const a=ev.target.closest('[data-tip-act]'),h=ev.target.closest('[data-tip-hide]');
+    if(a){tipActs.get(a.dataset.tipAct)?.();return}
+    if(h){local.tipHide={...(local.tipHide||{}),[h.dataset.tipHide]:Date.now()+90*864e5};
+      for(const[k,v]of Object.entries(local.tipHide))if(v<Date.now())delete local.tipHide[k];
+      writeJSON(LOCAL_KEY,local);renderTips();toast('Non lo vedrai più per 3 mesi')}
+  });
+  $('tipsMore').addEventListener('click',()=>{tipsAll=!tipsAll;renderTips()});
+})();
 
 // ---------- In arrivo nei prossimi giorni ----------
 function upcomingItems(days=7){
