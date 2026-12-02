@@ -967,6 +967,8 @@ body.selMode main{padding-bottom:170px}
 .heOpt select{width:auto;min-height:32px;padding:3px 8px}
 .heChip{display:inline-flex;gap:5px;align-items:center;padding:3px 9px;border-radius:999px;background:var(--surface);border:1px solid var(--border-strong);cursor:pointer}
 .heChip input{margin:0;width:16px;height:16px;min-height:0;padding:0;flex:none}
+.grpFix{display:grid;gap:8px;padding:10px 12px;margin:0 0 10px;border-radius:12px;background:color-mix(in srgb,var(--warn) 14%,transparent);border:1px solid color-mix(in srgb,var(--warn) 40%,transparent);font-size:13.5px;line-height:1.45}
+.grpFix .row{gap:6px;flex-wrap:wrap}
 </style>
 <style id="userStyle"></style>
 </head>
@@ -1957,7 +1959,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.27';
+const APP_VERSION='2026.12.28';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -4012,10 +4014,24 @@ function mergeStates(a,b){
     return r;
   };
   const extra={};for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(!KNOWN_KEYS.includes(k))extra[k]=k in a?a[k]:b[k];
-  return dedupeGroups({...extra,expenses:list(a.expenses,b.expenses),incomes:list(a.incomes,b.incomes),recurring:list(a.recurring,b.recurring),goals:list(a.goals,b.goals),goalMoves:list(a.goalMoves,b.goalMoves),groups:list(a.groups,b.groups),accounts:list(a.accounts,b.accounts),transfers:list(a.transfers,b.transfers),debts:list(a.debts,b.debts),docs:list(a.docs,b.docs),catGroup:map('catGroup'),
+  return relinkGroups(dedupeGroups({...extra,expenses:list(a.expenses,b.expenses),incomes:list(a.incomes,b.incomes),recurring:list(a.recurring,b.recurring),goals:list(a.goals,b.goals),goalMoves:list(a.goalMoves,b.goalMoves),groups:list(a.groups,b.groups),accounts:list(a.accounts,b.accounts),transfers:list(a.transfers,b.transfers),debts:list(a.debts,b.debts),docs:list(a.docs,b.docs),catGroup:map('catGroup'),
     cats:[...new Set([...a.cats,...b.cats])].filter(c=>!(tomb['cat:'+c]>(stamps['cats:'+c]||0))),salary:map('salary'),budgets:map('budgets'),payslips:map('payslips'),
     prefs:map('prefs'),catStyle:map('catStyle'),
-    stamps,tomb,meta:{...a.meta,okIds:[...new Set([...a.meta.okIds,...b.meta.okIds])]}});
+    stamps,tomb,meta:{...a.meta,okIds:[...new Set([...a.meta.okIds,...b.meta.okIds])]}}),a,b);
+}
+/* Dopo un'unione una categoria può puntare a una macrocategoria che non c'è più (doppione eliminato
+   su un altro dispositivo): la si ricollega a quella rimasta con lo stesso nome. */
+function relinkGroups(o,a,b){
+  if(!o.groups?.length)return o;
+  const ids=new Set(o.groups.map(g=>g.id));
+  const oldName=id=>(a.groups.find(g=>g.id===id)||b.groups.find(g=>g.id===id))?.name;
+  for(const[c,v]of Object.entries(o.catGroup)){
+    if(ids.has(v))continue;
+    let to=[a.catGroup[c],b.catGroup[c]].find(x=>x&&ids.has(x));
+    if(!to){const n=oldName(v);to=n&&o.groups.find(g=>sameCat(g.name,n))?.id}
+    if(to){o.catGroup[c]=to;o.stamps['catGroup:'+c]=Math.max(a.stamps['catGroup:'+c]||0,b.stamps['catGroup:'+c]||0,o.stamps['catGroup:'+c]||0)+1}
+  }
+  return o;
 }
 /* Due dispositivi possono creare la stessa macrocategoria ognuno per conto suo (es. "Spesa"):
    dopo l'unione ne resta una sola, sempre la stessa su tutti i dispositivi (id più piccolo),
@@ -4034,7 +4050,8 @@ function dedupeGroups(o){
     for(const g of L)if(g.id!==id){remap[g.id]=id;o.tomb[g.id]=Math.max(o.tomb[g.id]||0,g.u)}
   }
   o.groups=keep;
-  for(const[c,v]of Object.entries(o.catGroup))if(remap[v])o.catGroup[c]=remap[v];
+  o.stamps=o.stamps||{};   // timbro deterministico (+1): l'unione dà lo stesso risultato in qualunque ordine
+  for(const[c,v]of Object.entries(o.catGroup))if(remap[v]){o.catGroup[c]=remap[v];o.stamps['catGroup:'+c]=(o.stamps['catGroup:'+c]||0)+1}
   return o;
 }
 // Parte condivisa dello stato, in forma canonica (ordinata) per confrontare locale e cloud
@@ -5135,7 +5152,9 @@ function renderGroupCats(){
   if(other.length)rows.push({g:{id:'',name:'Altre categorie',icon:'📂',budget:0},v:round2(other.reduce((a,x)=>a+x[1],0)),subs:other.sort((a,b)=>b[1]-a[1])});
   const tot=rows.reduce((a,r)=>a+r.v,0)||1,show=rows.filter(r=>r.v>0||r.g.budget);
   if(!show.length){$('catBreakdown').innerHTML='<div class="empty">Le spese del mese appariranno qui, divise per macrocategoria.</div>';return}
-  $('catBreakdown').innerHTML=show.sort((a,b)=>b.v-a.v).map(({g,v,subs})=>{
+  const fix=other.length?grpFixPlan():[];
+  const fixHtml=fix.length?`<div class="grpFix" role="note"><span>⚠️ <b>${esc(fix.slice(0,3).map(x=>x.c).join(', '))}${fix.length===4?' e un’altra':fix.length>4?` e altre ${fix.length-3}`:''}</b> ${fix.length===1?'non è collegata':'non sono collegate'} a nessuna macrocategoria, per questo ${fix.length===1?'finisce':'finiscono'} in «Altre categorie» e il budget della macrocategoria resta a zero.</span><span class="row"><button class="small primary" data-grp-fix>Collega</button><button class="small ghost" data-goto-tab="budget">Scegli io</button></span></div>`:'';
+  $('catBreakdown').innerHTML=fixHtml+show.sort((a,b)=>b.v-a.v).map(({g,v,subs})=>{
     const b=g.budget,col=g.id?groupColor(g):'var(--faint)',p=b?v/b*100:v/tot*100,barCol=b?(p>100?'var(--neg)':p>=80?'var(--warn)':col):col;
     return`<div class="catRow">
       <span class="av sm" style="--c:${col}" aria-hidden="true">${esc(g.id?groupIcon(g):g.icon)}</span>
@@ -5154,6 +5173,29 @@ const sortedGroups=()=>[...state.groups].sort((a,b)=>a.order-b.order||a.name.loc
 const grpOf=c=>{const id=state.catGroup[c];return id?state.groups.find(g=>g.id===id)||null:null};
 const groupCats=id=>state.cats.filter(c=>state.catGroup[c]===id);
 const ungrouped=()=>state.cats.filter(c=>!grpOf(c));
+// Categoria senza macrocategoria: in quale andrebbe? (stesso nome, poi le regole dell'organizzazione proposta, poi "Altre spese")
+function groupGuess(c){
+  const byName=n=>state.groups.find(g=>sameCat(g.name,n))||null;
+  const same=byName(c);if(same)return same;
+  const r=ORG_RULES.find(([re])=>re.test(nrm(c)));
+  const d=r?ORG_DEFAULT.find(x=>x.k===r[1]):ORG_DEFAULT.find(x=>x.subs.some(z=>sameCat(z,c)));
+  return(d&&byName(d.name))||byName('Altre spese');
+}
+// categorie usate (spese o ricorrenti) che non sono in nessuna macrocategoria, con la proposta
+function grpFixPlan(){
+  if(!hasGroups())return[];
+  const used=new Set([...state.expenses.map(e=>e.category),...state.recurring.map(r=>r.category)]);
+  return ungrouped().filter(c=>used.has(c)).map(c=>({c,g:groupGuess(c)})).filter(x=>x.g);
+}
+function grpFix(){
+  const plan=grpFixPlan();if(!plan.length)return;
+  const txt=plan.map(x=>`• ${x.c} → ${x.g.name}`).join('\n');
+  if(!confirm(`Collego queste categorie alla loro macrocategoria?\n\n${txt}\n\nSpese e budget restano come sono: cambia solo dove vengono conteggiate.`))return;
+  const prev=plan.map(x=>[x.c,state.catGroup[x.c]||'']);
+  for(const x of plan)setCatGroup(x.c,x.g.id);
+  save();
+  toast(plan.length===1?'Categoria collegata':`${plan.length} categorie collegate`,{label:'Annulla',fn:()=>{for(const[c,v]of prev)setCatGroup(c,v);save()}});
+}
 const groupColor=g=>g.color||catColor(g.name);
 const groupIcon=g=>g.icon||catIcon(g.name);
 const bucketOf=c=>{const g=grpOf(c);return g?g.name:c};   // per riepiloghi e grafici: la macrocategoria (o la categoria se non ne ha)
@@ -8233,6 +8275,7 @@ function homePreset(p){
 }
 function openHomeEd(){renderHomeEd();$('homeDlg').showModal()}
 (()=>{
+  document.addEventListener('click',ev=>{if(ev.target.closest('[data-grp-fix]'))grpFix()});
   on('homeEditBtn','click',openHomeEd);on('homeEdit2','click',openHomeEd);
   on('heDone','click',()=>$('homeDlg').close());
   on('heDrag','click',()=>{$('homeDlg').close();show('dash');scrollTo(0,0);startArrange()});

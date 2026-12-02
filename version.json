@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.27",
+  "version": "2026.12.28",
   "date": "02/12/2026",
   "notes": [
-    "☑ Selezione multipla: tieni premuto un movimento (o clic destro sul PC) e cambia categoria, conto, etichetta o data a più movimenti insieme, oppure duplicali o eliminali, con «Annulla»",
-    "✎ Personalizza la Home: un pannello per accendere, spegnere e riordinare i riquadri, con le scelte pronte «Essenziale» e «Tutto»",
-    "Tre riquadri nuovi da accendere quando vuoi: Ultimi movimenti, Budget in evidenza (quanto resta e quanto puoi spendere al giorno) e Torta delle spese"
+    "Corretto: dopo la sincronizzazione alcune categorie (es. Mutuo) potevano perdere la loro macrocategoria e finire in «Altre categorie», lasciando a zero il budget della macrocategoria",
+    "Se una categoria non è collegata a nessuna macrocategoria, in Dashboard compare un avviso con «Collega» per sistemarla con un tocco (con Annulla)",
+    "Novità della 2026.12.27: selezione multipla dei movimenti e «Personalizza la Home» con Ultimi movimenti, Budget in evidenza e Torta delle spese"
   ]
 }

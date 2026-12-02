@@ -42,7 +42,8 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
-| **2026.12.27** | Selezione multipla dei movimenti (categoria, conto, etichetta, data, duplica, elimina); pannello «Personalizza la Home» con riquadri nuovi: Ultimi movimenti, Budget in evidenza, Torta delle spese |
+| **2026.12.28** | Corretto: categorie che dopo la sincronizzazione perdevano la macrocategoria e finivano in «Altre categorie»; avviso in Dashboard con «Collega» per sistemarle |
+| 2026.12.27 | Selezione multipla dei movimenti (categoria, conto, etichetta, data, duplica, elimina); pannello «Personalizza la Home» con riquadri nuovi: Ultimi movimenti, Budget in evidenza, Torta delle spese |
 | 2026.12.26 | AI gratuita e facoltativa (spenta di base) per scontrini e cedolini, tutta sul dispositivo; frasi veloci e dettatura; pagina «Oggi» per la schermata Home; archivio documenti con scadenze; importi nascosti; statistiche per negozio |
 | 2026.12.25 | Riquadri spostabili e nascondibili in ogni scheda (trascinando o con le frecce), ordine per dispositivo |
 | 2026.12.24 | Importazione del tuo Excel delle spese (un foglio per mese o un elenco), note delle celle, stipendi e budget, domande quando l'app ha un dubbio |
