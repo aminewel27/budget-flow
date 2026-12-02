@@ -1,10 +1,11 @@
 {
-  "version": "2026.12.19",
+  "version": "2026.12.20",
   "date": "02/12/2026",
   "notes": [
-    "Nuovo logo 'Moneta felice' e nuove icone dell'app",
-    "Scegli il logo (7 disegni o una tua immagine) e il nome in alto: Dati → Aspetto",
-    "7 stili pronti, secondo colore, sfondi, stili dei riquadri, caratteri e tema Nero",
-    "Personalizza la Dashboard (cosa vedere e in che ordine), la barra delle schede e la scheda all'apertura"
+    "Macrocategorie: Mutuo, Spesa, Trasporto, Bollette, Cena fuori, con le sottocategorie dentro",
+    "Budget per ogni macrocategoria, con avvisi e previsione a fine mese",
+    "Aggiungi, modifica, riordina o elimina le macrocategorie: scheda Budget",
+    "Organizzazione guidata delle tue categorie, con anteprima e Annulla",
+    "Grafici, riepilogo del mese, Excel e domande divisi per macrocategoria"
   ]
 }
