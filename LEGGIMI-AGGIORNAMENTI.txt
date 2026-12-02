@@ -39,3 +39,11 @@ SE QUALCOSA VA STORTO
 ---------------------
 - Ripubblica i file della versione precedente (GitHub conserva la cronologia: "History").
 - I dati sono al sicuro: nel dispositivo, nel cloud cifrato e nei backup JSON.
+
+ICONA UFFICIALE DELL'APP (schermata Home / desktop)
+- Ognuno può scegliere il logo DENTRO l'app (Dati → Aspetto → Logo dell'app).
+- L'icona sulla schermata Home invece è uguale per tutti: sono i file icon-192.png, icon-512.png,
+  icon-maskable-512.png (Android, con margine: il sistema la ritaglia in cerchio) e apple-touch-icon.png (iPhone).
+- Per cambiarla: sostituisci questi 4 file con immagini delle stesse dimensioni, aumenta APP in sw.js
+  (es. 'bf-app-v5') e pubblica. Chi ha già installato l'app vede la nuova icona dopo qualche giorno
+  (Android) o reinstallandola (iPhone).

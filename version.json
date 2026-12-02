@@ -1,10 +1,10 @@
 {
-  "version": "2026.12.18",
+  "version": "2026.12.19",
   "date": "02/12/2026",
   "notes": [
-    "Spese frequenti a un tocco nell'aggiunta rapida, ordinate per ora e giorno",
-    "Avviso prima di salvare doppioni e importi molto più alti del solito (anche la virgola dimenticata)",
-    "Previsione per categoria: in Budget vedi quando supereresti il limite",
-    "Nuovo riquadro 'Avvisi e consigli' con consigli di risparmio basati sulle tue spese"
+    "Nuovo logo 'Moneta felice' e nuove icone dell'app",
+    "Scegli il logo (7 disegni o una tua immagine) e il nome in alto: Dati → Aspetto",
+    "7 stili pronti, secondo colore, sfondi, stili dei riquadri, caratteri e tema Nero",
+    "Personalizza la Dashboard (cosa vedere e in che ordine), la barra delle schede e la scheda all'apertura"
   ]
 }

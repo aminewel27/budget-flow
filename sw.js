@@ -1,8 +1,8 @@
 // Budget Flow — funzionamento offline e aggiornamenti.
 // L'app viene sempre chiesta alla rete (ricontrollando se è cambiata), così ricevi subito le nuove versioni;
 // senza rete si usa la copia salvata. Il motore di lettura scontrini e i caratteri restano in cache.
-const APP = 'bf-app-v3', CDN = 'bf-cdn-v1';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
+const APP = 'bf-app-v4', CDN = 'bf-cdn-v1';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

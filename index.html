@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- carattere caricato senza bloccare: se Google Fonts è lento o bloccato l'app si apre subito con il carattere di sistema -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=optional" media="print" onload="this.media='all'">
-<script>/* aspetto di questo dispositivo, applicato subito per evitare lampi */try{var P=JSON.parse(localStorage.getItem('budget_flow_profiles_v1')||'null'),S=P&&P.cur&&P.cur!=='p0'?'_'+P.cur:'',L=JSON.parse(localStorage.getItem('budget_flow_local_v1'+S)||'{}')||{},H=document.documentElement;H.classList.add('booting');if(L.lock&&L.lock.hash)H.classList.add('lockPending');if(L.theme==='light'||L.theme==='dark')H.dataset.theme=L.theme;if(L.scale)H.style.setProperty('--zoom',L.scale);if(L.density)H.dataset.density=L.density;if(L.motion)H.dataset.motion=L.motion;if(L.look){H.dataset.hero=L.look.hero||'';H.dataset.radius=L.look.radius||''}}catch(e){}</script>
+<script>/* aspetto di questo dispositivo, applicato subito per evitare lampi */try{var P=JSON.parse(localStorage.getItem('budget_flow_profiles_v1')||'null'),S=P&&P.cur&&P.cur!=='p0'?'_'+P.cur:'',L=JSON.parse(localStorage.getItem('budget_flow_local_v1'+S)||'{}')||{},H=document.documentElement;H.classList.add('booting');if(L.lock&&L.lock.hash)H.classList.add('lockPending');if(L.theme==='light'||L.theme==='dark')H.dataset.theme=L.theme;if(L.theme==='black'){H.dataset.theme='dark';H.dataset.black='1'}if(L.nav)H.dataset.nav=L.nav;if(L.scale)H.style.setProperty('--zoom',L.scale);if(L.density)H.dataset.density=L.density;if(L.motion)H.dataset.motion=L.motion;if(L.look){H.dataset.hero=L.look.hero||'';H.dataset.radius=L.look.radius||'';H.dataset.font=L.look.font||'';H.dataset.bg=L.look.bg||'';H.dataset.card=L.look.card||''}}catch(e){}</script>
 <style>
 /* ================================================================
    Budget Flow — design system (tema chiaro e scuro)
@@ -352,6 +352,43 @@ a.linkBtn:hover{background:var(--surface-2)}
 .budRow .fc{font-size:12px}
 #chkMsg p{margin:0 0 10px;line-height:1.5}
 .chkBtns{flex-wrap:wrap}
+.logo svg{width:100%;height:100%;display:block}
+.logo.img{background:var(--surface-2);overflow:hidden}
+.logo.img img{width:100%;height:100%;object-fit:cover;display:block}
+.lookSec{margin:18px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.setRow.col{flex-direction:column;align-items:stretch;flex-wrap:nowrap}
+.logoGrid,.dashParts{align-content:start}
+.presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;margin-bottom:4px}
+.presets button{display:grid;gap:7px;padding:10px;border-radius:var(--radius-sm);text-align:left;font-size:13px;font-weight:600;background:var(--surface);border:1px solid var(--border-strong);box-shadow:none}
+.presets button.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.presets .pv{height:34px;border-radius:9px;display:flex;align-items:flex-end;justify-content:flex-end;padding:4px}
+.presets .pv i{width:14px;height:14px;border-radius:5px;background:#fff;opacity:.85}
+.logoGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:10px;margin-top:6px}
+.logoGrid button{display:grid;justify-items:center;gap:5px;padding:8px 4px;border-radius:var(--radius-sm);background:transparent;border:1px solid transparent;box-shadow:none;font-size:11.5px;font-weight:500;color:var(--muted)}
+.logoGrid button .logo{width:50px;height:50px;border-radius:14px}
+.logoGrid button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--text)}
+.logoGrid .up .logo{background:var(--surface-2);color:var(--muted);font-size:24px;border:1.5px dashed var(--border-strong)}
+.nameEdit{display:grid;gap:6px;min-width:0;flex:1;max-width:340px}
+.dashParts{display:grid;gap:6px;margin-top:6px}
+.dashParts .dp{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;padding:6px 10px;border-radius:10px;background:var(--surface-2)}
+.dashParts .dp.off span{color:var(--faint);text-decoration:line-through}
+.dashParts .dp input{width:18px;height:18px;margin:0}
+.dashParts .dp button{padding:3px 9px;min-width:0}
+.dashOff{display:none!important}
+.sw.auto{background:var(--surface-2);color:var(--muted);font-weight:700;font-size:12px;display:grid;place-items:center;padding:0}
+html[data-font="system"] body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+html[data-font="rounded"] body{font-family:Nunito,ui-rounded,"SF Pro Rounded",system-ui,sans-serif}
+html[data-font="serif"] body{font-family:"Iowan Old Style","Palatino Linotype",Georgia,serif}
+html[data-font="serif"] .num,html[data-font="serif"] input{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html[data-bg="tint"] body{background:radial-gradient(1200px 600px at 100% -10%,var(--accent-soft),transparent 60%),radial-gradient(900px 500px at -10% 110%,color-mix(in srgb,var(--accent-2) 14%,transparent),transparent 60%),var(--bg);background-attachment:fixed}
+html[data-bg="dots"] body{background:radial-gradient(color-mix(in srgb,var(--text) 13%,transparent) 1px,transparent 1.4px) 0 0/20px 20px,var(--bg)}
+html[data-bg="grid"] body{background:linear-gradient(color-mix(in srgb,var(--text) 6%,transparent) 1px,transparent 1px) 0 0/26px 26px,linear-gradient(90deg,color-mix(in srgb,var(--text) 6%,transparent) 1px,transparent 1px) 0 0/26px 26px,var(--bg)}
+html[data-card="border"] .card:not(.hero){box-shadow:none;border-color:var(--border-strong)}
+html[data-card="flat"] .card:not(.hero){box-shadow:none;border-color:transparent}
+html[data-card="flat"]:not([data-theme="dark"]) body{--bg:color-mix(in srgb,var(--surface-3) 70%,var(--surface))}
+html[data-card="glass"] .card:not(.hero){background:color-mix(in srgb,var(--surface) 68%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);border-color:color-mix(in srgb,var(--text) 10%,transparent)}
+html[data-black] {--bg:#000;--surface:#0B0C10;--surface-2:#14151B;--surface-3:#1C1E26;--border:rgba(255,255,255,.08);--border-strong:rgba(255,255,255,.15)}
+@media(max-width:999px){html[data-nav="icons"] .tabs button span{display:none}html[data-nav="icons"] .tabs button{padding:10px 0}html[data-nav="icons"] .tabs button svg.i{width:26px;height:26px}html[data-nav="icons"] .tabs button.on svg.i{width:52px;height:34px}}
 dialog.wide{max-width:880px}
 .impMap{margin:0 0 12px;background:var(--surface-2);border-radius:var(--radius-sm);padding:10px 14px}
 .impMap summary{cursor:pointer;font-weight:600}
@@ -696,7 +733,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
 <body>
 <div id="lockScr" class="lockScr" hidden role="dialog" aria-modal="true" aria-labelledby="lockTitle">
   <div class="lockBox">
-    <div class="logo" aria-hidden="true">€</div>
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="25" r="16.5" fill="#FFD34E" stroke="#E9A000" stroke-width="2.4"/><circle cx="24" cy="25" r="12.4" fill="none" stroke="#E9A000" stroke-width="1.2" opacity=".55"/><circle cx="18.6" cy="23.2" r="2" fill="rgba(32,22,96,.78)"/><circle cx="29.4" cy="23.2" r="2" fill="rgba(32,22,96,.78)"/><circle cx="19.2" cy="22.5" r=".6" fill="#fff"/><circle cx="30" cy="22.5" r=".6" fill="#fff"/><path d="M20.2 28.4c2.1 2.3 5.5 2.3 7.6 0" fill="none" stroke="rgba(32,22,96,.78)" stroke-width="1.9" stroke-linecap="round"/><circle cx="15.4" cy="28" r="2.1" fill="#FF8FA8" opacity=".7"/><circle cx="32.6" cy="28" r="2.1" fill="#FF8FA8" opacity=".7"/><path d="M38.5 6.5l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9z" fill="#fff"/></svg></div>
     <div class="lockProf" id="lockProf"></div>
     <h2 id="lockTitle">Inserisci il PIN</h2>
     <div class="lockDots" id="lockDots" aria-hidden="true"></div>
@@ -717,7 +754,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
 </div>
 <div id="boot" class="boot" role="status" aria-live="polite">
   <div class="bootBox">
-    <div class="logo" aria-hidden="true">€</div>
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="25" r="16.5" fill="#FFD34E" stroke="#E9A000" stroke-width="2.4"/><circle cx="24" cy="25" r="12.4" fill="none" stroke="#E9A000" stroke-width="1.2" opacity=".55"/><circle cx="18.6" cy="23.2" r="2" fill="rgba(32,22,96,.78)"/><circle cx="29.4" cy="23.2" r="2" fill="rgba(32,22,96,.78)"/><circle cx="19.2" cy="22.5" r=".6" fill="#fff"/><circle cx="30" cy="22.5" r=".6" fill="#fff"/><path d="M20.2 28.4c2.1 2.3 5.5 2.3 7.6 0" fill="none" stroke="rgba(32,22,96,.78)" stroke-width="1.9" stroke-linecap="round"/><circle cx="15.4" cy="28" r="2.1" fill="#FF8FA8" opacity=".7"/><circle cx="32.6" cy="28" r="2.1" fill="#FF8FA8" opacity=".7"/><path d="M38.5 6.5l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9z" fill="#fff"/></svg></div>
     <b id="bootTitle">Caricamento…</b>
     <p id="bootMsg" class="muted">Sto aprendo i tuoi dati.</p>
     <pre id="bootErr" class="diagLog" hidden></pre>
@@ -728,7 +765,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
   </div>
 </div>
 <nav class="tabs" aria-label="Sezioni">
-  <div class="brand navBrand"><div class="logo" aria-hidden="true">€</div><div><h1>Budget Flow</h1><div class="sub">Le tue finanze, semplici</div></div></div>
+  <div class="brand navBrand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="25" r="16.5" fill="#FFD34E" stroke="#E9A000" stroke-width="2.4"/><circle cx="24" cy="25" r="12.4" fill="none" stroke="#E9A000" stroke-width="1.2" opacity=".55"/><circle cx="18.6" cy="23.2" r="2" fill="rgba(32,22,96,.78)"/><circle cx="29.4" cy="23.2" r="2" fill="rgba(32,22,96,.78)"/><circle cx="19.2" cy="22.5" r=".6" fill="#fff"/><circle cx="30" cy="22.5" r=".6" fill="#fff"/><path d="M20.2 28.4c2.1 2.3 5.5 2.3 7.6 0" fill="none" stroke="rgba(32,22,96,.78)" stroke-width="1.9" stroke-linecap="round"/><circle cx="15.4" cy="28" r="2.1" fill="#FF8FA8" opacity=".7"/><circle cx="32.6" cy="28" r="2.1" fill="#FF8FA8" opacity=".7"/><path d="M38.5 6.5l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9z" fill="#fff"/></svg></div><div><h1 class="appTitle">Budget Flow</h1><div class="sub appSub">Le tue finanze, semplici</div></div></div>
   <button data-tab="dash" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Dashboard</span></button>
   <button data-tab="cal"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg><span>Calendario</span></button>
   <button data-tab="graf"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg><span>Grafici</span></button>
@@ -739,7 +776,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
 </nav>
 
 <header class="top">
-  <div class="brand"><div class="logo" aria-hidden="true">€</div><div><h1>Budget Flow</h1><div class="sub">Le tue finanze, semplici</div></div></div>
+  <div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="25" r="16.5" fill="#FFD34E" stroke="#E9A000" stroke-width="2.4"/><circle cx="24" cy="25" r="12.4" fill="none" stroke="#E9A000" stroke-width="1.2" opacity=".55"/><circle cx="18.6" cy="23.2" r="2" fill="rgba(32,22,96,.78)"/><circle cx="29.4" cy="23.2" r="2" fill="rgba(32,22,96,.78)"/><circle cx="19.2" cy="22.5" r=".6" fill="#fff"/><circle cx="30" cy="22.5" r=".6" fill="#fff"/><path d="M20.2 28.4c2.1 2.3 5.5 2.3 7.6 0" fill="none" stroke="rgba(32,22,96,.78)" stroke-width="1.9" stroke-linecap="round"/><circle cx="15.4" cy="28" r="2.1" fill="#FF8FA8" opacity=".7"/><circle cx="32.6" cy="28" r="2.1" fill="#FF8FA8" opacity=".7"/><path d="M38.5 6.5l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9z" fill="#fff"/></svg></div><div><h1 class="appTitle">Budget Flow</h1><div class="sub appSub">Le tue finanze, semplici</div></div></div>
   <h2 class="pageTitle" id="pageTitle">Dashboard</h2>
   <div class="badges">
     <button id="profBadge" class="badge" hidden title="Profilo in uso: tocca per cambiarlo"></button>
@@ -824,7 +861,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
     <div id="tipsList"></div>
     <button class="ghost small" id="tipsMore" hidden></button>
   </div>
-  <div class="kpis">
+  <div class="kpis" id="kpiRow">
     <div class="card kpi"><span class="chip" style="--c:var(--neg)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 17-8.5-8.5-5 5L2 7"/><path d="M16 17h6v-6"/></svg></span><span class="muted">Spese del mese</span><b class="num money" id="tot"></b></div>
     <div class="card kpi"><span class="chip" style="--c:var(--accent-2)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><span class="muted">Media al giorno (variabili)</span><b class="num" id="avgDay"></b></div>
     <div class="card kpi"><span class="chip" style="--c:var(--warn)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></span><span class="muted">Proiezione fine mese</span><b class="num" id="forecast"></b></div>
@@ -860,7 +897,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
     <div class="sheetBtns"><button class="primary" id="btnAdd">Aggiungi spesa</button></div>
   </div>
 
-  <div class="card askCard">
+  <div class="card askCard" id="askCard">
     <form id="askForm" class="askRow" role="search">
       <input id="askQ" type="search" placeholder="Chiedi, es. quanto ho speso al bar quest'anno?" aria-label="Fai una domanda sulle tue spese" autocomplete="off" enterkeyhint="search">
       <button class="primary" type="submit">Chiedi</button>
@@ -872,12 +909,12 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
       <button type="button" data-ask="quanto ho risparmiato quest'anno?">Quanto ho risparmiato quest'anno?</button>
     </div>
   </div>
-  <div class="card">
+  <div class="card" id="chartCard">
     <div class="cardHead"><h3>Andamento giornaliero</h3><button class="small" data-goto-tab="graf">Tutti i grafici</button></div>
     <div id="chart" class="chart"></div>
   </div>
 
-  <div class="grid2">
+  <div class="grid2" id="calRow">
     <div class="card">
       <h3>Calendario</h3>
       <div class="cal" id="calendar"></div>
@@ -893,7 +930,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="catCard">
     <div class="cardHead"><h3>Ripartizione per categoria</h3><button class="small" id="btnSummary">Riepilogo del mese</button></div>
     <div id="catBreakdown"></div>
   </div>
@@ -1115,10 +1152,28 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
   </div>
   <div class="card" id="lookCard">
     <div class="cardHead"><h3>Aspetto</h3><button class="small ghost" id="lookReset">Ripristina predefinito</button></div>
+    <p class="muted" style="margin:0 0 6px">Personalizza colori, logo, caratteri e la Dashboard. Le modifiche si vedono subito.</p>
+    <h4 class="lookSec">Stili pronti</h4>
+    <div class="presets" id="presetList"></div>
+    <h4 class="lookSec">Logo e nome</h4>
+    <div class="setRow col"><div class="setLbl"><b>Logo dell'app</b><span class="muted">Su tutti i tuoi dispositivi · l'icona sulla schermata Home resta quella ufficiale</span></div>
+      <div class="logoGrid" id="logoGrid"></div><input type="file" id="logoFile" accept="image/*" hidden></div>
+    <div class="setRow"><div class="setLbl"><b>Nome in alto</b><span class="muted">Su tutti i tuoi dispositivi</span></div>
+      <div class="nameEdit"><input id="titleIn" maxlength="24" placeholder="Budget Flow" aria-label="Nome dell'app"><input id="subIn" maxlength="40" placeholder="Le tue finanze, semplici" aria-label="Sottotitolo"></div></div>
+    <h4 class="lookSec">Colori</h4>
     <div class="setRow"><div class="setLbl"><b>Tema</b><span class="muted">Solo questo dispositivo</span></div>
-      <div class="seg" data-opt="theme" data-scope="local"><button data-v="auto">Automatico</button><button data-v="light">Chiaro</button><button data-v="dark">Scuro</button></div></div>
+      <div class="seg wrap" data-opt="theme" data-scope="local"><button data-v="auto">Automatico</button><button data-v="light">Chiaro</button><button data-v="dark">Scuro</button><button data-v="black">Nero</button></div></div>
     <div class="setRow"><div class="setLbl"><b>Colore principale</b><span class="muted">Su tutti i tuoi dispositivi</span></div>
       <div class="swatches" id="accentSw"></div></div>
+    <div class="setRow"><div class="setLbl"><b>Secondo colore della sfumatura</b><span class="muted">Su tutti i tuoi dispositivi</span></div>
+      <div class="swatches" id="accent2Sw"></div></div>
+    <div class="setRow"><div class="setLbl"><b>Sfondo</b><span class="muted">Su tutti i tuoi dispositivi</span></div>
+      <div class="seg wrap" data-opt="bg" data-scope="sync"><button data-v="plain">Tinta unita</button><button data-v="tint">Sfumato</button><button data-v="dots">Puntini</button><button data-v="grid">Quadretti</button></div></div>
+    <h4 class="lookSec">Forme e caratteri</h4>
+    <div class="setRow"><div class="setLbl"><b>Stile dei riquadri</b><span class="muted">Su tutti i tuoi dispositivi</span></div>
+      <div class="seg wrap" data-opt="card" data-scope="sync"><button data-v="shadow">Ombra</button><button data-v="border">Bordo</button><button data-v="flat">Piatto</button><button data-v="glass">Vetro</button></div></div>
+    <div class="setRow"><div class="setLbl"><b>Carattere</b><span class="muted">Su tutti i tuoi dispositivi</span></div>
+      <div class="seg wrap" data-opt="font" data-scope="sync"><button data-v="inter">Moderno</button><button data-v="system">Sistema</button><button data-v="rounded" style="font-family:Nunito,ui-rounded,system-ui">Arrotondato</button><button data-v="serif" style="font-family:Georgia,serif">Elegante</button></div></div>
     <div class="setRow"><div class="setLbl"><b>Riquadro del saldo</b><span class="muted">Su tutti i tuoi dispositivi</span></div>
       <div class="seg" data-opt="hero" data-scope="sync"><button data-v="gradient">Sfumato</button><button data-v="solid">Pieno</button><button data-v="soft">Chiaro</button></div></div>
     <div class="setRow"><div class="setLbl"><b>Angoli</b><span class="muted">Su tutti i tuoi dispositivi</span></div>
@@ -1131,6 +1186,13 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
       <div class="seg" data-opt="density" data-scope="local"><button data-v="comfort">Comoda</button><button data-v="compact">Compatta</button></div></div>
     <div class="setRow"><div class="setLbl"><b>Animazioni</b><span class="muted">Solo questo dispositivo</span></div>
       <div class="seg" data-opt="motion" data-scope="local"><button data-v="on">Sì</button><button data-v="off">No</button></div></div>
+    <h4 class="lookSec">Interfaccia</h4>
+    <div class="setRow"><div class="setLbl"><b>Barra delle schede (telefono)</b><span class="muted">Solo questo dispositivo</span></div>
+      <div class="seg" data-opt="nav" data-scope="local"><button data-v="labels">Icone e nomi</button><button data-v="icons">Solo icone</button></div></div>
+    <div class="setRow"><div class="setLbl"><b>Scheda all'apertura</b><span class="muted">Solo questo dispositivo</span></div>
+      <select id="startTab" style="width:auto;min-width:160px" aria-label="Scheda all'apertura"></select></div>
+    <div class="setRow col"><div class="setLbl"><b>Dashboard: cosa vedere e in che ordine</b><span class="muted">Solo questo dispositivo · usa le frecce per spostare</span></div>
+      <div class="dashParts" id="dashParts"></div></div>
     <p class="muted" style="margin:12px 0 0">Per cambiare colore e simbolo di una singola categoria, tocca la sua icona nella scheda <b>Budget</b>.</p>
   </div>
   <div class="card" id="syncCard">
@@ -1400,7 +1462,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.18';
+const APP_VERSION='2026.12.19';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -1523,10 +1585,14 @@ let sync=readJSON(SYNC_KEY);
 
 const KNOWN_KEYS=['expenses','incomes','recurring','goals','goalMoves','cats','salary','budgets','payslips','prefs','catStyle','stamps','tomb','meta','schema','okIds'];
 const HEX_RE=/^#[0-9a-f]{6}$/i;
-const PREF_DEF={accent:'',hero:'gradient',radius:'m',icons:'emoji',photo:'normal'};
-const PREF_OK={accent:v=>v===''||HEX_RE.test(v),hero:v=>['gradient','solid','soft'].includes(v),radius:v=>['s','m','l'].includes(v),
+const PREF_DEF={accent:'',hero:'gradient',radius:'m',icons:'emoji',photo:'normal',accent2:'',bg:'plain',card:'shadow',font:'inter',logo:'happy',logoImg:'',title:'',subtitle:''};
+const PREF_OK={accent2:v=>v===''||HEX_RE.test(v),bg:v=>['plain','tint','dots','grid'].includes(v),card:v=>['shadow','border','flat','glass'].includes(v),
+  font:v=>['inter','system','rounded','serif'].includes(v),logo:v=>['happy','piggy','coin','wallet','growth','sprout','euro','img'].includes(v),
+  logoImg:v=>v===''||(typeof v==='string'&&v.length<200000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v)),
+  title:v=>typeof v==='string'&&v.length<=24,subtitle:v=>typeof v==='string'&&v.length<=40,
+  accent:v=>v===''||HEX_RE.test(v),hero:v=>['gradient','solid','soft'].includes(v),radius:v=>['s','m','l'].includes(v),
   icons:v=>['emoji','initial'].includes(v),photo:v=>['low','normal','high'].includes(v)};
-const LOCAL_DEF={theme:'auto',scale:'1',density:'comfort',motion:'on'};
+const LOCAL_DEF={theme:'auto',scale:'1',density:'comfort',motion:'on',nav:'labels',start:'dash'};
 const pref=k=>state?.prefs?.[k]||PREF_DEF[k];
 const lpref=k=>local[k]||LOCAL_DEF[k];
 function normalize(src){
@@ -3901,11 +3967,102 @@ function renderSyncHint(){
 on('syncBannerGo','click',()=>{show('dati');$('syncCard').scrollIntoView({block:'start'});setTimeout(()=>$('syncToken').focus(),300)});
 on('syncBannerLater','click',()=>{local.syncSnooze=Date.now()+3*864e5;writeJSON(LOCAL_KEY,local);renderSyncHint()});
 
+
+// ---------- Logo dell'app ----------
+// Disegni dei loghi (viewBox 0 0 48 48), bianco + oro su sfondo sfumato fornito dal contenitore
+const INK='rgba(32,22,96,.78)', GOLD='#FFD34E', GOLD2='#E9A000';
+const EURO=(cx,cy,s,col)=>`<path d="M${cx+2.6*s} ${cy-2.3*s}a${3.4*s} ${3.4*s} 0 1 0 0 ${4.6*s}M${cx-3.6*s} ${cy-.75*s}h${4*s}M${cx-3.6*s} ${cy+.85*s}h${4*s}" fill="none" stroke="${col}" stroke-width="${1.15*s}" stroke-linecap="round"/>`;
+const LOGOS={
+  piggy:{name:'Salvadanaio',svg:
+    `<circle cx="25" cy="8.6" r="5.4" fill="${GOLD}" stroke="${GOLD2}" stroke-width="1.2"/>${EURO(25,8.6,.82,GOLD2)}`+
+    `<path d="M16.4 16.2 14.6 10.4c-.25-.85.72-1.5 1.42-.95l5.3 4.2z" fill="#fff"/>`+
+    `<path d="M8.6 27.4c0-7.8 6.8-13.2 15.4-13.2h3c6.3 0 10.8 3 12.6 7.5h1.9a2 2 0 0 1 2 2v5.4a2 2 0 0 1-2 2h-2.4a12.4 12.4 0 0 1-4.8 5.4v4.2a1.7 1.7 0 0 1-1.7 1.7h-3.1a1.7 1.7 0 0 1-1.7-1.7v-1.7a19 19 0 0 1-2.1.1h-4.4a18 18 0 0 1-2-.1v1.7a1.7 1.7 0 0 1-1.7 1.7h-3.1a1.7 1.7 0 0 1-1.7-1.7v-4.6A12.5 12.5 0 0 1 8.6 27.4z" fill="#fff"/>`+
+    `<rect x="19.4" y="17.6" width="8.6" height="2.3" rx="1.15" fill="${INK}"/><circle cx="33.6" cy="24" r="1.7" fill="${INK}"/>`+
+    `<ellipse cx="41.6" cy="26.6" rx=".75" ry="1.2" fill="${INK}"/><circle cx="30.4" cy="29.4" r="2.1" fill="#FF9FB6" opacity=".75"/>`+
+    `<path d="M9.4 25.2c-2.9.3-4.4-2.3-2.6-3.9" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`},
+  happy:{name:'Moneta felice',svg:
+    `<circle cx="24" cy="25" r="16.5" fill="${GOLD}" stroke="${GOLD2}" stroke-width="2.4"/><circle cx="24" cy="25" r="12.4" fill="none" stroke="${GOLD2}" stroke-width="1.2" opacity=".55"/>`+
+    `<circle cx="18.6" cy="23.2" r="2" fill="${INK}"/><circle cx="29.4" cy="23.2" r="2" fill="${INK}"/><circle cx="19.2" cy="22.5" r=".6" fill="#fff"/><circle cx="30" cy="22.5" r=".6" fill="#fff"/>`+
+    `<path d="M20.2 28.4c2.1 2.3 5.5 2.3 7.6 0" fill="none" stroke="${INK}" stroke-width="1.9" stroke-linecap="round"/>`+
+    `<circle cx="15.4" cy="28" r="2.1" fill="#FF8FA8" opacity=".7"/><circle cx="32.6" cy="28" r="2.1" fill="#FF8FA8" opacity=".7"/>`+
+    `<path d="M38.5 6.5l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9z" fill="#fff"/>`},
+  coin:{name:'Moneta',svg:
+    `<circle cx="24" cy="24" r="15.5" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-width="2.8"/>${EURO(24.6,24,2.05,'#fff')}`+
+    `<path d="M38.6 7.4l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z" fill="${GOLD}"/>`},
+  wallet:{name:'Portafoglio',svg:
+    `<rect x="12" y="8.5" width="21" height="12" rx="2.6" fill="${GOLD}" stroke="${GOLD2}" stroke-width="1.1" transform="rotate(-9 22.5 14.5)"/>`+
+    `<rect x="7" y="15" width="34" height="25" rx="5.5" fill="#fff"/><path d="M7 21h34" stroke="${INK}" stroke-opacity=".18" stroke-width="1.4"/>`+
+    `<rect x="28.5" y="24.5" width="14.5" height="9" rx="4.5" fill="${INK}" fill-opacity=".14"/><circle cx="34" cy="29" r="2" fill="${INK}"/>`},
+  growth:{name:'Crescita',svg:
+    `<rect x="9" y="27" width="7.4" height="13" rx="2.2" fill="#fff" opacity=".75"/><rect x="20.3" y="21" width="7.4" height="19" rx="2.2" fill="#fff" opacity=".88"/><rect x="31.6" y="14" width="7.4" height="26" rx="2.2" fill="#fff"/>`+
+    `<path d="M8.5 21.5 18 13.6l5 3.6 13.4-10.4" fill="none" stroke="${GOLD}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M30.6 6.2h6.6v6.6" fill="none" stroke="${GOLD}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`},
+  sprout:{name:'Germoglio',svg:
+    `<ellipse cx="24" cy="38.6" rx="12.5" ry="3.6" fill="${GOLD2}"/><rect x="11.5" y="33.4" width="25" height="5.2" fill="${GOLD2}"/><ellipse cx="24" cy="33.4" rx="12.5" ry="3.6" fill="${GOLD}"/>`+
+    `<path d="M24 32V19" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`+
+    `<path d="M24 21.5C24 14.6 18.6 10.4 11.6 10.8c-.2 7 4.7 11.6 12.4 10.7z" fill="#fff"/><path d="M24.2 18.6c.6-6 5.6-9.6 12.2-8.9-.3 6.3-5.4 9.8-12.2 8.9z" fill="#fff" opacity=".85"/>`},
+  euro:{name:'Classico',svg:`<text x="24" y="33" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-weight="800" font-size="27" fill="#fff">€</text>`},
+};
+let logoN=0;
+const logoSvg=k=>`<svg viewBox="0 0 48 48" aria-hidden="true">${(LOGOS[k]||LOGOS.happy).svg}</svg>`;
+// colori reali della sfumatura (per l'icona della scheda del browser, che non legge le variabili CSS)
+function gradColors(){
+  const a=pref('accent'),a2=pref('accent2');
+  if(!a&&!a2)return['#7B61FF','#4C8DFF'];
+  const[h,s0]=hexToHsl(HEX_RE.test(a)?a:'#7B61FF'),s=Math.min(s0,90),h2=HEX_RE.test(a2)?hexToHsl(a2)[0]:(h+24)%360;
+  return[`hsl(${h} ${s}% 54%)`,`hsl(${h2} ${s}% 50%)`];
+}
+function renderLogo(){
+  const k=pref('logo'),img=k==='img'&&pref('logoImg');
+  for(const el of document.querySelectorAll('.logo:not(.logoGrid .logo)')){
+    if(img){el.classList.add('img');el.innerHTML=`<img src="${pref('logoImg')}" alt="">`}
+    else{el.classList.remove('img');el.innerHTML=logoSvg(k)}
+  }
+  const title=pref('title')||'Budget Flow',sub=pref('subtitle')||'Le tue finanze, semplici';
+  for(const el of document.querySelectorAll('.appTitle'))el.textContent=title;
+  for(const el of document.querySelectorAll('.appSub'))el.textContent=sub;
+  document.title=title+(profiles.list.length>1?' · '+PROFILE.name:'');
+  // icona nella scheda del browser
+  const[c1,c2]=gradColors(),id='lg'+(++logoN);
+  const fav=img?pref('logoImg'):'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="48" height="48" rx="12" fill="url(#${id})"/>${(LOGOS[k]||LOGOS.happy).svg}</svg>`);
+  let l=document.getElementById('favIcon');if(!l){l=document.createElement('link');l.id='favIcon';l.rel='icon';document.head.append(l)}
+  l.type=img?'':'image/svg+xml';l.href=fav;
+}
+
+// ---------- Stili pronti ----------
+const PRESETS=[
+  {name:'Predefinito',v:{accent:'',accent2:'',hero:'gradient',radius:'m',font:'inter',bg:'plain',card:'shadow'}},
+  {name:'Oceano',v:{accent:'#0EA5E9',accent2:'#14B8A6',hero:'gradient',radius:'l',font:'inter',bg:'tint',card:'glass'}},
+  {name:'Foresta',v:{accent:'#16A34A',accent2:'#84CC16',hero:'solid',radius:'l',font:'rounded',bg:'dots',card:'border'}},
+  {name:'Tramonto',v:{accent:'#F97316',accent2:'#EC4899',hero:'gradient',radius:'l',font:'rounded',bg:'tint',card:'shadow'}},
+  {name:'Lavanda',v:{accent:'#A855F7',accent2:'#EC4899',hero:'gradient',radius:'l',font:'serif',bg:'tint',card:'glass'}},
+  {name:'Minimal',v:{accent:'#475569',accent2:'#64748B',hero:'soft',radius:'s',font:'system',bg:'plain',card:'border'}},
+  {name:'Notte',v:{accent:'#6366F1',accent2:'#06B6D4',hero:'gradient',radius:'m',font:'inter',bg:'grid',card:'flat'}},
+];
+function applyPreset(x){
+  for(const[k,v]of Object.entries(x.v)){if(v===PREF_DEF[k])delete state.prefs[k];else state.prefs[k]=v;stamp('prefs',k)}
+  persist();applyTheme();renderLook();render();toast('Stile “'+x.name+'” applicato');
+}
+
+// ---------- Dashboard: parti visibili e ordine ----------
+const DASH_PARTS=[['todayCard','Oggi puoi spendere'],['sumReady','Riepilogo del mese appena finito'],['upCard','In arrivo nei prossimi 7 giorni'],['tipsCard','Avvisi e consigli'],
+  ['kpiRow','I quattro numeri del mese'],['quickAdd','Aggiunta rapida'],['askCard','Chiedi'],['chartCard','Andamento giornaliero'],['calRow','Calendario e dettaglio del giorno'],
+  ['catCard','Ripartizione per categoria'],['dashGoals','Obiettivi di risparmio']];
+function dashLayout(){
+  const ids=DASH_PARTS.map(x=>x[0]),d=local.dash||{};
+  const order=[...(Array.isArray(d.order)?d.order.filter(x=>ids.includes(x)):[]),...ids.filter(x=>!(d.order||[]).includes(x))];
+  return{order,off:(Array.isArray(d.off)?d.off:[]).filter(x=>ids.includes(x)&&x!=='quickAdd')};
+}
+function saveDash(L2){local.dash=L2;writeJSON(LOCAL_KEY,local);applyDashLayout();renderLook()}
+function applyDashLayout(){
+  const L2=dashLayout();
+  L2.order.forEach((id,i)=>{const el=$(id);if(el){el.style.order=i+1;el.classList.toggle('dashOff',L2.off.includes(id))}});
+}
+
 // ---------- Tema chiaro / scuro ----------
 const THEME_IC={auto:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
   light:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
-  dark:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>'};
-const THEME_NAME={auto:'automatico (come il sistema)',light:'chiaro',dark:'scuro'};
+  dark:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',black:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" fill="currentColor"/>'};
+const THEME_NAME={auto:'automatico (come il sistema)',light:'chiaro',dark:'scuro',black:'nero'};
 const ACCENTS=[['','Viola (predefinito)','#7B61FF'],['#2F6BFF','Blu'],['#0EA5A4','Turchese'],['#16A34A','Verde'],['#CA8A04','Oro'],
   ['#F97316','Arancio'],['#E11D48','Rosso'],['#DB2777','Rosa'],['#475569','Grafite']];
 function hexToHsl(hex){
@@ -3915,9 +4072,10 @@ function hexToHsl(hex){
   return[Math.round(h),Math.round(s*100)];
 }
 // Dal colore scelto si ricavano le varianti per il tema scuro e per quello chiaro
-function accentCss(hex){
-  if(!HEX_RE.test(hex))return'';
-  const[h,s0]=hexToHsl(hex), s=Math.min(s0,90), h2=(h+24)%360;
+function accentCss(hex,hex2){
+  if(!HEX_RE.test(hex)&&!HEX_RE.test(hex2))return'';
+  if(!HEX_RE.test(hex))hex='#7B61FF';
+  const[h,s0]=hexToHsl(hex), s=Math.min(s0,90), h2=HEX_RE.test(hex2)?hexToHsl(hex2)[0]:(h+24)%360;
   const dark=`--accent:hsl(${h} ${s}% 70%);--accent-2:hsl(${h2} ${s}% 64%);--accent-soft:hsl(${h} ${s}% 70% / .16);`;
   const light=`--accent:hsl(${h} ${s}% 46%);--accent-2:hsl(${h2} ${s}% 46%);--accent-soft:hsl(${h} ${s}% 46% / .11);`;
   const both=`--grad:linear-gradient(135deg,hsl(${h} ${s}% 54%) 0%,hsl(${h2} ${s}% 50%) 100%);--solid:hsl(${h} ${s}% 42%);`;
@@ -3925,12 +4083,16 @@ function accentCss(hex){
 }
 function applyTheme(){
   const H=document.documentElement, t=lpref('theme');
-  if(t==='auto')delete H.dataset.theme;else H.dataset.theme=t;
+  if(t==='auto')delete H.dataset.theme;else H.dataset.theme=t==='black'?'dark':t;
+  if(t==='black')H.dataset.black='1';else delete H.dataset.black;
   H.dataset.hero=pref('hero');H.dataset.radius=pref('radius');H.dataset.density=lpref('density');H.dataset.motion=lpref('motion');
+  H.dataset.font=pref('font');H.dataset.bg=pref('bg');H.dataset.card=pref('card');H.dataset.nav=lpref('nav');
+  if(pref('font')==='rounded'&&!document.getElementById('fontRounded')){const l=document.createElement('link');l.id='fontRounded';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap';document.head.append(l)}
+  try{renderLogo();applyDashLayout()}catch(err){logError(err,'logo / dashboard')}
   H.style.setProperty('--zoom',lpref('scale'));
-  $('userStyle').textContent=accentCss(pref('accent'));
+  $('userStyle').textContent=accentCss(pref('accent'),pref('accent2'));
   // copia locale dell'aspetto condiviso: all'apertura si applica subito, senza lampi
-  local.look={hero:pref('hero'),radius:pref('radius')};writeJSON(LOCAL_KEY,local);
+  local.look={hero:pref('hero'),radius:pref('radius'),font:pref('font'),bg:pref('bg'),card:pref('card')};writeJSON(LOCAL_KEY,local);
   $('themeBtn').innerHTML=`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${THEME_IC[t]}</svg>`;
   $('themeBtn').title='Tema: '+THEME_NAME[t]+' — clicca per cambiare';
   requestAnimationFrame(()=>document.querySelector('meta[name=theme-color]').content=getComputedStyle(document.body).backgroundColor);
@@ -3948,26 +4110,68 @@ function renderLook(){
   const cur=pref('accent');
   $('accentSw').innerHTML=ACCENTS.map(([v,n,show])=>`<button class="sw${v===cur?' on':''}" style="--c:${show||v}" data-accent="${v}" title="${n}" aria-label="${n}"></button>`).join('')
     +`<label class="sw custom${cur&&!ACCENTS.some(a=>a[0]===cur)?' on':''}" title="Scegli un colore qualsiasi"><input type="color" id="accentPick" value="${cur||'#7b61ff'}" aria-label="Colore personalizzato"></label>`;
+  const c2=pref('accent2');
+  $('accent2Sw').innerHTML=`<button class="sw auto${c2?'':' on'}" data-accent2="" title="Automatico (vicino al colore principale)" aria-label="Automatico">A</button>`
+    +ACCENTS.slice(1).map(([v,n])=>`<button class="sw${v===c2?' on':''}" style="--c:${v}" data-accent2="${v}" title="${n}" aria-label="${n}"></button>`).join('')
+    +`<label class="sw custom${c2&&!ACCENTS.some(a=>a[0]===c2)?' on':''}" title="Scegli un colore qualsiasi"><input type="color" id="accent2Pick" value="${c2||'#4c8dff'}" aria-label="Secondo colore personalizzato"></label>`;
+  const curP=PRESETS.find(x=>Object.entries(x.v).every(([k,v])=>pref(k)===v));
+  $('presetList').innerHTML=PRESETS.map((x,i)=>`<button data-preset="${i}" class="${x===curP?'on':''}"><span class="pv" style="background:linear-gradient(135deg,${x.v.accent||'#7B61FF'},${x.v.accent2||'#4C8DFF'})"><i style="border-radius:${x.v.radius==='s'?2:x.v.radius==='l'?7:4}px"></i></span>${esc(x.name)}</button>`).join('');
+  const lg=pref('logo');
+  $('logoGrid').innerHTML=Object.entries(LOGOS).map(([k,x])=>`<button data-logo="${k}" class="${lg===k?'on':''}" aria-label="Logo ${esc(x.name)}"><span class="logo">${logoSvg(k)}</span>${esc(x.name)}</button>`).join('')
+    +(pref('logoImg')?`<button data-logo="img" class="${lg==='img'?'on':''}"><span class="logo img"><img src="${pref('logoImg')}" alt=""></span>La tua immagine</button>`:'')
+    +`<button data-logo="upload" class="up"><span class="logo">＋</span>${pref('logoImg')?'Cambia immagine':'Carica immagine'}</button>`;
+  if(document.activeElement!==$('titleIn'))$('titleIn').value=pref('title');
+  if(document.activeElement!==$('subIn'))$('subIn').value=pref('subtitle');
+  $('startTab').innerHTML=TABS.map(t=>`<option value="${t}"${lpref('start')===t?' selected':''}>${TAB_NAMES[t]}</option>`).join('');
+  const L2=dashLayout();
+  $('dashParts').innerHTML=L2.order.map((id,i)=>{const nm=(DASH_PARTS.find(x=>x[0]===id)||[])[1];const off=L2.off.includes(id),fixed=id==='quickAdd';
+    return`<div class="dp${off?' off':''}"><input type="checkbox" data-dp-show="${id}"${off?'':' checked'}${fixed?' disabled title="L\u2019aggiunta rapida resta sempre visibile"':''} aria-label="Mostra ${esc(nm)}"><span>${esc(nm)}</span><button class="small" data-dp-up="${id}"${i?'':' disabled'} aria-label="Sposta su ${esc(nm)}">↑</button><button class="small" data-dp-down="${id}"${i<L2.order.length-1?'':' disabled'} aria-label="Sposta giù ${esc(nm)}">↓</button></div>`}).join('');
 }
 on('themeBtn','click',()=>{
-  const order=['auto','light','dark'];setOpt('theme','local',order[(order.indexOf(lpref('theme'))+1)%3]);
+  const order=['auto','light','dark','black'];setOpt('theme','local',order[(order.indexOf(lpref('theme'))+1)%4]);
   toast('Tema '+THEME_NAME[lpref('theme')]);
 });
 // Scheda Aspetto
 on('lookCard','click',ev=>{
   const b=ev.target.closest('button');if(!b)return;
   if(b.dataset.accent!=null){setOpt('accent','sync',b.dataset.accent);return}
+  if(b.dataset.accent2!=null){setOpt('accent2','sync',b.dataset.accent2);return}
+  if(b.dataset.preset!=null){applyPreset(PRESETS[+b.dataset.preset]);return}
+  if(b.dataset.logo){if(b.dataset.logo==='upload')$('logoFile').click();else setOpt('logo','sync',b.dataset.logo);return}
+  const dp=b.dataset.dpUp||b.dataset.dpDown;
+  if(dp){const L2=dashLayout(),i=L2.order.indexOf(dp),j=b.dataset.dpUp?i-1:i+1;if(j<0||j>=L2.order.length)return;[L2.order[i],L2.order[j]]=[L2.order[j],L2.order[i]];saveDash(L2);
+    requestAnimationFrame(()=>$('dashParts').querySelector(`[data-dp-${b.dataset.dpUp?'up':'down'}="${dp}"]`)?.focus());return}
   const g=b.closest('[data-opt]');if(g&&b.dataset.v)setOpt(g.dataset.opt,g.dataset.scope,b.dataset.v);
 });
 on('storageCard','click',ev=>{
   const b=ev.target.closest('button');const g=b?.closest('[data-opt]');
   if(g&&b.dataset.v){setOpt(g.dataset.opt,g.dataset.scope,b.dataset.v);renderStorage()}
 });
-on('lookCard','change',ev=>{if(ev.target.id==='accentPick')setOpt('accent','sync',ev.target.value.toUpperCase())});
+on('lookCard','change',ev=>{
+  const t=ev.target;
+  if(t.id==='accentPick')setOpt('accent','sync',t.value.toUpperCase());
+  else if(t.id==='accent2Pick')setOpt('accent2','sync',t.value.toUpperCase());
+  else if(t.id==='startTab')setOpt('start','local',t.value);
+  else if(t.dataset.dpShow){const L2=dashLayout();L2.off=t.checked?L2.off.filter(x=>x!==t.dataset.dpShow):[...L2.off,t.dataset.dpShow];saveDash(L2)}
+  else if(t.id==='titleIn'||t.id==='subIn'){const k=t.id==='titleIn'?'title':'subtitle',v=t.value.replace(/\s+/g,' ').trim().slice(0,k==='title'?24:40);if(v!==pref(k)){if(v)state.prefs[k]=v;else delete state.prefs[k];stamp('prefs',k);persist();applyTheme()}}
+});
+on('lookCard','input',ev=>{if(ev.target.id==='titleIn'||ev.target.id==='subIn'){const k=ev.target.id==='titleIn'?'title':'subtitle';state.prefs[k]=ev.target.value.slice(0,k==='title'?24:40);renderLogo()}});
+on('logoFile','change',async()=>{
+  const f=$('logoFile').files[0];$('logoFile').value='';if(!f)return;
+  try{
+    const src=typeof createImageBitmap==='function'?await createImageBitmap(f):await loadImage(f);
+    const W=src.width||src.naturalWidth,Hh=src.height||src.naturalHeight,side=Math.min(W,Hh),c=document.createElement('canvas');c.width=c.height=192;
+    c.getContext('2d').drawImage(src,(W-side)/2,(Hh-side)/2,side,side,0,0,192,192);
+    let data=c.toDataURL('image/webp',.9);if(!data.startsWith('data:image/webp'))data=c.toDataURL('image/jpeg',.9);
+    if(!PREF_OK.logoImg(data))throw new Error('immagine troppo grande');
+    state.prefs.logoImg=data;stamp('prefs','logoImg');state.prefs.logo='img';stamp('prefs','logo');persist();applyTheme();renderLook();toast('Logo aggiornato');
+  }catch(err){toast('Non riesco a usare questa immagine: '+(err.message||err))}
+});
 on('lookReset','click',()=>{
-  if(!confirm('Ripristinare l\u2019aspetto predefinito? (colori, tema, testo e animazioni)'))return;
+  if(!confirm('Ripristinare l\u2019aspetto predefinito? (colori, logo, nome, caratteri, tema e Dashboard; l\u2019immagine caricata come logo resta disponibile)'))return;
   for(const k of Object.keys(LOCAL_DEF))delete local[k];writeJSON(LOCAL_KEY,local);
-  for(const k of['accent','hero','radius','icons']){delete state.prefs[k];stamp('prefs',k)}
+  for(const k of['accent','hero','radius','icons','accent2','bg','card','font','logo','title','subtitle']){delete state.prefs[k];stamp('prefs',k)}
+  delete local.dash;writeJSON(LOCAL_KEY,local);
   persist();applyTheme();renderLook();render();toast('Aspetto predefinito ripristinato');
 });
 // Stile di una categoria
@@ -5519,7 +5723,7 @@ $('bootCopy').addEventListener('click',async()=>{const t=diagReport().text+'\n\n
   step('archivio persistente',()=>navigator.storage?.persist?.()?.catch?.(()=>{}));
   step('ricorrenti',()=>{resetRecForm();runRecurring()});
   const linkHash=/^#\/collega\//.test(location.hash)?location.hash:'';  // letto prima che show() cambi l'indirizzo
-  try{show(linkHash?'dati':(hashTab()||'dash'))}catch(err){bootFail(err);return}
+  try{show(linkHash?'dati':(hashTab()||lpref('start')))}catch(err){bootFail(err);return}
   $('boot').hidden=true;document.documentElement.classList.remove('booting');
   if(linkHash)step('link di collegamento',()=>takeLinkFromUrl(linkHash));
   step('aggiornamenti',renderUpdate);
