@@ -1,10 +1,9 @@
 {
-  "version": "2026.12.26",
+  "version": "2026.12.27",
   "date": "02/12/2026",
   "notes": [
-    "✨ AI gratuita e facoltativa (spenta di base): lettura più precisa degli scontrini e lettura dei cedolini, tutto sul dispositivo",
-    "Cedolini: netto, lordo, trattenute e mese da PDF o foto, con proposta dello stipendio del mese",
-    "Frasi veloci e dettatura: scrivi o detta «12 euro bar ieri» nella nota",
-    "Pagina «Oggi» da mettere nella schermata Home, archivio documenti con scadenze, importi nascosti con l'occhio, statistiche per negozio in Grafici"
+    "☑ Selezione multipla: tieni premuto un movimento (o clic destro sul PC) e cambia categoria, conto, etichetta o data a più movimenti insieme, oppure duplicali o eliminali, con «Annulla»",
+    "✎ Personalizza la Home: un pannello per accendere, spegnere e riordinare i riquadri, con le scelte pronte «Essenziale» e «Tutto»",
+    "Tre riquadri nuovi da accendere quando vuoi: Ultimi movimenti, Budget in evidenza (quanto resta e quanto puoi spendere al giorno) e Torta delle spese"
   ]
 }
