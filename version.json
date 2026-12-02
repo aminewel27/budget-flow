@@ -1,11 +1,10 @@
 {
-  "version": "2026.12.20",
+  "version": "2026.12.21",
   "date": "02/12/2026",
   "notes": [
-    "Macrocategorie: Mutuo, Spesa, Trasporto, Bollette, Cena fuori, con le sottocategorie dentro",
-    "Budget per ogni macrocategoria, con avvisi e previsione a fine mese",
-    "Aggiungi, modifica, riordina o elimina le macrocategorie: scheda Budget",
-    "Organizzazione guidata delle tue categorie, con anteprima e Annulla",
-    "Grafici, riepilogo del mese, Excel e domande divisi per macrocategoria"
+    "Sincronizzazione: le macrocategorie create su due dispositivi non si duplicano più e i budget non si perdono",
+    "Le macrocategorie doppie già presenti vengono unite da sole",
+    "\"Annulla\" dopo l'organizzazione vale anche sugli altri dispositivi",
+    "Corretto un errore se si toccava Excel o Backup mentre l'app si stava ancora aprendo"
   ]
 }

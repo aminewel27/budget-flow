@@ -149,6 +149,7 @@ label.f{display:grid;gap:6px;font-size:12.5px;font-weight:600;color:var(--muted)
 .qrWrap svg{width:min(260px,70vw);height:auto;display:block}
 .lockScr{position:fixed;inset:0;z-index:1000;background:var(--bg);display:grid;place-items:center;padding:24px 16px calc(24px + env(safe-area-inset-bottom));overflow:auto}
 .lockScr[hidden]{display:none}
+html.booting .top :is(button,a,input),html.booting .tabs :is(button,a),html.booting .fab{pointer-events:none}
 html.booting body>main,html.lockPending body>header,html.lockPending body>main,html.lockPending .tabs,html.lockPending .fab,html.lockedApp body>header,html.lockedApp body>main,html.lockedApp .tabs,html.lockedApp .fab{visibility:hidden}
 .lockBox{width:100%;max-width:320px;text-align:center}
 .lockBox .logo{width:56px;height:56px;border-radius:16px;margin:0 auto 10px;font-size:26px}
@@ -1526,7 +1527,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.20';
+const APP_VERSION='2026.12.21';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -1708,7 +1709,7 @@ function normalize(src){
   if(s.catStyle&&typeof s.catStyle==='object')for(const[k,v]of Object.entries(s.catStyle))
     if(v&&typeof v==='object')catStyle[k]={c:HEX_RE.test(v.c)?v.c:'',i:String(v.i||'').slice(0,8)};
   const extra={};for(const[k,v]of Object.entries(s))if(!KNOWN_KEYS.includes(k))extra[k]=v;   // sezioni aggiunte da versioni future
-  return{...extra,expenses,incomes,recurring,goals,goalMoves,groups,catGroup,cats,salary,budgets,payslips,prefs,catStyle,stamps:numMap(s.stamps),tomb:numMap(s.tomb),meta};
+  return dedupeGroups({...extra,expenses,incomes,recurring,goals,goalMoves,groups,catGroup,cats,salary,budgets,payslips,prefs,catStyle,stamps:numMap(s.stamps),tomb:numMap(s.tomb),meta});
 }
 
 const stamp=(map,k)=>{state.stamps[map+':'+k]=now()};
@@ -2865,6 +2866,7 @@ async function download(name,content,type){
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 async function downloadJson(light){
+  if(!state)return;
   const out={...structuredClone(state),schema:SCHEMA,appVersion:APP_VERSION};let missing=0;
   if(light)for(const e of out.expenses)if(e.receipt)delete e.receipt.data;   // leggero: le foto restano solo come riferimento
   for(const p of[...Object.values(out.payslips),...(light?[]:out.expenses.filter(e=>e.receipt).map(e=>e.receipt))]){
@@ -3104,7 +3106,7 @@ async function buildXlsx(sheets){
 // --- Contenuto del file ---
 let xlsBusy=false;
 async function exportExcel(){
-  if(xlsBusy)return;xlsBusy=true;
+  if(xlsBusy||!state)return;xlsBusy=true;
   const btns=[...document.querySelectorAll('.xlsBtn')];btns.forEach(b=>b.disabled=true);
   toast('Preparo il file Excel…');
   try{
@@ -3527,10 +3529,30 @@ function mergeStates(a,b){
     return r;
   };
   const extra={};for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(!KNOWN_KEYS.includes(k))extra[k]=k in a?a[k]:b[k];
-  return{...extra,expenses:list(a.expenses,b.expenses),incomes:list(a.incomes,b.incomes),recurring:list(a.recurring,b.recurring),goals:list(a.goals,b.goals),goalMoves:list(a.goalMoves,b.goalMoves),groups:list(a.groups,b.groups),catGroup:map('catGroup'),
+  return dedupeGroups({...extra,expenses:list(a.expenses,b.expenses),incomes:list(a.incomes,b.incomes),recurring:list(a.recurring,b.recurring),goals:list(a.goals,b.goals),goalMoves:list(a.goalMoves,b.goalMoves),groups:list(a.groups,b.groups),catGroup:map('catGroup'),
     cats:[...new Set([...a.cats,...b.cats])].filter(c=>!(tomb['cat:'+c]>(stamps['cats:'+c]||0))),salary:map('salary'),budgets:map('budgets'),payslips:map('payslips'),
     prefs:map('prefs'),catStyle:map('catStyle'),
-    stamps,tomb,meta:{...a.meta,okIds:[...new Set([...a.meta.okIds,...b.meta.okIds])]}};
+    stamps,tomb,meta:{...a.meta,okIds:[...new Set([...a.meta.okIds,...b.meta.okIds])]}});
+}
+/* Due dispositivi possono creare la stessa macrocategoria ognuno per conto suo (es. "Spesa"):
+   dopo l'unione ne resta una sola, sempre la stessa su tutti i dispositivi (id più piccolo),
+   con i dati della modifica più recente; le sottocategorie vengono spostate lì. */
+function dedupeGroups(o){
+  if(!o.groups||o.groups.length<2)return o;
+  const by=new Map();
+  for(const g of o.groups){const k=String(g.name).toLowerCase().replace(/\s+/g,' ').trim();by.has(k)?by.get(k).push(g):by.set(k,[g])}
+  if(by.size===o.groups.length)return o;
+  const keep=[],remap={};
+  for(const L of by.values()){
+    if(L.length===1){keep.push(L[0]);continue}
+    const id=L.map(g=>g.id).sort()[0],last=L.reduce((p,q)=>q.u>p.u||(q.u===p.u&&q.id<p.id)?q:p);
+    const budget=last.budget||Math.max(...L.map(g=>g.budget||0));
+    keep.push({...last,id,budget});
+    for(const g of L)if(g.id!==id){remap[g.id]=id;o.tomb[g.id]=Math.max(o.tomb[g.id]||0,g.u)}
+  }
+  o.groups=keep;
+  for(const[c,v]of Object.entries(o.catGroup))if(remap[v])o.catGroup[c]=remap[v];
+  return o;
 }
 // Parte condivisa dello stato, in forma canonica (ordinata) per confrontare locale e cloud
 function shared(s){
@@ -3699,6 +3721,8 @@ function renderSync(){
 // ---------- Event listener ----------
 const on=(id,ev,fn)=>$(id).addEventListener(ev,fn);
 document.querySelector('.tabs').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b?.dataset.tab)show(b.dataset.tab)});
+// finché i dati non sono caricati, i pulsanti in alto e in basso non fanno nulla
+document.addEventListener('click',ev=>{if(!state&&ev.target.closest?.('.top,.tabs,.fab')){ev.stopImmediatePropagation();ev.preventDefault()}},true);
 on('backupBadge','click',()=>downloadJson(false));
 on('syncBadge','click',()=>{if(sync)syncNow(true);else{show('dati');$('syncCard').scrollIntoView({block:'start'});setTimeout(()=>$('syncToken').focus(),300)}});
 on('bannerDl','click',()=>downloadJson(false));
@@ -4580,10 +4604,10 @@ function groupWarning(c,date,beforeCat,amount){
   if(after>=.8*g.budget&&before<.8*g.budget)return ` — ${Math.round(after/g.budget*100)}% del budget "${g.name}"`;
   return'';
 }
-function addGroup(name,{icon='',color='',budget=0,order}={}){
+function addGroup(name,{icon='',color='',budget=0,order,id,u}={}){
   name=String(name||'').replace(/\s+/g,' ').trim().slice(0,30);if(!name)return null;
   const ex=state.groups.find(g=>sameCat(g.name,name));if(ex)return ex;
-  const g={id:'g_'+newId().replace(/[^\w]/g,'').slice(0,12),name,icon,color,budget:round2(+budget||0),order:order??state.groups.reduce((a,x)=>Math.max(a,x.order),0)+1,u:now()};
+  const g={id:id&&!state.groups.some(x=>x.id===id)?id:'g_'+newId().replace(/[^\w]/g,'').slice(0,12),name,icon,color,budget:round2(+budget||0),order:order??state.groups.reduce((a,x)=>Math.max(a,x.order),0)+1,u:u||now()};
   state.groups.push(g);return g;
 }
 function setCatGroup(c,gid){if(gid)state.catGroup[c]=gid;else delete state.catGroup[c];stamp('catGroup',c)}
@@ -4646,7 +4670,7 @@ function orgProposal(){
 function applyOrg(){
   const snap=structuredClone(state),{plan,moves}=orgProposal(),gid={};
   sortedGroups();let order=1;
-  for(const d of plan){const g=addGroup(d.name,{icon:d.icon,color:d.color,order:order++});gid[d.k]=g.id}
+  for(const d of plan){const g=addGroup(d.name,{icon:d.icon,color:d.color,order:order++,id:'g_'+d.k,u:state.tomb['g_'+d.k]?0:1});gid[d.k]=g.id}
   const t=now();
   for(const mv of moves){
     if(mv.split){
@@ -4669,7 +4693,10 @@ function applyOrg(){
 function undoOrg(snap){
   const t=now();
   for(const c of state.cats)if(!snap.cats.includes(c))state.tomb['cat:'+c]=t;
+  for(const g of state.groups)if(!snap.groups.some(x=>x.id===g.id))state.tomb[g.id]=t;
+  const keys=new Set([...Object.keys(state.catGroup),...Object.keys(snap.catGroup)]);
   const tombs={...state.tomb};replaceAll(snap);Object.assign(state.tomb,tombs);
+  for(const c of keys)stamp('catGroup',c);
   for(const c of state.cats)delete state.tomb['cat:'+c];
   for(const c of state.cats)stamp('cats',c);
   idxValid=false;save();toast('Organizzazione annullata');
