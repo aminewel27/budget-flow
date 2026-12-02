@@ -1,10 +1,12 @@
 {
-  "version": "2026.12.22",
+  "version": "2026.12.23",
   "date": "02/12/2026",
   "notes": [
-    "Nuova macrocategoria Salute: visite mediche, medicinali, analisi ed esami, dentista",
-    "Se avevi già organizzato, Salute viene aggiunta da sola e ci finiscono le categorie come Farmacia",
-    "Crea le tue macrocategorie: Budget → ＋ Nuova macrocategoria, scegli le sottocategorie e aggiungine di nuove",
-    "Suggerimenti più precisi per farmacia, dentista e analisi"
+    "Conti e contanti: saldo di conto, carta e portafoglio, prelievi e giroconti (Dati → Conti)",
+    "Chi deve a chi: dividi una spesa con 👥 Dividi e segna quando vi restituite i soldi",
+    "Eventi: con 🏷 Etichetta raggruppi le spese di un viaggio e vedi quanto è costato (Anno → Eventi)",
+    "Anno: dove spendi di più o di meno rispetto all'anno prima, per macrocategoria",
+    "Tieni premuta l'icona per Aggiungi spesa, Scontrino e Bolletta; su Android condividi PDF, foto e testi verso Budget Flow",
+    "Dashboard più ordinata, indice in cima alla scheda Dati, guida PDF aggiornata"
   ]
 }
