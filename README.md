@@ -42,7 +42,8 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
-| **2026.12.31** | Previsione dei budget più realistica a inizio mese (una spesa sola non viene moltiplicata per tutto il mese); avviso più chiaro |
+| **2026.12.32** | Corretto l'avviso sul budget del Mutuo: le spese mensili uniche (mutuo, affitto…) non vengono più moltiplicate né contate due volte |
+| 2026.12.31 | Previsione dei budget più realistica a inizio mese (una spesa sola non viene moltiplicata per tutto il mese); avviso più chiaro |
 | 2026.12.30 | Dopo la lettura di uno scontrino: ✓ se il totale è confermato, ⚠ con le altre cifre lette se va controllato |
 | 2026.12.29 | Scontrini letti meglio: il totale è confrontato con pagamento e somma degli articoli; ignorate righe come «TOTALE SPESE SANITARIE»; date con il mese in lettere |
 | 2026.12.28 | Corretto: categorie che dopo la sincronizzazione perdevano la macrocategoria e finivano in «Altre categorie»; avviso in Dashboard con «Collega» per sistemarle |

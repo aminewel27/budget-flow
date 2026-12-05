@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.31",
+  "version": "2026.12.32",
   "date": "05/12/2026",
   "notes": [
-    "Previsione dei budget più realistica a inizio mese: una sola spesa nei primi giorni (es. una cena da 30 €) non viene più moltiplicata per tutto il mese; per i giorni che restano vale quanto spendi di solito",
-    "Avviso più chiaro: «finora hai speso X su Y e, con quanto spendi di solito, a fine mese arriveresti a circa Z €»",
-    "Novità della 2026.12.30: dopo la lettura di uno scontrino ✓ se il totale è confermato, ⚠ se va controllato"
+    "Corretto l'avviso sul budget del Mutuo (e di affitto, assicurazioni…): le spese pagate una volta al mese non vengono più moltiplicate per i giorni del mese né contate due volte",
+    "Se l'importo di un pagamento mensile è cambiato rispetto al budget, l'avviso suggerisce di aggiornare il budget",
+    "Novità della 2026.12.31: previsione dei budget più realistica a inizio mese"
   ]
 }
