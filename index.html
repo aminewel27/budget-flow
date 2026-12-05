@@ -1959,7 +1959,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.28';
+const APP_VERSION='2026.12.29';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -3259,7 +3259,7 @@ async function scanReceipt(file,forceAi){
   $('aReceipt').scrollIntoView({block:'nearest',behavior:'smooth'});
   const prog=p=>{if(my===scanToken)setReceiptBox(adv?'✨ Lettura avanzata dello scontrino…':'Lettura dello scontrino…','Analisi sul dispositivo'+(adv?' (fino a due passaggi)':''),p)};
   let r;
-  try{r=adv?await aiReadReceipt(img.data,prog):await ocrLocal(img.data,prog)}
+  try{r=adv?await aiReadReceipt(img.data,prog):await readReceiptBase(img.data,prog)}
   catch(err){
     if(my!==scanToken)return;logError(err,'lettura scontrino');
     setReceiptBox('📎 Foto allegata','Non sono riuscito a leggere lo scontrino'+(navigator.onLine?'':' (sei offline e il motore di lettura non è ancora stato scaricato)')+': inserisci i dati a mano.',null);
@@ -3280,7 +3280,7 @@ async function scanReceipt(file,forceAi){
       $('aRecItems').hidden=false;
       $('aRecItems').querySelector('summary').textContent=`🧾 ${r.items.length} articoli letti · somma ${euro(r.itemsSum)}${ok?' ✓ uguale al totale':''}`;
       $('aRecItems').querySelector('div').innerHTML=r.items.slice(0,60).map(x=>`<div><span>${esc(x.name)}</span><b class="num${x.v<0?' pos':''}">${euro(x.v)}</b></div>`).join('')}
-  }else $('aRecAi').hidden=false;
+  }else $('aRecAi').hidden=r.total!=null&&r.conf>=2&&!!r.date;
   setReceiptBox((adv?'✨ ':'📎 ')+'Scontrino letto: '+found,msg,null);
   (r.total?$('btnAdd'):$('aAmount')).focus();
 }
@@ -7457,47 +7457,56 @@ const catForKw=kw=>{for(const w of String(KW_CAT[kw]||kw).split(' ')){const c=su
 const MONTH3={gen:1,feb:2,mar:3,apr:4,mag:5,giu:6,lug:7,ago:8,set:9,ott:10,nov:11,dic:12};
 function parseReceiptAI(text){
   const base=parseReceiptText(text);
-  // correzioni tipiche dentro i numeri: "1O,5O" → "10,50", "12 ,50" → "12,50"
-  const fixed=text.replace(/(\d)[oO](?=[\d,.])/g,'$10').replace(/([\d,.])[oO]\b/g,'$10').replace(/(\d)\s*([.,])\s+(\d{2})\b/g,'$1$2$3');
+  // correzioni tipiche: "T O T A L E" (stampa larga) → "TOTALE"; dentro i numeri "1O,5O" → "10,50", "12 ,50" → "12,50"
+  const fixed=text.replace(/\b(?:[A-Z] ){3,}[A-Z]\b/g,m=>m.replace(/ /g,''))
+    .replace(/(\d)[oO](?=[\d,.])/g,'$10').replace(/([\d,.])[oO]\b/g,'$10').replace(/(\d)\s*([.,])\s+(\d{2})\b/g,'$1$2$3');
   const lines=fixed.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
   const AMT=/(-?)\s?(\d{1,3}(?:\.\d{3})+,\d{2}|\d+[.,]\d{2})(-?)(?![\d])/g;
   const amts=l=>[...l.matchAll(AMT)].map(m=>({v:parseNum(m[2])*((m[1]||m[3])?-1:1),i:m.index})).filter(a=>Math.abs(a.v)<100000);
   const TOT=/\b(?:T[O0Q]T[A4]L[EF3I1]?(?:\s*(?:COMPLESSIVO|EURO|EUR|DA\s*PAGARE|DOCUMENTO))?|IMP[O0]RT[O0]\s*PAGAT[O0]|DA\s*PAGARE|TOT\.?\s*EUR[O0]?)\b/i;
-  const NOTTOT=/(SUB\s*-?\s*T[O0]T|PARZIAL|IVA|IMPONIBIL|SC[O0]NT|RISPARMI|PUNTI|PEZZI|ARTICOL|NON\s*RISC|RESO|N\.?\s*PZ)/i;
-  let total=null,totLine=-1,hasKey=false;
-  // si preferisce l'ultima riga "TOTALE" valida (in fondo ci sono spesso i totali veri)
+  // righe "TOTALE ..." che non sono il totale da pagare
+  const NOTTOT=/(SUB\s*-?\s*T[O0]T|PARZIAL|IVA(?!\s*(?:INCLUS|COMPRES))|IMPONIBIL|SC[O0]NT|RISPARMI|PUNTI|PEZZI|ARTICOL|NON\s*RISC|RESO|N\.?\s*PZ|SANITAR|DETRA|FISCAL|RIMBORS|BUON[IO]|COUPON|CASHBACK|ACCONT|CAPARR)/i;
+  const letters=l=>(l.replace(/\bEUR[O0]?\b|€/gi,'').match(/\p{L}/gu)||[]).length;
+  // ogni fonte propone un totale con un peso: vince il valore con più conferme
+  const cands=[];const add=(v,w,src)=>{v=round2(v);if(v>0&&v<100000)cands.push({v,w,src})};
+  let totLine=-1;
   for(let i=0;i<lines.length;i++){
     if(!TOT.test(lines[i])||NOTTOT.test(lines[i]))continue;
-    let a=amts(lines[i]).filter(x=>x.v>0);if(!a.length)a=amts(lines[i+1]||'').filter(x=>x.v>0);
-    if(a.length&&(total==null||/COMPLESSIV|PAGAT|DA\s*PAGARE/i.test(lines[i])||totLine<0||i>totLine)){total=a[a.length-1].v;totLine=i;hasKey=true}
+    let a=amts(lines[i]).filter(x=>x.v>0);
+    if(!a.length&&lines[i+1]&&letters(lines[i+1])<3)a=amts(lines[i+1]).filter(x=>x.v>0);   // importo a capo, da solo sulla riga
+    if(!a.length){const m=lines[i].match(/(\d+),(\d)\s*€?$/);if(m)a=[{v:+(m[1]+'.'+m[2]+'0')}]}   // "41,7": l'ultimo zero non si è stampato
+    if(!a.length)continue;
+    add(a[a.length-1].v,/COMPLESSIV|PAGAT|DA\s*PAGARE/i.test(lines[i])?3.5:3,'tot');
+    if(totLine<0)totLine=i;
   }
   // pagamento: contanti meno resto, oppure carta/bancomat (di solito uguale al totale)
-  let pay='',cash=null,change=0,card=null;
+  let pay='',cash=null,change=null,card=null;
   for(let i=0;i<lines.length;i++){const l=lines[i],a=amts(l).filter(x=>x.v>0),v=a.length?a[a.length-1].v:null;
+    if(TOT.test(l)&&!/CONTANT|CASH|CARTA|BANCOMAT|ELETTRONIC/i.test(l))continue;
     if(/CONTANT|CASH/i.test(l)){pay='contanti';if(v!=null)cash=v}
     else if(/RESTO/i.test(l)&&v!=null)change=v;
     else if(/BANCOMAT|PAGOBANCOMAT/i.test(l)){pay='bancomat';if(v!=null)card=v}
     else if(/CARTA|CREDIT|VISA|MASTERCARD|MAESTRO|AMEX|ELETTRONIC|POS\b|CONTACTLESS/i.test(l)){pay=pay||'carta';if(v!=null&&card==null)card=v}
     else if(/SATISPAY/i.test(l)){pay='Satispay';if(v!=null)card=v}
     else if(/BUONI?\s*PASTO|TICKET/i.test(l)){pay='buoni pasto'}}
-  const paid=cash!=null?round2(cash-change):card;
+  if(card!=null)add(card,2,'pay');
+  if(cash!=null){if(change!=null&&change<cash)add(cash-change,2,'pay');else add(cash,1,'pay')}
+  const paid=cash!=null?round2(cash-(change||0)):card;
   // articoli: righe "descrizione  prezzo" prima del totale
-  const items=[];const SKIPI=/(TOTALE|SUBTOT|IVA|IMPONIBIL|CONTANT|RESTO|PAGAMENT|BANCOMAT|CARTA|DOCUMENTO|SCONTRINO|P\.?\s?IVA|CASSA|OPERATORE|\bRT\b|EURO\s*$)/i;
+  const items=[];const SKIPI=/(TOTALE|SUBTOT|IVA|IMPONIBIL|CONTANT|RESTO|PAGAMENT|BANCOMAT|CARTA|DOCUMENTO|SCONTRINO|P\.?\s?IVA|CASSA|OPERATORE|\bRT\b|EURO\s*$|LITRI|PREZZO\s*€?\s*\/?\s*L)/i;
   const end=totLine>=0?totLine:lines.length;
   for(let i=0;i<end;i++){const l=lines[i];if(SKIPI.test(l))continue;
-    const m=l.match(/^(.*?[\p{L}].*?)\s+(-?\d{1,3}(?:\.\d{3})*,\d{2}|-?\d+[.,]\d{2})\s*(-)?\s*(?:[A-Z]{1,2}|\d{1,2}\s?%|\*)?$/u);
+    const m=l.match(/^(.*?[\p{L}].*?)\s+€?\s?(-?\d{1,3}(?:\.\d{3})*,\d{2}|-?\d+[.,]\d{2})\s*(-)?\s*€?\s*(?:[A-Z]{1,2}|\d{1,2}\s?%|\*)?$/u);
     if(!m)continue;
-    const name=m[1].replace(/\s{2,}/g,' ').trim();if(name.length<2||/^\d+\s*[xX*]/.test(name))continue;
+    const name=m[1].replace(/\s{2,}/g,' ').replace(/\s*€$/,'').trim();if(name.length<2||/^\d+\s*[xX*](\s*[\d.,]+)?$/.test(name))continue;
     let v=parseNum(m[2].replace('-',''));if(m[2].startsWith('-')||m[3]||/SCONT|RISPARM|BUONO|COUPON/i.test(name))v=-Math.abs(v);
     if(Math.abs(v)<5000)items.push({name:name.slice(0,40),v:round2(v)});
   }
   const itemsSum=round2(items.reduce((a,x)=>a+x.v,0));
-  let how=hasKey?'totale':'';
-  if(total!=null&&paid!=null&&Math.abs(paid-total)<.015)how='totale e pagamento coincidono';
-  if(total!=null&&items.length>1&&Math.abs(itemsSum-total)<.015)how='la somma degli articoli coincide';
-  if(total==null&&paid!=null&&paid>0){total=paid;how='dal pagamento'}
-  if(total==null&&items.length>1&&itemsSum>0){total=itemsSum;how='somma degli articoli'}
-  if(total==null)total=base.total;
+  if(items.length>=3)add(itemsSum,2,'items');else if(items.length===2)add(itemsSum,1.2,'items');
+  const pick=receiptVote(cands);
+  let total=pick?pick.v:null,how=pick?pick.how:'';
+  if(total==null&&base.total!=null){total=base.total;how=''}
   // data: anche con il mese scritto ("12 GEN 2026")
   let date=base.date;
   if(!date){const tomorrow=isoDate(new Date(Date.now()+864e5));
@@ -7506,26 +7515,47 @@ function parseReceiptAI(text){
       if(!isNaN(dt)&&dt.getDate()===+m[1]&&iso<=tomorrow){date=iso;break}}}
   const chain=chainOf(lines.slice(0,14).join('\n'))||chainOf(fixed);
   const merchant=chain?chain.name:base.merchant;
-  const score=(total!=null?2:0)+(how&&how!=='totale'&&how!=='somma degli articoli'&&how!=='dal pagamento'?3:hasKey?1:0)+(date?1:0)+(chain?1:merchant?.5:0);
-  return{total,date,merchant,chain,items,itemsSum,pay,how,score,text};
+  const conf=pick?pick.src.size:0;
+  const score=(total!=null?2:0)+(conf>=2?3:conf?1:0)+(date?1:0)+(chain?1:merchant?.5:0);
+  return{total,date,merchant,chain,items,itemsSum,pay,paid,how,conf,cands,score,text};
 }
-// Unisce due letture: per ogni dato vince quella più affidabile
+/* Voto tra le fonti del totale: righe "TOTALE"/"IMPORTO PAGATO", pagamento (carta, contanti − resto),
+   somma degli articoli. Una cifra letta male in una sola riga viene corretta dalle altre fonti. */
+function receiptVote(cands){
+  const by=new Map();
+  for(const c of cands){const k=c.v.toFixed(2),g=by.get(k)||{v:c.v,w:0,src:new Set()};g.w+=c.w;g.src.add(c.src);by.set(k,g)}
+  let best=null;
+  for(const g of by.values())if(!best||g.w>best.w+1e-9||(Math.abs(g.w-best.w)<1e-9&&g.src.has('tot')&&!best.src.has('tot')))best=g;
+  if(!best)return null;
+  const s=best.src,hadTot=cands.some(c=>c.src==='tot');
+  best.how=s.has('tot')?(s.has('pay')&&s.has('items')?'totale, pagamento e articoli coincidono':s.has('pay')?'totale e pagamento coincidono':s.has('items')?'la somma degli articoli coincide':'totale')
+    :s.size>=2?(hadTot?'corretto con pagamento e articoli':'pagamento e articoli coincidono')
+    :s.has('pay')?'dal pagamento':'somma degli articoli';
+  return best;
+}
+// Unisce due letture: il totale si vota su tutte e due, il resto viene dalla più affidabile
 function bestOf(a,b){
   if(!b)return a;if(!a)return b;
   const w=a.score>=b.score?a:b,o=w===a?b:a;
   const r={...w};
-  if(r.total==null&&o.total!=null)r.total=o.total;
-  // stesso totale letto due volte: più affidabile
-  if(a.total!=null&&b.total!=null&&Math.abs(a.total-b.total)<.015&&r.how==='totale')r.how='letto uguale due volte';
+  const pick=receiptVote([...(a.cands||[]),...(b.cands||[])]);
+  if(pick){r.total=pick.v;r.conf=pick.src.size;r.how=pick.how;
+    const ta=a.cands?.filter(c=>c.src==='tot').map(c=>c.v),tb=b.cands?.filter(c=>c.src==='tot').map(c=>c.v);
+    if(r.how==='totale'&&ta?.includes(pick.v)&&tb?.includes(pick.v))r.how='letto uguale due volte'}
+  else if(r.total==null&&o.total!=null)r.total=o.total;
   if(!r.date&&o.date)r.date=o.date;
   if(!r.chain&&o.chain){r.chain=o.chain;r.merchant=o.chain.name}
   if(!r.merchant&&o.merchant)r.merchant=o.merchant;
   if(!r.pay&&o.pay)r.pay=o.pay;
-  if(r.items.length<o.items.length&&o.how.includes('articoli'))({items:r.items,itemsSum:r.itemsSum}=o);
+  if(r.total!=null&&o.items.length>1&&Math.abs(o.itemsSum-r.total)<.015&&!(r.items.length>1&&Math.abs(r.itemsSum-r.total)<.015))({items:r.items,itemsSum:r.itemsSum}=o);
   return r;
 }
-const goodRead=r=>r.total!=null&&r.date&&r.merchant&&!['totale','','dal pagamento','somma degli articoli'].includes(r.how);
-async function aiReadReceipt(dataUrl,onProg){
+// lettura affidabile: totale confermato da almeno due fonti, con data e negozio
+const goodRead=r=>r.total!=null&&r.conf>=2&&r.date&&r.merchant;
+/* Lettura dello scontrino sul dispositivo. Primo passaggio su foto a contrasto (righe intere: etichetta e importo
+   restano insieme); se il totale non è confermato, secondo passaggio su foto in bianco e nero. Con l'AI accesa
+   si aggiunge, se serve, il modello linguistico del browser. */
+async function aiReadReceipt(dataUrl,onProg,opt={}){
   const c=await ocrCanvas(dataUrl);
   const A=await ocrRun(await canvasPng(c),4,p=>onProg?.(p*.5));
   let r=parseReceiptAI(A.text||'');
@@ -7535,12 +7565,13 @@ async function aiReadReceipt(dataUrl,onProg){
     r=bestOf(r,parseReceiptAI(B.text||''));
   }
   c.width=c.height=0;onProg?.(1);
-  if(r.total==null||!r.date||!r.merchant){
+  if(!opt.basic&&(r.total==null||!r.date||!r.merchant)){
     const x=await llmFill(r.text,{totale:'numero: il totale pagato in euro',data:'stringa AAAA-MM-GG: la data dello scontrino',negozio:'stringa: il nome del negozio'});
     if(x){if(r.total==null&&x.totale>0)r.total=round2(x.totale);if(!r.date&&x.data)r.date=x.data;if(!r.merchant&&x.negozio)r.merchant=titleCase(x.negozio).slice(0,40);if(x.used)r.llm=1}
   }
   return r;
 }
+const readReceiptBase=(dataUrl,onProg)=>aiReadReceipt(dataUrl,onProg,{basic:true});
 
 /* Modello linguistico integrato nel browser (Chrome recente su computer): gratuito e locale.
    Si usa solo se è già pronto; ogni dato proposto si accetta solo se compare davvero nel testo letto. */

@@ -1,9 +1,10 @@
 {
-  "version": "2026.12.28",
-  "date": "02/12/2026",
+  "version": "2026.12.29",
+  "date": "05/12/2026",
   "notes": [
-    "Corretto: dopo la sincronizzazione alcune categorie (es. Mutuo) potevano perdere la loro macrocategoria e finire in «Altre categorie», lasciando a zero il budget della macrocategoria",
-    "Se una categoria non è collegata a nessuna macrocategoria, in Dashboard compare un avviso con «Collega» per sistemarla con un tocco (con Annulla)",
-    "Novità della 2026.12.27: selezione multipla dei movimenti e «Personalizza la Home» con Ultimi movimenti, Budget in evidenza e Torta delle spese"
+    "Lettura degli scontrini più precisa: il totale viene confrontato con il pagamento (carta, contanti meno resto) e con la somma degli articoli, così una cifra letta male viene corretta",
+    "Non scambia più per totale righe come «TOTALE SPESE SANITARIE», «TOTALE PEZZI» o «TOTALE IVA»; legge anche il totale andato a capo e le date con il mese in lettere",
+    "«✨ Leggi meglio con l'AI» compare solo quando il totale non è confermato",
+    "Novità della 2026.12.28: corrette le categorie (es. Mutuo) che finivano in «Altre categorie» dopo la sincronizzazione"
   ]
 }
