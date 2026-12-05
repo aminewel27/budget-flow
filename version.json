@@ -1,10 +1,9 @@
 {
-  "version": "2026.12.29",
+  "version": "2026.12.30",
   "date": "05/12/2026",
   "notes": [
-    "Lettura degli scontrini più precisa: il totale viene confrontato con il pagamento (carta, contanti meno resto) e con la somma degli articoli, così una cifra letta male viene corretta",
-    "Non scambia più per totale righe come «TOTALE SPESE SANITARIE», «TOTALE PEZZI» o «TOTALE IVA»; legge anche il totale andato a capo e le date con il mese in lettere",
-    "«✨ Leggi meglio con l'AI» compare solo quando il totale non è confermato",
-    "Novità della 2026.12.28: corrette le categorie (es. Mutuo) che finivano in «Altre categorie» dopo la sincronizzazione"
+    "Dopo la lettura di uno scontrino l'app dice se il totale è confermato (✓) oppure se va controllato (⚠), mostrando le altre cifre lette",
+    "Se il totale va controllato, il cursore si mette sul campo dell'importo",
+    "Novità della 2026.12.29: lettura degli scontrini più precisa, con il totale confrontato con pagamento e somma degli articoli"
   ]
 }

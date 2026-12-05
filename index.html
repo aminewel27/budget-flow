@@ -1959,7 +1959,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.29';
+const APP_VERSION='2026.12.30';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -3273,16 +3273,20 @@ async function scanReceipt(file,forceAi){
   if(cat){$('aCat').value=cat;$('aCat').dataset.prev=cat}
   const found=[r.total?euro(r.total):'importo non trovato',r.date?itDate(r.date):'data non trovata',r.merchant].filter(Boolean).join(' · ');
   let msg='Controlla i campi qui sopra e premi "Aggiungi spesa".';
+  // il totale è confermato da più fonti? altrimenti lo dico chiaramente e mostro le altre cifre lette
+  const alt=r.total!=null?[...new Set((r.cands||[]).map(c=>c.v).filter(v=>Math.abs(v-r.total)>.004))].slice(0,2):[];
+  const check=r.total==null?'':r.conf>=2?'✓ '+r.how:'⚠ Totale letto una sola volta: controllalo'+(alt.length?' (ho letto anche '+alt.map(euro).join(' e ')+')':'');
   if(adv){
-    const extra=[r.how&&r.how!=='totale'?'✓ '+r.how:'',r.pay?'pagato '+(r.pay==='carta'||r.pay==='bancomat'?'con '+r.pay:r.pay==='contanti'?'in contanti':'con '+r.pay):'',r.llm?'completato dal modello AI del browser':''].filter(Boolean).join(' · ');
+    const extra=[check,r.pay?'pagato '+(r.pay==='carta'||r.pay==='bancomat'?'con '+r.pay:r.pay==='contanti'?'in contanti':'con '+r.pay):'',r.llm?'completato dal modello AI del browser':''].filter(Boolean).join(' · ');
     if(extra)msg=extra+'. '+msg;
     if(r.items?.length>1){const ok=r.total!=null&&Math.abs(r.itemsSum-r.total)<.015;
       $('aRecItems').hidden=false;
       $('aRecItems').querySelector('summary').textContent=`🧾 ${r.items.length} articoli letti · somma ${euro(r.itemsSum)}${ok?' ✓ uguale al totale':''}`;
       $('aRecItems').querySelector('div').innerHTML=r.items.slice(0,60).map(x=>`<div><span>${esc(x.name)}</span><b class="num${x.v<0?' pos':''}">${euro(x.v)}</b></div>`).join('')}
-  }else $('aRecAi').hidden=r.total!=null&&r.conf>=2&&!!r.date;
+  }else{$('aRecAi').hidden=r.total!=null&&r.conf>=2&&!!r.date;if(check)msg=check+'. '+msg}
+  if(r.total!=null&&r.conf<2)msg=msg.replace('Controlla i campi qui sopra e premi','Poi premi');
   setReceiptBox((adv?'✨ ':'📎 ')+'Scontrino letto: '+found,msg,null);
-  (r.total?$('btnAdd'):$('aAmount')).focus();
+  (r.total&&r.conf>=2?$('btnAdd'):$('aAmount')).focus();
 }
 
 // Fotocamera: sul telefono quella di sistema, sul computer la webcam (se c'è), altrimenti scelta del file
