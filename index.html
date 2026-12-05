@@ -1959,7 +1959,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.30';
+const APP_VERSION='2026.12.31';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -5530,7 +5530,9 @@ function checkExpense(e){
 
 // ---------- 3. Previsione per categoria ----------
 /* Ritmo di spesa variabile del mese, smussato con la media dei 3 mesi precedenti, più le spese già previste
-   e le ricorrenti in arrivo: si simula giorno per giorno quando si supera il budget. */
+   e le ricorrenti in arrivo: si simula giorno per giorno quando si supera il budget.
+   A inizio mese pesa soprattutto l'abitudine dei mesi scorsi (una sola cena da 30 € nei primi giorni non vuol dire
+   30 € ogni 5 giorni); man mano che il mese va avanti conta sempre di più il ritmo del mese in corso. */
 function catForecast(c){return forecastFor(new Set([c]),state.budgets[c])}
 function groupForecast(g){return forecastFor(new Set(groupCats(g.id)),g.budget)}
 function forecastFor(cs,b){
@@ -5543,14 +5545,16 @@ function forecastFor(cs,b){
   let hist=0,hn=0;
   for(let k=1;k<=3;k++){const dd=new Date(Y,M-1-k,1),py=dd.getFullYear(),pm=dd.getMonth()+1,arr=expMonth(py,pm).filter(e=>has(e.category)&&!e.rec);if(arr.length){hist+=sum(arr)/new Date(py,pm,0).getDate();hn++}}
   if(d<4&&!hn)return{b,spent,proj:null,overDay:null,over:spent>b};
-  const W=7,rate=hn?(variable+hist/hn*W)/(d+W):variable/Math.max(d,1);
+  const nVar=exps.filter(e=>!e.rec&&e.date<=today).length;
+  // con meno di 4 spese nel mese il ritmo attuale è poco indicativo: per i giorni che restano vale l'abitudine dei mesi scorsi
+  const W=Math.max(7,dim-d),rate=hn?(nVar<4?hist/hn:(variable+hist/hn*W)/(d+W)):variable/Math.max(d,1);
   const extra={};
   for(const e of exps)if(e.date>today){const dd=+e.date.slice(8);extra[dd]=(extra[dd]||0)+e.amount}
   for(const r of state.recurring)if(has(r.category)&&r.start<=cur&&(!r.end||r.end>=cur)){const dd=Math.min(r.day,dim);if(dd>d&&!state.tomb[`r_${r.id}_${cur}`]&&!exps.some(e=>e.id===`r_${r.id}_${cur}`))extra[dd]=(extra[dd]||0)+r.amount}
   let cum=spent,overDay=null;
   for(let dd=d+1;dd<=dim;dd++){cum+=rate+(extra[dd]||0);if(overDay==null&&spent<=b&&cum>b)overDay=dd}
   const fixedLeft=Object.values(extra).reduce((a,v)=>a+v,0);
-  return{b,spent,proj:round2(cum),overDay,over:spent>b,rate,fixedLeft,daysLeft:dim-d};
+  return{b,spent,proj:round2(cum),overDay,over:spent>b,rate,fixedLeft,daysLeft:dim-d,hist:hn>0};
 }
 function forecastWarning(c){
   const f=catForecast(c);
@@ -5572,13 +5576,13 @@ function buildTips(){
     if(!g.budget)continue;const f=groupForecast(g);if(!f)continue;
     if(f.over)add({id:`over:g:${g.id}:${cur}`,kind:'alert',icon:'⚠️',score:1100,text:`Hai già superato il budget <b>${esc(g.name)}</b>: ${euro(f.spent)} su ${euro(f.b)}.`});
     else if(f.overDay){const perDay=Math.max(0,(f.b-f.spent-f.fixedLeft)/Math.max(1,f.daysLeft));
-      add({id:`fc:g:${g.id}:${cur}`,kind:'alert',icon:'📈',score:950,text:`A questo ritmo supererai il budget <b>${esc(g.name)}</b> verso il <b>${f.overDay} ${mon}</b> (previsti ${euro(f.proj)} su ${euro(f.b)}). `+(perDay>=1?`Per restarci dentro: circa <b>${euro(perDay)} al giorno</b> fino a fine mese.`:`Ti restano solo <b>${euro(Math.max(0,f.b-f.spent-f.fixedLeft))}</b> fino a fine mese.`)})}
+      add({id:`fc:g:${g.id}:${cur}`,kind:'alert',icon:'📈',score:950,text:`Rischi di superare il budget <b>${esc(g.name)}</b> verso il <b>${f.overDay} ${mon}</b>: finora hai speso ${euro(f.spent)} su ${euro(f.b)} e, ${f.hist?'con quanto spendi di solito':'a questo ritmo'}, a fine mese arriveresti a circa <b>${Math.round(f.proj)} €</b>. `+(perDay>=1?`Per restarci dentro: circa <b>${euro(perDay)} al giorno</b> fino a fine mese.`:`Ti restano solo <b>${euro(Math.max(0,f.b-f.spent-f.fixedLeft))}</b> fino a fine mese.`)})}
   }
   for(const c of Object.keys(state.budgets)){
     const f=catForecast(c);if(!f)continue;
     if(f.over)add({id:`over:${c}:${cur}`,kind:'alert',icon:'⚠️',score:1000,text:`Hai già superato il budget <b>${esc(c)}</b>: ${euro(f.spent)} su ${euro(f.b)}.`});
     else if(f.overDay){const perDay=Math.max(0,(f.b-f.spent-f.fixedLeft)/Math.max(1,f.daysLeft));
-      add({id:`fc:${c}:${cur}`,kind:'alert',icon:'📈',score:900,text:`A questo ritmo supererai il budget <b>${esc(c)}</b> verso il <b>${f.overDay} ${mon}</b> (previsti ${euro(f.proj)} su ${euro(f.b)}). `+(perDay>=1?`Per restarci dentro: circa <b>${euro(perDay)} al giorno</b> fino a fine mese.`:`Ti restano solo <b>${euro(Math.max(0,f.b-f.spent-f.fixedLeft))}</b> fino a fine mese.`)})}
+      add({id:`fc:${c}:${cur}`,kind:'alert',icon:'📈',score:900,text:`Rischi di superare il budget <b>${esc(c)}</b> verso il <b>${f.overDay} ${mon}</b>: finora hai speso ${euro(f.spent)} su ${euro(f.b)} e, ${f.hist?'con quanto spendi di solito':'a questo ritmo'}, a fine mese arriveresti a circa <b>${Math.round(f.proj)} €</b>. `+(perDay>=1?`Per restarci dentro: circa <b>${euro(perDay)} al giorno</b> fino a fine mese.`:`Ti restano solo <b>${euro(Math.max(0,f.b-f.spent-f.fixedLeft))}</b> fino a fine mese.`)})}
   }
   // mesi completi precedenti con dati
   const prev=[];for(let k=1;k<=3;k++){const dd=new Date(Y,M-1-k,1),py=dd.getFullYear(),pm=dd.getMonth()+1;if(expMonth(py,pm).length)prev.push([py,pm])}
