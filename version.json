@@ -1,0 +1,8 @@
+{
+  "version": "2026.12.39",
+  "date": "09/12/2026",
+  "notes": [
+    "Privacy: le spese di esempio che vede chi apre l'app la prima volta ora sono inventate e cadono nel mese in corso",
+    "Chi aveva installato l'app senza aggiungere dati propri: le vecchie spese di esempio vengono sostituite automaticamente da quelle inventate"
+  ]
+}

@@ -1,0 +1,81 @@
+# Budget Flow
+
+App gratuita per gestire spese, entrate, budget, scontrini e cedolini, su **PC, Android e iPhone**, con i dati sincronizzati e cifrati tra i dispositivi.
+
+**👉 Apri l'app: https://aminewel27.github.io/budget-flow/**
+
+![Codice QR per aprire l'app](guide/QR_app.png)
+
+## Installazione
+
+| Dispositivo | Come installarla |
+|---|---|
+| **Android** (Chrome) | Apri l'indirizzo → tocca **Installa** nel riquadro in cima, oppure ⋮ → **Aggiungi a schermata Home** → **Installa** |
+| **iPhone** (Safari) | Apri l'indirizzo → **Condividi** → **Aggiungi alla schermata Home** → **Aggiungi** |
+| **PC** (Chrome / Edge) | Apri l'indirizzo → icona **Installa** nella barra dell'indirizzo |
+
+Guide passo per passo: [📖 Guida completa (tutte le funzioni)](guide/Guida_completa.pdf) · [Installazione completa](guide/Installazione.pdf) · [Installazione su Android](guide/Installazione_Android.pdf)
+
+## Cosa fa
+
+- Dashboard del mese con saldo, proiezione, grafico e calendario
+- Scheda **Calendario** con cursore per scorrere tra i giorni
+- Budget per categoria, categorie personalizzabili, spese ricorrenti
+- Foto degli scontrini lette sul dispositivo (gratis, la foto non esce dal telefono)
+- Cedolini PDF, export **Excel** completo con grafici, CSV, backup
+- Sincronizzazione automatica tra i dispositivi, anche dopo essere stati offline
+- Funziona offline, tema chiaro/scuro e aspetto personalizzabile
+
+## Dove sono i dati
+
+Il repository contiene **solo il programma**. I dati restano sui tuoi dispositivi e, se attivi la sincronizzazione, in un Gist segreto del tuo account GitHub **cifrati con la tua passphrase**: nessun altro può leggerli.
+
+## Aggiornare l'app
+
+1. Cambia il numero di versione in `index.html` (`APP_VERSION`) e in `version.json`.
+2. Carica i file modificati qui (Add file → Upload files → Commit changes).
+3. Dopo 1–2 minuti su ogni dispositivo compare **"Nuova versione disponibile → Aggiorna ora"**.
+
+Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIMI-AGGIORNAMENTI.txt)
+
+## Versioni
+
+| Versione | Novità |
+|---|---|
+| **2026.12.39** | Privacy: spese di esempio inventate per i nuovi utenti; le vecchie vengono sostituite in automatico dove non ci sono altri dati |
+| 2026.12.38 | Dividi: spesa pagata tutta da un'altra persona per te (sua parte 0), messaggi di errore più chiari |
+| 2026.12.37 | Apertura rapida anche con segnale debole (massimo 3 s di attesa della rete); avvisi e Dashboard più veloci |
+| 2026.12.36 | Controllo di coerenza dei conti: riepilogo del mese in corso e confronto annuale sullo stesso periodo, ricorrenti in arrivo con regola unica, aggiornamento automatico dopo mezzanotte |
+| 2026.12.35 | Media al giorno e confronto col mese prima calcolati allo stesso modo in Dashboard, Grafici e Riepilogo; le spese con data futura non li alterano |
+| 2026.12.34 | «Media al giorno» calcolata su tutto lo speso (con la media senza spese fisse in piccolo); mutuo e affitto riconosciuti come fissi già dal primo mese |
+| 2026.12.33 | Riepilogo del mese come immagine; «Condividi l’app» con codice QR; spese fisse inserite a mano (mutuo, affitto) escluse da medie e proiezioni; colori più leggibili |
+| 2026.12.32 | Corretto l'avviso sul budget del Mutuo: le spese mensili uniche (mutuo, affitto…) non vengono più moltiplicate né contate due volte |
+| 2026.12.31 | Previsione dei budget più realistica a inizio mese (una spesa sola non viene moltiplicata per tutto il mese); avviso più chiaro |
+| 2026.12.30 | Dopo la lettura di uno scontrino: ✓ se il totale è confermato, ⚠ con le altre cifre lette se va controllato |
+| 2026.12.29 | Scontrini letti meglio: il totale è confrontato con pagamento e somma degli articoli; ignorate righe come «TOTALE SPESE SANITARIE»; date con il mese in lettere |
+| 2026.12.28 | Corretto: categorie che dopo la sincronizzazione perdevano la macrocategoria e finivano in «Altre categorie»; avviso in Dashboard con «Collega» per sistemarle |
+| 2026.12.27 | Selezione multipla dei movimenti (categoria, conto, etichetta, data, duplica, elimina); pannello «Personalizza la Home» con riquadri nuovi: Ultimi movimenti, Budget in evidenza, Torta delle spese |
+| 2026.12.26 | AI gratuita e facoltativa (spenta di base) per scontrini e cedolini, tutta sul dispositivo; frasi veloci e dettatura; pagina «Oggi» per la schermata Home; archivio documenti con scadenze; importi nascosti; statistiche per negozio |
+| 2026.12.25 | Riquadri spostabili e nascondibili in ogni scheda (trascinando o con le frecce), ordine per dispositivo |
+| 2026.12.24 | Importazione del tuo Excel delle spese (un foglio per mese o un elenco), note delle celle, stipendi e budget, domande quando l'app ha un dubbio |
+| 2026.12.23 | Conti e contanti, chi deve a chi (spese divise), eventi ed etichette, confronto annuale per macrocategoria, scorciatoie dall'icona e Condividi verso l'app, Dashboard più ordinata, guida aggiornata |
+| 2026.12.22 | Macrocategoria Salute, creazione delle tue macrocategorie con scelta delle sottocategorie, suggerimenti per farmacia, dentista e analisi |
+| 2026.12.21 | Correzioni: macrocategorie non più doppie con la sincronizzazione, Annulla organizzazione su tutti i dispositivi, pulsanti in alto sicuri durante l'apertura |
+| 2026.12.20 | Macrocategorie con sottocategorie e budget proprio, organizzazione guidata, grafici, riepilogo ed Excel per macrocategoria |
+| 2026.12.19 | Nuovo logo e icone, logo e nome a scelta, stili pronti, sfondi, riquadri, caratteri, tema Nero, Dashboard personalizzabile |
+| 2026.12.18 | Spese frequenti a un tocco, controllo spese strane, previsione per categoria, avvisi e consigli di risparmio |
+| 2026.12.17 | Guida completa in PDF, raggiungibile anche dall'app (Dati → Versione e aggiornamenti) |
+| 2026.12.16 | Scadenze in arrivo + calendario del telefono, riepilogo di fine mese in PDF, ricerca più veloce |
+| 2026.12.15 | "Oggi puoi spendere", domande in italiano, bollette PDF, backup automatico in una cartella |
+| 2026.12.14 | Ottimizzazione: Excel 2× più veloce e senza blocchi, import 3× più veloce, niente salti all'apertura, contrasto migliore |
+| 2026.12.13 | Blocco con PIN e impronta / Face ID; profili separati sullo stesso dispositivo |
+| 2026.12.12 | Importazione movimenti dalla banca, categoria suggerita, obiettivi di risparmio, avviso backup più intelligente |
+| 2026.12.11 | Scheda Grafici con 6 grafici interattivi; "Inizia da zero" per i nuovi utenti |
+| 2026.12.10 | Avviso "non sincronizzato" e collegamento del telefono con codice QR |
+| 2026.12.9 | Avvio protetto: schermata di caricamento, motivo esatto degli errori con "Riprova", mai dati di esempio al posto dei tuoi |
+| 2026.12.8 | Niente blocchi con le foto degli scontrini; protezione dal doppio tocco; sezione Diagnostica |
+| 2026.12.7 | L'app si apre subito anche con rete lenta o filtrata |
+| 2026.12.6 | Avviso "Installa" ben visibile in cima alla Dashboard |
+| 2026.12.5 | Pulsante Excel sempre visibile; Excel con indice, anni, budget, ricorrenti e cedolini |
+| 2026.12.4 | Scheda Calendario e cursore per scorrere i giorni |
+| 2026.12.3 | Prima pubblicazione: sincronizzazione continua, aggiornamenti automatici |
