@@ -1,11 +1,9 @@
 {
-  "version": "2026.12.43",
+  "version": "2026.12.44",
   "date": "11/12/2026",
   "notes": [
-    "Nuova struttura e nuovi colori: menu con Home, Movimenti, + al centro, Analisi e Piani; Impostazioni con la rotella in alto",
-    "Il + apre un pannello dal basso con l'aggiunta rapida di sempre (scontrino, bolletta, voce, ricorrenze, divisione)",
-    "Nella Home la striscia colorata dei giorni del mese: tocca un giorno per aprirlo nel calendario",
-    "Movimenti ha le sotto-schede Lista e Calendario, Analisi ha Grafici e Anno: tutte le funzioni di prima sono ancora lì",
-    "La Home riparte più leggera: i riquadri nascosti si riattivano in Personalizza la Home, dove puoi anche rimettere l'aggiunta rapida fissa"
+    "Più veloce: cambiare scheda o mese non ricalcola più tutto l'archivio, la Home è circa un terzo più rapida",
+    "La Home non calcola i riquadri che hai nascosto; i grafici si disegnano con meno passaggi",
+    "La ricerca resta pronta anche dopo aver cambiato scheda"
   ]
 }

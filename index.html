@@ -2103,7 +2103,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.43';
+const APP_VERSION='2026.12.44';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -2396,7 +2396,7 @@ function replaceAll(src){
     for(const key of new Set([...Object.keys(state[k]),...Object.keys(imp[k])]))imp.stamps[k+':'+key]=t;
   for(const[id,v]of Object.entries(state.tomb))if(!(id in imp.tomb))imp.tomb[id]=v;
   imp.meta={...state.meta,okIds:imp.meta.okIds};
-  state=imp;
+  state=imp;idxValid=false;
   if(sync){sync.pdfDirty=true;writeJSON(SYNC_KEY,sync)}
 }
 
@@ -2439,15 +2439,15 @@ async function migratePdfs(){
 }
 
 // ---------- Query ----------
-let idxValid=false, monthExp=new Map(), monthInc=new Map(), catCount=new Map();
-let healthMemo=null,nsMemo=null,stripTyp=null;   // calcoli della Dashboard: si rifanno quando cambiano i dati
+let idxN='',idxValid=false, monthExp=new Map(), monthInc=new Map(), catCount=new Map();
+let healthMemo=null,nsMemo=null,stripTyp=null,suspMemo=null;   // calcoli della Dashboard: si rifanno quando cambiano i dati
 function buildIndex(){
   byDate=new Map();incByDate=new Map();monthExp=new Map();monthInc=new Map();catCount=new Map();
   const add=(map,e)=>{let d=map.get(e.date);if(!d){d={total:0,items:[]};map.set(e.date,d)}d.total+=e.amount;d.items.push(e)};
   const push=(map,k,e)=>{let a=map.get(k);if(!a)map.set(k,a=[]);a.push(e)};
   for(const e of state.expenses){add(byDate,e);push(monthExp,e.date.slice(0,7),e);catCount.set(e.category,(catCount.get(e.category)||0)+1)}
   for(const e of state.incomes){add(incByDate,e);push(monthInc,e.date.slice(0,7),e)}
-  idxValid=true;healthMemo=null;nsMemo=null;stripTyp=null;learnIdx=null;nrmCache=new WeakMap();srchCache=new WeakMap();askNotes=null;fixedMemo=null;
+  idxValid=true;idxN=state.expenses.length+'/'+state.incomes.length;healthMemo=null;nsMemo=null;stripTyp=null;suspMemo=null;learnIdx=null;nrmCache=new WeakMap();srchCache=new WeakMap();askNotes=null;fixedMemo=null;
 }
 /* Spese fisse anche se inserite a mano ogni mese (mutuo, affitto, palestra…): una categoria è "fissa" se negli
    ultimi 3 mesi completi è stata pagata al massimo una volta al mese, in almeno 2 mesi, sempre con lo stesso
@@ -2568,7 +2568,8 @@ function render(){
     const c=$(id);
     if(c.contains(a)){keep={id,i:[...c.querySelectorAll('input,button,a')].indexOf(a),v:a.tagName==='INPUT'?a.value:null};break}
   }
-  buildIndex();
+  // l'indice si ricostruisce solo quando i dati cambiano (prima: a ogni cambio di scheda o di mese, con tutte le cache)
+  if(!idxValid||idxN!==state.expenses.length+'/'+state.incomes.length)buildIndex();
   try{renderSelects()}catch(err){logError(err,'menu categorie')}
   const safe=(fn,name)=>{try{fn()}catch(err){logError(err,'disegno '+name)}};
   safe(({dash:renderDash,cal:renderCalTab,budget:renderBudget,anno:renderAnnual,mov:renderMoves,dati:renderDati,graf:renderGraphs})[curTab],curTab);
@@ -2656,7 +2657,9 @@ function renderDash(){
   else{vp.textContent='—';vp.className='num'}
   vp.parentElement.title=isCurrent?`Spese dal 1 al ${el} di questo mese contro lo stesso periodo del mese prima`:'Spese del mese contro il mese prima';
 
-  renderStrip();renderChart(avgAll);renderCalendar();renderDay();renderCats();renderDashGoals();renderAccCard();renderDebtCard();renderHealth();renderNoSpend();renderAddMore();renderToday();renderUpcoming();renderSumReady();renderTips();renderFreq();
+  renderStrip();
+  // i riquadri nascosti della Home non si calcolano (si ridisegnano appena li riattivi)
+  if(!homeOff('chartCard'))renderChart(avgAll);if(!homeOff('calRow')){renderCalendar();renderDay()}if(!homeOff('catCard'))renderCats();renderDashGoals();renderAccCard();renderDebtCard();renderHealth();renderNoSpend();renderAddMore();renderToday();renderUpcoming();renderSumReady();renderTips();renderFreq();
   try{renderHomeExtras()}catch(err){logError(err,'riquadri home')}
 }
 
@@ -2980,6 +2983,10 @@ function renderDati(){
   $('dataInfo').textContent=`Spese: ${state.expenses.length} · Entrate: ${state.incomes.length} · Ricorrenti: ${state.recurring.length} · Cedolini: ${Object.keys(state.payslips).length}`;
 }
 function findSuspects(){
+  ensureIdx();const mk=state.meta.okIds.length;if(suspMemo&&suspMemo.k===mk)return suspMemo.v;
+  const v=findSuspects0();suspMemo={k:mk,v};return v;
+}
+function findSuspects0(){
   const ok=new Set(state.meta.okIds), byCat=new Map(), med=new Map();
   for(const e of state.expenses){let a=byCat.get(e.category);if(!a)byCat.set(e.category,a=[]);a.push(e.amount)}
   for(const[c,a]of byCat){a.sort((x,z)=>x-z);const h=a.length>>1;med.set(c,{n:a.length,m:a.length%2?a[h]:(a[h-1]+a[h])/2})}
@@ -4944,6 +4951,7 @@ function saveLayout(tab,L){
   if(tab==='dash')local.dash={order:L.order,off:L.off,on:HOME_NEW_OFF.filter(k=>!L.off.includes(k))};else{local.layout=local.layout||{};local.layout[tab]=L}
   writeJSON(LOCAL_KEY,local);applyLayout(tab);
   if(tab==='dash'&&curTab==='dati')renderLook();
+  if(tab==='dash'&&!layoutRq){layoutRq=1;requestAnimationFrame(()=>{layoutRq=0;if(curTab==='dash'&&state)render()})}
 }
 function applyLayout(tab){
   const L=layoutOf(tab),by=new Map(blocksOf(tab).map(el=>[blkKey(el),el]));
@@ -4952,7 +4960,7 @@ function applyLayout(tab){
 const dashLayout=()=>layoutOf('dash');
 const saveDash=L2=>saveLayout('dash',L2);
 function applyDashLayout(){for(const t of ARR_TABS)applyLayout(t)}
-let arranging='';
+let arranging='',layoutRq=0;
 function canArrange(tab){return ARR_TABS.includes(tab)&&blocksOf(tab).length>1}
 function startArrange(){
   if(!canArrange(curTab))return;
@@ -7295,6 +7303,7 @@ const gStep=gw=>Math.max(1,Math.ceil((gPer==='y'?30:50)/gw));
 const gMon=(Y,M)=>MONTHS[M-1].slice(0,3)+(gPer!=='y'?" '"+String(Y).slice(2):'');
 const gKey=()=>hasGroups()&&!local.gDetail?bucketOf:(c=>c);
 function renderGraphs(){
+  gMeasure();
   const P=gPeriod();
   $('gLabel').textContent=P.label;
   document.querySelectorAll('#gPeriod button').forEach(b=>{const on=b.dataset.p===gPer;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
@@ -7323,8 +7332,12 @@ function renderGraphs(){
   ].map(([a,b,c])=>`<div><span>${a}</span><b class="num ${c}" title="${b}">${b}</b></div>`).join('');
   const safe=(fn,n)=>{try{fn(P,cats,spent)}catch(err){logError(err,'grafico '+n)}};
   safe(gDonut,'categorie');safe(gCum,'accumulata');safe(gIO,'entrate e spese');safe(gSave,'risparmio');safe(gWeek,'settimana');safe(gStack,'categorie per mese');safe(renderStores,'negozi');
+  gWc=null;
 }
-const gW=id=>Math.max(260,Math.round($(id).clientWidth||640));
+// larghezze dei grafici lette tutte insieme prima di disegnare: una sola misura invece di una per grafico
+let gWc=null;
+const gW=id=>{const v=gWc?.get(id);if(v)return v;const w=Math.max(260,Math.round($(id).clientWidth||640));gWc?.set(id,w);return w};
+function gMeasure(){gWc=new Map();for(const id of ['gCum','gIO','gSave','gStack','gWeek']){const el=$(id);if(el)gWc.set(id,Math.max(260,Math.round(el.clientWidth||640)))}}
 const gEmpty=(id,t)=>{$(id).innerHTML=`<div class="empty">${t}</div>`};
 function gDonut(P,cats,spent){
   const ent=Object.entries(cats).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]);
