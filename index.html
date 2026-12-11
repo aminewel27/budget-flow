@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- carattere caricato senza bloccare: se Google Fonts è lento o bloccato l'app si apre subito con il carattere di sistema -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=optional" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;600;700;800&family=Red+Hat+Text:wght@400;500;600;700&display=optional" media="print" onload="this.media='all'">
 <script>/* aspetto di questo dispositivo, applicato subito per evitare lampi */try{var P=JSON.parse(localStorage.getItem('budget_flow_profiles_v1')||'null'),S=P&&P.cur&&P.cur!=='p0'?'_'+P.cur:'',L=JSON.parse(localStorage.getItem('budget_flow_local_v1'+S)||'{}')||{},H=document.documentElement;H.classList.add('booting');if(L.lock&&L.lock.hash)H.classList.add('lockPending');if(L.theme==='light'||L.theme==='dark')H.dataset.theme=L.theme;if(L.theme==='black'){H.dataset.theme='dark';H.dataset.black='1'}if(L.nav)H.dataset.nav=L.nav;if(L.scale)H.style.setProperty('--zoom',L.scale);if(L.density)H.dataset.density=L.density;if(L.motion)H.dataset.motion=L.motion;if(L.look){H.dataset.hero=L.look.hero||'';H.dataset.radius=L.look.radius||'';H.dataset.font=L.look.font||'';H.dataset.bg=L.look.bg||'';H.dataset.card=L.look.card||''}}catch(e){}</script>
 <style>
 /* ================================================================
@@ -21,53 +21,55 @@
    ================================================================ */
 :root{
   color-scheme:dark;
-  --bg:#0A0C13; --surface:#121520; --surface-2:#191D2A; --surface-3:#212637;
-  --border:rgba(255,255,255,.07); --border-strong:rgba(255,255,255,.14);
-  --text:#EDEFF6; --muted:#8C92A8; --faint:#5D6378;
-  --accent:#8B7CFF; --accent-2:#4C8DFF; --accent-ink:#fff;
-  --accent-soft:rgba(139,124,255,.15);
-  --grad:linear-gradient(135deg,#7B61FF 0%,#4C8DFF 100%);
-  --pos:#34D399; --pos-soft:rgba(52,211,153,.14);
-  --neg:#FB7185; --neg-soft:rgba(251,113,133,.14);
-  --warn:#FBBF24; --warn-soft:rgba(251,191,36,.14);
-  --shadow:0 1px 2px rgba(0,0,0,.35),0 10px 30px rgba(0,0,0,.28);
-  --shadow-sm:0 1px 2px rgba(0,0,0,.3);
+  --bg:#0B1433; --surface:#121C44; --surface-2:#18244F; --surface-3:#202D5E;
+  --border:rgba(173,186,255,.10); --border-strong:rgba(173,186,255,.20);
+  --text:#EEF1FF; --muted:#A3ADD6; --faint:#6E79A8;
+  --accent:#7D8CFF; --accent-2:#4FC1C6; --accent-ink:#fff;
+  --accent-soft:rgba(125,140,255,.16);
+  --grad:linear-gradient(135deg,#3B4FD8 0%,#4A6BE6 100%);
+  --pos:#4FC1C6; --pos-soft:rgba(79,193,198,.14);
+  --neg:#FF7A62; --neg-soft:rgba(255,122,98,.14);
+  --warn:#F7E463; --warn-soft:rgba(247,228,99,.14);
+  --shadow:0 1px 2px rgba(0,0,0,.30),0 10px 30px rgba(0,0,0,.22);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.25);
   --radius:20px; --radius-sm:14px;
   --nav-w:236px;
+  /* notte: fascia in alto della Home e scala "meteo" dei giorni (da tranquillo a caro) */
+  --night:#0B1433; --night-2:#16225A; --hero-bg:#1A2870; --heat0:#2A3A80; --heat1:#3B4FD8; --heat2:#4FC1C6; --heat3:#F7E463; --heat4:#E8452C;
   /* alias usati dal codice esistente */
   --card:var(--surface); --elev:var(--surface-2); --line:var(--border); --line2:var(--border-strong);
   --gold:var(--accent); --gold-deep:var(--accent-2); --gold-ink:var(--accent-ink); --neg-bg:var(--neg-soft);
 }
 :root[data-theme="light"]{
-  color-scheme:light;
-  --bg:#F4F5FA; --surface:#FFFFFF; --surface-2:#F3F4F9; --surface-3:#E9EBF3;
-  --border:#E5E7EF; --border-strong:#D4D8E4;
-  --text:#121528; --muted:#5A6177; --faint:#9AA0B4;
-  --accent:#5B45F5; --accent-2:#2F6BFF; --accent-soft:rgba(91,69,245,.10);
-  --pos:#047857; --pos-soft:rgba(5,150,105,.10);
-  --neg:#E11D48; --neg-soft:rgba(225,29,72,.09);
-  --warn:#D97706; --warn-soft:rgba(217,119,6,.10); --warn-ink:#92400E;
-  --shadow:0 1px 2px rgba(18,21,40,.04),0 8px 24px rgba(18,21,40,.06);
-  --shadow-sm:0 1px 2px rgba(18,21,40,.06);
+  color-scheme:light;--hero-bg:#0B1433;
+  --bg:#F2F4FB; --surface:#FFFFFF; --surface-2:#EEF1F9; --surface-3:#E3E8F5;
+  --border:#E1E6F3; --border-strong:#CDD4E8;
+  --text:#0B1433; --muted:#566086; --faint:#8F98B8;
+  --accent:#3B4FD8; --accent-2:#0E7F86; --accent-soft:rgba(59,79,216,.10);
+  --pos:#0E7F86; --pos-soft:rgba(14,127,134,.10);
+  --neg:#C8341D; --neg-soft:rgba(200,52,29,.09);
+  --warn:#B7791F; --warn-soft:rgba(247,228,99,.30); --warn-ink:#7A5A00;
+  --shadow:0 1px 2px rgba(11,20,51,.05),0 8px 24px rgba(11,20,51,.06);
+  --shadow-sm:0 1px 2px rgba(11,20,51,.06);
 }
 @media (prefers-color-scheme:light){
   :root:not([data-theme="dark"]){
-    color-scheme:light;
-    --bg:#F4F5FA; --surface:#FFFFFF; --surface-2:#F3F4F9; --surface-3:#E9EBF3;
-    --border:#E5E7EF; --border-strong:#D4D8E4;
-    --text:#121528; --muted:#5A6177; --faint:#9AA0B4;
-    --accent:#5B45F5; --accent-2:#2F6BFF; --accent-soft:rgba(91,69,245,.10);
-    --pos:#047857; --pos-soft:rgba(5,150,105,.10);
-    --neg:#E11D48; --neg-soft:rgba(225,29,72,.09);
-    --warn:#D97706; --warn-soft:rgba(217,119,6,.10); --warn-ink:#92400E;
-    --shadow:0 1px 2px rgba(18,21,40,.04),0 8px 24px rgba(18,21,40,.06);
-    --shadow-sm:0 1px 2px rgba(18,21,40,.06);
+    color-scheme:light;--hero-bg:#0B1433;
+    --bg:#F2F4FB; --surface:#FFFFFF; --surface-2:#EEF1F9; --surface-3:#E3E8F5;
+    --border:#E1E6F3; --border-strong:#CDD4E8;
+    --text:#0B1433; --muted:#566086; --faint:#8F98B8;
+    --accent:#3B4FD8; --accent-2:#0E7F86; --accent-soft:rgba(59,79,216,.10);
+    --pos:#0E7F86; --pos-soft:rgba(14,127,134,.10);
+    --neg:#C8341D; --neg-soft:rgba(200,52,29,.09);
+    --warn:#B7791F; --warn-soft:rgba(247,228,99,.30); --warn-ink:#7A5A00;
+    --shadow:0 1px 2px rgba(11,20,51,.05),0 8px 24px rgba(11,20,51,.06);
+    --shadow-sm:0 1px 2px rgba(11,20,51,.06);
   }
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{scrollbar-color:var(--border-strong) transparent;-webkit-tap-highlight-color:transparent}
-body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);
+body{margin:0;font-family:"Red Hat Text",Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);
   line-height:1.5;min-height:100vh;font-size:14.5px;-webkit-font-smoothing:antialiased;
   font-feature-settings:"cv11","ss01"}
 h1,h2,h3{letter-spacing:-.02em;font-weight:700}
@@ -998,6 +1000,63 @@ body.selMode main{padding-bottom:170px}
 .heChip input{margin:0;width:16px;height:16px;min-height:0;padding:0;flex:none}
 .grpFix{display:grid;gap:8px;padding:10px 12px;margin:0 0 10px;border-radius:12px;background:color-mix(in srgb,var(--warn) 14%,transparent);border:1px solid color-mix(in srgb,var(--warn) 40%,transparent);font-size:13.5px;line-height:1.45}
 .grpFix .row{gap:6px;flex-wrap:wrap}
+/* ---------- Struttura nuova: menu con +, sotto-schede, striscia del mese, pannello Aggiungi ---------- */
+[hidden]{display:none!important}
+.navAdd b{display:grid;place-items:center;width:46px;height:46px;border-radius:16px;background:var(--grad);color:#fff;box-shadow:0 10px 24px -8px color-mix(in srgb,var(--accent) 70%,transparent)}
+.navAdd b svg.i{width:24px;height:24px;stroke-width:2.4;stroke:#fff}
+.tabs .navAdd:hover{background:transparent}
+.setBtn{display:none}
+@media(min-width:1000px){
+  .navBrand{order:-2}.tabs .navAdd{order:-1;margin-bottom:14px;background:var(--grad);color:#fff;padding:6px 14px}
+  .tabs .navAdd:hover{background:var(--grad);filter:brightness(1.06);color:#fff}
+  .navAdd b{width:auto;height:auto;background:none;box-shadow:none}
+  .navSet{margin-top:auto}
+}
+@media(max-width:999px){
+  .tabs{grid-template-columns:repeat(5,1fr)}
+  .tabs .navSet{display:none}
+  .tabs .navAdd{padding-top:0}.navAdd b{margin-top:-18px;border:4px solid var(--bg);box-sizing:content-box;width:44px;height:44px}
+  .setBtn{display:grid}
+  body:not([data-tab="dash"]) header.top .brand{display:none}
+  body:not([data-tab="dash"]) .pageTitle{display:block;flex:1;min-width:0;font-size:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .badges{flex:none}
+}
+@media(max-width:460px){header.top .brand>div:last-child{display:none}
+}
+.subnav{display:flex;gap:4px;padding:4px;background:var(--surface-2);border-radius:14px;justify-self:start;max-width:100%}
+.subnav button{border:0;box-shadow:none;background:transparent;color:var(--muted);font-weight:700;padding:8px 18px;border-radius:11px}
+.subnav button[aria-pressed="true"]{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+.hero{background:var(--hero-bg);box-shadow:0 18px 40px -16px rgba(11,20,51,.55)}
+.hero::before,.hero::after{display:none}
+.hero .gauge{display:none}
+.hero .big,.pageTitle,.appTitle{font-family:"Red Hat Display","Red Hat Text",system-ui,sans-serif}
+.mStrip{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;height:46px;align-items:end;margin-top:4px}
+.mStrip button{all:unset;cursor:pointer;height:100%;display:flex;align-items:flex-end;border-radius:4px;position:relative}
+.mStrip button i{display:block;width:100%;border-radius:4px;min-height:5px;background:var(--heat0)}
+.mStrip button.fut i{background:transparent;border:1.5px dashed rgba(255,255,255,.3);box-sizing:border-box;height:12px}
+.mStrip button.t::after{content:"";position:absolute;left:50%;bottom:-8px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#fff}
+.mStrip button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.mStrip .h1 i{background:var(--heat1)}.mStrip .h2 i{background:var(--heat2)}.mStrip .h3 i{background:var(--heat3)}.mStrip .h4 i{background:var(--heat4)}
+.mAxis{display:flex;justify-content:space-between;font-size:11px;color:rgba(255,255,255,.66);margin-top:6px}
+.mLegend{display:flex;align-items:center;gap:8px;font-size:11px;color:rgba(255,255,255,.66)}
+.mLegend i{flex:0 1 120px;height:6px;border-radius:99px;background:linear-gradient(90deg,var(--heat0),var(--heat1),var(--heat2),var(--heat3),var(--heat4))}
+html[data-hero="soft"] .mAxis,html[data-hero="soft"] .mLegend{color:var(--muted)}
+html[data-hero="soft"] .mStrip button.fut i{border-color:var(--border)}html[data-hero="soft"] .mStrip button.t::after{background:var(--text)}
+.addSheet{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.addBack{position:absolute;inset:0;background:rgba(6,10,30,.55);opacity:0;transition:opacity .2s}
+.addPanel{position:relative;width:min(640px,100%);max-height:92dvh;overflow:auto;background:var(--surface);border-radius:24px 24px 0 0;
+  padding:8px 0 env(safe-area-inset-bottom);transform:translateY(100%);transition:transform .25s ease;box-shadow:0 -18px 50px rgba(0,0,0,.35);overscroll-behavior:contain}
+.addSheet.open .addBack{opacity:1}.addSheet.open .addPanel{transform:none}
+.addGrip{width:44px;height:5px;border-radius:99px;background:var(--surface-3);margin:4px auto 0}
+.addClose{position:absolute;right:12px;top:10px;z-index:2;width:36px;height:36px;padding:0}
+.addPanel #quickAdd{border:0;box-shadow:none;background:transparent;border-radius:0;display:block!important}
+.addPanel #quickAdd>.blkBar{display:none}
+@media(min-width:1000px){.addSheet{align-items:center}.addPanel{border-radius:24px;transform:translateY(30px);opacity:0;transition:transform .2s,opacity .2s}.addSheet.open .addPanel{opacity:1}}
+body.addOpen{overflow:hidden}
+#fab{display:none!important}
+.heInline{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin:0 0 12px;background:var(--surface-2);border-radius:12px;font-size:13.5px}
+.heInline input{width:18px;height:18px;flex:none;margin-top:1px}
+#toast{z-index:70}
 </style>
 <style id="userStyle"></style>
 </head>
@@ -1037,18 +1096,17 @@ body.selMode main{padding-bottom:170px}
 </div>
 <nav class="tabs" aria-label="Sezioni">
   <div class="brand navBrand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="25" r="16.5" fill="#FFD34E" stroke="#E9A000" stroke-width="2.4"/><circle cx="24" cy="25" r="12.4" fill="none" stroke="#E9A000" stroke-width="1.2" opacity=".55"/><circle cx="18.6" cy="23.2" r="2" fill="rgba(32,22,96,.78)"/><circle cx="29.4" cy="23.2" r="2" fill="rgba(32,22,96,.78)"/><circle cx="19.2" cy="22.5" r=".6" fill="#fff"/><circle cx="30" cy="22.5" r=".6" fill="#fff"/><path d="M20.2 28.4c2.1 2.3 5.5 2.3 7.6 0" fill="none" stroke="rgba(32,22,96,.78)" stroke-width="1.9" stroke-linecap="round"/><circle cx="15.4" cy="28" r="2.1" fill="#FF8FA8" opacity=".7"/><circle cx="32.6" cy="28" r="2.1" fill="#FF8FA8" opacity=".7"/><path d="M38.5 6.5l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9z" fill="#fff"/></svg></div><div><h1 class="appTitle">Budget Flow</h1><div class="sub appSub">Le tue finanze, semplici</div></div></div>
-  <button data-tab="dash" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Dashboard</span></button>
-  <button data-tab="cal"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg><span>Calendario</span></button>
-  <button data-tab="graf"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg><span>Grafici</span></button>
-  <button data-tab="budget"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg><span>Budget</span></button>
-  <button data-tab="anno"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg><span>Anno</span></button>
-  <button data-tab="mov"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg><span>Movimenti</span></button>
-  <button data-tab="dati"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg><span>Dati</span></button>
+  <button data-tab="dash" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
+  <button data-tab="mov"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Movimenti</span></button>
+  <button class="navAdd" id="navAdd" aria-label="Aggiungi un movimento"><b><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></b><span>Aggiungi</span></button>
+  <button data-tab="graf"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Analisi</span></button>
+  <button data-tab="budget"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span>Piani</span></button>
+  <button data-tab="dati" class="navSet"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Impostazioni</span></button>
 </nav>
 
 <header class="top">
   <div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="25" r="16.5" fill="#FFD34E" stroke="#E9A000" stroke-width="2.4"/><circle cx="24" cy="25" r="12.4" fill="none" stroke="#E9A000" stroke-width="1.2" opacity=".55"/><circle cx="18.6" cy="23.2" r="2" fill="rgba(32,22,96,.78)"/><circle cx="29.4" cy="23.2" r="2" fill="rgba(32,22,96,.78)"/><circle cx="19.2" cy="22.5" r=".6" fill="#fff"/><circle cx="30" cy="22.5" r=".6" fill="#fff"/><path d="M20.2 28.4c2.1 2.3 5.5 2.3 7.6 0" fill="none" stroke="rgba(32,22,96,.78)" stroke-width="1.9" stroke-linecap="round"/><circle cx="15.4" cy="28" r="2.1" fill="#FF8FA8" opacity=".7"/><circle cx="32.6" cy="28" r="2.1" fill="#FF8FA8" opacity=".7"/><path d="M38.5 6.5l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9z" fill="#fff"/></svg></div><div><h1 class="appTitle">Budget Flow</h1><div class="sub appSub">Le tue finanze, semplici</div></div></div>
-  <h2 class="pageTitle" id="pageTitle">Dashboard</h2>
+  <h2 class="pageTitle" id="pageTitle">Home</h2>
   <div class="badges">
     <button id="profBadge" class="badge" hidden title="Profilo in uso: tocca per cambiarlo"></button>
     <button id="lockTop" class="iconBtn" hidden title="Blocca l'app adesso" aria-label="Blocca l'app"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
@@ -1058,6 +1116,7 @@ body.selMode main{padding-bottom:170px}
     <button id="privBtn" class="iconBtn privBtn" aria-pressed="false" aria-label="Nascondi o mostra gli importi"></button>
     <button id="arrangeBtn" class="iconBtn" title="Sposta i riquadri di questa scheda" aria-label="Sposta i riquadri" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M12 2l-3 3m3-3 3 3M12 22l-3-3m3 3 3-3M2 12l3-3m-3 3 3 3M22 12l-3-3m3 3-3 3"/></svg></button>
     <button id="themeBtn" class="iconBtn" title="Tema chiaro / scuro" aria-label="Cambia tema"></button>
+    <button id="setBtn" class="iconBtn setBtn" title="Impostazioni: dati, backup, sincronizzazione, aspetto, sicurezza" aria-label="Impostazioni"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
 </header>
 
@@ -1109,6 +1168,9 @@ body.selMode main{padding-bottom:170px}
     <div class="big num" id="saldoBig">—</div>
     <div class="gauge" id="gauge" role="progressbar" aria-label="Quota delle entrate spesa" aria-valuemin="0" aria-valuemax="100"><i style="width:0%"></i></div>
     <div class="muted num" id="gaugeCaption"></div>
+    <div class="mStrip" id="mStrip" role="group" aria-label="Spese giorno per giorno"></div>
+    <div class="mAxis"><span>1</span><span id="mAxT"></span><span id="mAxE"></span></div>
+    <div class="mLegend" aria-hidden="true"><span>giorni tranquilli</span><i></i><span>giorni cari</span></div>
   </div>
   <div class="card todayCard" id="todayCard" hidden>
     <div class="tcTop">
@@ -1272,6 +1334,7 @@ body.selMode main{padding-bottom:170px}
 
 <!-- ================= CALENDARIO ================= -->
 <section id="cal" class="tab">
+  <div class="subnav" role="group" aria-label="Movimenti"><button data-sub="mov">Lista</button><button data-sub="cal">Calendario</button></div>
   <div class="card">
     <div class="monthNav calHead">
       <button class="navBtn" data-mn="-1" aria-label="Mese precedente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
@@ -1304,6 +1367,7 @@ body.selMode main{padding-bottom:170px}
 
 <!-- ================= GRAFICI ================= -->
 <section id="graf" class="tab">
+  <div class="subnav" role="group" aria-label="Analisi"><button data-sub="graf">Grafici</button><button data-sub="anno">Anno</button></div>
   <div class="card">
     <div class="monthNav gHead">
       <button class="navBtn" id="gPrev" aria-label="Periodo precedente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
@@ -1349,7 +1413,7 @@ body.selMode main{padding-bottom:170px}
     <div id="gStack" class="gch"></div>
     <div class="legend" id="gStackLeg"></div>
   </div>
-  <p class="muted" style="margin:4px 4px 0;font-size:12.5px">Tocca o passa sopra un grafico per vedere gli importi. Tocca un mese per aprirlo nella Dashboard.</p>
+  <p class="muted" style="margin:4px 4px 0;font-size:12.5px">Tocca o passa sopra un grafico per vedere gli importi. Tocca un mese per aprirlo nella Home.</p>
   <div class="card" id="storeCard">
     <div class="cardHead"><h3>Dove spendi: statistiche per negozio</h3><span class="muted">nel periodo scelto · tocca per vedere le spese</span></div>
     <div id="storeList" class="storeList"></div>
@@ -1401,6 +1465,7 @@ body.selMode main{padding-bottom:170px}
 
 <!-- ================= ANNO ================= -->
 <section id="anno" class="tab">
+  <div class="subnav" role="group" aria-label="Analisi"><button data-sub="graf">Grafici</button><button data-sub="anno">Anno</button></div>
   <div class="card">
     <div class="monthNav" style="margin-bottom:12px">
       <button class="navBtn" id="prevY" aria-label="Anno precedente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
@@ -1412,7 +1477,7 @@ body.selMode main{padding-bottom:170px}
     </div>
     <div class="psBusy" id="psBusy" hidden><span id="psBusyMsg"></span><div class="prog"><i id="psBusyBar"></i></div></div>
     <div class="tableWrap"><table id="annualTable" class="num"></table></div>
-    <p class="muted" style="margin:10px 2px 0">Allega qui i cedolini di ogni mese: restano inclusi nel backup e nella sincronizzazione. Con l'AI accesa leggo netto e mese e ti propongo lo stipendio. Clicca il nome di un mese per aprirlo nella Dashboard.</p>
+    <p class="muted" style="margin:10px 2px 0">Allega qui i cedolini di ogni mese: restano inclusi nel backup e nella sincronizzazione. Con l'AI accesa leggo netto e mese e ti propongo lo stipendio. Clicca il nome di un mese per aprirlo nella Home.</p>
   </div>
   <div class="card">
     <h3 id="cmpTitle">Confronto con l'anno precedente</h3>
@@ -1434,6 +1499,7 @@ body.selMode main{padding-bottom:170px}
 
 <!-- ================= MOVIMENTI ================= -->
 <section id="mov" class="tab">
+  <div class="subnav" role="group" aria-label="Movimenti"><button data-sub="mov">Lista</button><button data-sub="cal">Calendario</button></div>
   <div class="card">
     <div class="row">
       <button class="xlsBtn small" title="Scarica tutti i movimenti e i riepiloghi in Excel"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg>Excel</button>
@@ -1471,7 +1537,7 @@ body.selMode main{padding-bottom:170px}
   </div>
   <div class="card" id="docCard">
     <div class="cardHead"><h3>📁 Archivio documenti</h3><span class="muted" id="docCount"></span></div>
-    <p class="muted">Garanzie, contratti, polizze e ricevute, collegati alle spese, con la ricerca. Ti avviso prima delle scadenze. I cedolini allegati in Anno compaiono qui da soli.</p>
+    <p class="muted">Garanzie, contratti, polizze e ricevute, collegati alle spese, con la ricerca. Ti avviso prima delle scadenze. I cedolini allegati in Analisi → Anno compaiono qui da soli.</p>
     <div id="docAlert" class="docAlert" hidden></div>
     <div class="docBar"><input id="docQ" type="search" placeholder="Cerca, es. lavatrice, assicurazione" aria-label="Cerca nei documenti" autocomplete="off"><button class="primary small" id="docNew">＋ Aggiungi documento</button></div>
     <div class="docTypes" id="docTypes" role="group" aria-label="Tipo di documento"><button data-dt="" class="on" aria-pressed="true">Tutti</button><button data-dt="garanzia" aria-pressed="false">🛡 Garanzie</button><button data-dt="contratto" aria-pressed="false">📝 Contratti</button><button data-dt="cedolino" aria-pressed="false">💶 Cedolini</button><button data-dt="polizza" aria-pressed="false">☂️ Polizze</button><button data-dt="ricevuta" aria-pressed="false">🧾 Ricevute</button><button data-dt="altro" aria-pressed="false">📄 Altro</button></div>
@@ -1496,7 +1562,7 @@ body.selMode main{padding-bottom:170px}
   </div>
   <div class="card" id="accManage">
     <div class="cardHead"><h3>Conti, contanti e debiti</h3></div>
-    <p class="muted">Crea i tuoi conti (es. Conto corrente, Carta, Contanti) per sapere quanto hai su ciascuno: quando aggiungi una spesa scegli con cosa hai pagato. Con “Sposta soldi” registri prelievi e giroconti. I debiti e crediti con altre persone compaiono nella Dashboard in “Chi deve a chi”.</p>
+    <p class="muted">Crea i tuoi conti (es. Conto corrente, Carta, Contanti) per sapere quanto hai su ciascuno: quando aggiungi una spesa scegli con cosa hai pagato. Con “Sposta soldi” registri prelievi e giroconti. I debiti e crediti con altre persone compaiono nella Home in “Chi deve a chi”.</p>
     <div id="accManageList"></div>
     <div class="row" style="gap:8px;margin-top:10px"><button class="primary small" id="accNewBtn">＋ Nuovo conto</button><button class="small" id="accMoveBtn2">⇄ Sposta soldi</button><button class="small" id="debtAddBtn2">👥 Debito o credito</button></div>
     <div id="trfList"></div>
@@ -1533,7 +1599,7 @@ body.selMode main{padding-bottom:170px}
   </div>
   <div class="card" id="lookCard">
     <div class="cardHead"><h3>Aspetto</h3><button class="small ghost" id="lookReset">Ripristina predefinito</button></div>
-    <p class="muted" style="margin:0 0 6px">Personalizza colori, logo, caratteri e la Dashboard. Le modifiche si vedono subito.</p>
+    <p class="muted" style="margin:0 0 6px">Personalizza colori, logo, caratteri e la Home. Le modifiche si vedono subito.</p>
     <h4 class="lookSec">Stili pronti</h4>
     <div class="presets" id="presetList"></div>
     <h4 class="lookSec">Logo e nome</h4>
@@ -1572,7 +1638,7 @@ body.selMode main{padding-bottom:170px}
       <div class="seg" data-opt="nav" data-scope="local"><button data-v="labels">Icone e nomi</button><button data-v="icons">Solo icone</button></div></div>
     <div class="setRow"><div class="setLbl"><b>Scheda all'apertura</b><span class="muted">Solo questo dispositivo</span></div>
       <select id="startTab" style="width:auto;min-width:160px" aria-label="Scheda all'apertura"></select></div>
-    <div class="setRow col"><div class="setLbl"><b>Dashboard: cosa vedere e in che ordine</b><span class="muted">Solo questo dispositivo · in ogni scheda puoi anche usare il pulsante <b>✥</b> in alto e trascinare i riquadri</span></div>
+    <div class="setRow col"><div class="setLbl"><b>Home: cosa vedere e in che ordine</b><span class="muted">Solo questo dispositivo · in ogni scheda puoi anche usare il pulsante <b>✥</b> in alto e trascinare i riquadri</span></div>
       <button class="small" id="homeEdit2" style="justify-self:start">✎ Apri “Personalizza la Home”</button><div class="dashParts" id="dashParts"></div></div>
     <p class="muted" style="margin:12px 0 0">Per cambiare colore e simbolo di una singola categoria, tocca la sua icona nella scheda <b>Budget</b>.</p>
   </div>
@@ -1731,6 +1797,7 @@ body.selMode main{padding-bottom:170px}
     <h3 id="heTitle">✎ Personalizza la Home</h3>
     <p class="muted" style="margin:-8px 0 10px">Accendi i riquadri che ti servono e mettili nell’ordine che preferisci. Vale solo su questo dispositivo.</p>
     <div class="hePresets"><span class="muted">Pronte:</span><button type="button" class="small" data-he-preset="essential">Essenziale</button><button type="button" class="small" data-he-preset="full">Tutto</button><button type="button" class="small ghost" data-he-preset="reset">Come all’inizio</button></div>
+    <label class="heInline"><input type="checkbox" id="heInline"> Aggiunta rapida fissa nella Home (invece del pannello che si apre con +)</label>
     <div id="heList" class="heList"></div>
     <div class="sheetBtns"><button type="button" id="heDrag">✥ Sposta trascinando</button><button type="button" class="primary" id="heDone">Fine</button></div>
   </div>
@@ -1996,6 +2063,10 @@ body.selMode main{padding-bottom:170px}
     <div class="mvBtns"><button class="small" id="mvPhoto">📷 Scontrino</button><button class="small" id="mvOpen">Apri l'app</button></div>
   </div>
 </div>
+<div id="addSheet" class="addSheet" hidden>
+  <div class="addBack" id="addBack"></div>
+  <div class="addPanel" id="addPanel" role="dialog" aria-modal="true" aria-label="Aggiungi un movimento"><div class="addGrip" aria-hidden="true"></div><button class="ghost addClose" id="addClose" aria-label="Chiudi">✕</button></div>
+</div>
 <button class="fab" id="fab" aria-label="Aggiungi un movimento"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 <div id="toast" role="status" aria-live="polite"></div>
 <input id="pdfPicker" type="file" accept="application/pdf" hidden>
@@ -2032,7 +2103,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.42';
+const APP_VERSION='2026.12.43';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -2087,7 +2158,7 @@ function parseNum(v){
   return round2(Number(s));
 }
 
-// Registro degli errori: se qualcosa va storto resta traccia (Dati → Diagnostica) e l'utente viene avvisato
+// Registro degli errori: se qualcosa va storto resta traccia (Impostazioni → Diagnostica) e l'utente viene avvisato
 const ERR_KEY='budget_flow_errors_v1';
 function logError(err,where){
   try{
@@ -2101,13 +2172,13 @@ let lastErrToast=0;
 window.addEventListener('error',ev=>{
   if(!ev.error&&!ev.message)return;   // risorse esterne che non caricano: non sono errori dell'app
   logError(ev.error||ev.message,'errore');
-  if(Date.now()-lastErrToast>8000){lastErrToast=Date.now();try{toast('Problema: '+String(ev.error?.message||ev.message).slice(0,90)+' (dettagli in Dati → Diagnostica)')}catch{}}
+  if(Date.now()-lastErrToast>8000){lastErrToast=Date.now();try{toast('Problema: '+String(ev.error?.message||ev.message).slice(0,90)+' (dettagli in Impostazioni → Diagnostica)')}catch{}}
 });
 window.addEventListener('unhandledrejection',ev=>{
   const m=String(ev.reason?.message||ev.reason||'');
   if(/Failed to fetch|NetworkError|Load failed|AbortError/i.test(m))return;   // rete assente: gestita altrove
   logError(ev.reason,'promessa');
-  if(Date.now()-lastErrToast>8000){lastErrToast=Date.now();try{toast('Problema: '+m.slice(0,90)+' (dettagli in Dati → Diagnostica)')}catch{}}
+  if(Date.now()-lastErrToast>8000){lastErrToast=Date.now();try{toast('Problema: '+m.slice(0,90)+' (dettagli in Impostazioni → Diagnostica)')}catch{}}
 });
 function toast(msg,action){
   const t=$('toast');
@@ -2261,7 +2332,7 @@ async function flushSave(){
     catch{storageMode='ls'}
   }
   try{localStorage.setItem(KEY,JSON.stringify(state));bc?.postMessage('saved')}
-  catch(err){alert('Impossibile salvare: lo spazio del browser è esaurito. Libera spazio dalla scheda Dati → Spazio e allegati, oppure esporta un backup.\n\nDettaglio: '+err.message)}
+  catch(err){alert('Impossibile salvare: lo spazio del browser è esaurito. Libera spazio dalla scheda Impostazioni → Spazio e allegati, oppure esporta un backup.\n\nDettaglio: '+err.message)}
 }
 /* Salvataggio d'emergenza: se l'app viene chiusa, ricaricata o messa in background prima che il salvataggio
    (asincrono) sia finito, una copia viene scritta subito e in modo sincrono; alla riapertura si recupera. */
@@ -2369,14 +2440,14 @@ async function migratePdfs(){
 
 // ---------- Query ----------
 let idxValid=false, monthExp=new Map(), monthInc=new Map(), catCount=new Map();
-let healthMemo=null,nsMemo=null;   // calcoli della Dashboard: si rifanno quando cambiano i dati
+let healthMemo=null,nsMemo=null,stripTyp=null;   // calcoli della Dashboard: si rifanno quando cambiano i dati
 function buildIndex(){
   byDate=new Map();incByDate=new Map();monthExp=new Map();monthInc=new Map();catCount=new Map();
   const add=(map,e)=>{let d=map.get(e.date);if(!d){d={total:0,items:[]};map.set(e.date,d)}d.total+=e.amount;d.items.push(e)};
   const push=(map,k,e)=>{let a=map.get(k);if(!a)map.set(k,a=[]);a.push(e)};
   for(const e of state.expenses){add(byDate,e);push(monthExp,e.date.slice(0,7),e);catCount.set(e.category,(catCount.get(e.category)||0)+1)}
   for(const e of state.incomes){add(incByDate,e);push(monthInc,e.date.slice(0,7),e)}
-  idxValid=true;healthMemo=null;nsMemo=null;learnIdx=null;nrmCache=new WeakMap();srchCache=new WeakMap();askNotes=null;fixedMemo=null;
+  idxValid=true;healthMemo=null;nsMemo=null;stripTyp=null;learnIdx=null;nrmCache=new WeakMap();srchCache=new WeakMap();askNotes=null;fixedMemo=null;
 }
 /* Spese fisse anche se inserite a mano ogni mese (mutuo, affitto, palestra…): una categoria è "fissa" se negli
    ultimi 3 mesi completi è stata pagata al massimo una volta al mese, in almeno 2 mesi, sempre con lo stesso
@@ -2456,7 +2527,8 @@ function runRecurring(){
 }
 
 // ---------- Navigazione ----------
-const TAB_NAMES={dash:'Dashboard',cal:'Calendario',graf:'Grafici',budget:'Budget',anno:'Anno',mov:'Movimenti',dati:'Dati'};
+const TAB_NAMES={dash:'Home',cal:'Movimenti',graf:'Analisi',budget:'Piani',anno:'Analisi',mov:'Movimenti',dati:'Impostazioni'};
+const NAV_OF={cal:'mov',anno:'graf'};
 let curTab='dash';
 function show(id){
   if(!state)return;            // durante l'avvio i tocchi non fanno nulla
@@ -2467,7 +2539,10 @@ function show(id){
   $('arrangeBtn').hidden=!canArrange(id);
   $('pageTitle').textContent=TAB_NAMES[id];
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.id===id));
-  document.querySelectorAll('.tabs button').forEach(b=>{b.classList.toggle('on',b.dataset.tab===id);b.setAttribute('aria-current',b.dataset.tab===id?'page':'false')});
+  const nid=NAV_OF[id]||id;
+  document.querySelectorAll('.tabs button[data-tab]').forEach(b=>{b.classList.toggle('on',b.dataset.tab===nid);b.setAttribute('aria-current',b.dataset.tab===nid?'page':'false')});
+  document.querySelectorAll('.subnav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sub===id));
+  if(addIsOpen())closeAdd(true);
   if(location.hash!=='#/'+id)history.replaceState(null,'','#/'+id); // '#/' evita che il browser scorra fino alla sezione
   render();
 }
@@ -2534,7 +2609,7 @@ function renderDash(){
   if(document.activeElement!==$('salary'))$('salary').value=numIn(sal);
 
   const big=$('saldoBig');
-  $('heroLabel').textContent=inc?'Saldo disponibile del mese':'Speso questo mese';
+  $('heroLabel').textContent=inc?(saldo<0?'Sei in rosso questo mese di':'Ti restano questo mese'):'Speso questo mese';
   if(inc){big.textContent=euro(saldo);big.className='big num '+(saldo<0?'neg':'pos')}
   else{big.textContent=euro(t);big.className='big num money'}
   const pct=inc?t/inc*100:0;
@@ -2581,7 +2656,7 @@ function renderDash(){
   else{vp.textContent='—';vp.className='num'}
   vp.parentElement.title=isCurrent?`Spese dal 1 al ${el} di questo mese contro lo stesso periodo del mese prima`:'Spese del mese contro il mese prima';
 
-  renderChart(avgAll);renderCalendar();renderDay();renderCats();renderDashGoals();renderAccCard();renderDebtCard();renderHealth();renderNoSpend();renderAddMore();renderToday();renderUpcoming();renderSumReady();renderTips();renderFreq();
+  renderStrip();renderChart(avgAll);renderCalendar();renderDay();renderCats();renderDashGoals();renderAccCard();renderDebtCard();renderHealth();renderNoSpend();renderAddMore();renderToday();renderUpcoming();renderSumReady();renderTips();renderFreq();
   try{renderHomeExtras()}catch(err){logError(err,'riquadri home')}
 }
 
@@ -3061,7 +3136,8 @@ let adding=false;
 async function addQuick(){
   if(adding)return;          // un secondo tocco mentre si salva non crea una spesa doppia
   adding=true;$('btnAdd').disabled=true;
-  try{await addQuickInner()}
+  const n0=state.expenses.length+state.incomes.length;
+  try{await addQuickInner();if(state.expenses.length+state.incomes.length>n0&&addIsOpen())closeAdd()}
   catch(err){logError(err,'aggiunta spesa');toast('Non sono riuscito ad aggiungere la spesa: '+(err.message||err))}
   finally{adding=false;$('btnAdd').disabled=false}
 }
@@ -3386,7 +3462,7 @@ async function scanReceipt(file,forceAi){
   if(file){try{img=await compressImage(file)}catch(err){toast(err.message);return}}
   else{img=pendingReceipt;if(!img?.data)return}
   const adv=!!forceAi||aiOn();
-  setKind('exp');
+  setKind('exp');if(!addInline()&&!addIsOpen())openAdd(null,true);
   pendingReceipt=img;$('aRecImg').src=img.data;$('aRecAi').hidden=true;$('aRecItems').hidden=true;
   setReceiptBox(adv?'✨ Lettura avanzata dello scontrino…':'Lettura dello scontrino…','Analisi sul dispositivo (al primo uso scarica il motore di lettura)',0);
   $('aReceipt').scrollIntoView({block:'nearest',behavior:'smooth'});
@@ -3967,7 +4043,7 @@ async function exportExcel(){
     pays.forEach(([k,pp],i)=>{const[yy,mm]=k.split('-').map(Number);CE.set(0,i+1,yy,XS.int).set(1,i+1,MONTHS[mm-1]).set(2,i+1,pp.name)
       .set(3,i+1,Math.max(1,Math.round((pp.size||0)/1024)),XS.int).set(4,i+1,pp.addedAt?new Date(pp.addedAt).toLocaleDateString('it-IT'):'')});
     CE.tables.push({name:'TabCedolini',ref:`A1:E${Math.max(2,pays.length+1)}`,columns:ch});
-    CE.set(6,0,'I PDF dei cedolini sono nell\u2019app (scheda Anno) e nel backup completo.',XS.muted);
+    CE.set(6,0,'I PDF dei cedolini sono nell\u2019app (Analisi → Anno) e nel backup completo.',XS.muted);
 
     // ---------- 5. Un foglio per ogni mese ----------
     const monthKeys=[...new Set([...moves.map(e=>keyOf(e.date)),...Object.keys(state.salary)])].sort().reverse();
@@ -4687,7 +4763,7 @@ on('bigCal','click',ev=>{const d=ev.target.closest('.d[data-date]');if(d)setSel(
 on('bigCal','keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){const d=ev.target.closest('.d[data-date]');if(d){ev.preventDefault();setSel(d.dataset.date)}}});
 on('calDayList','click',ev=>{const it=ev.target.closest('button.item');if(it)openEdit(it.dataset.id)});
 on('calToday','click',()=>setSel(todayStr()));
-on('calAdd','click',()=>{const d=sel;show('dash');$('aDate').value=d;$('quickAdd').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>$('aAmount').focus({preventScroll:true}),350)});
+on('calAdd','click',()=>openAdd(sel));
 
 // ---------- Collegamento facile degli altri dispositivi ----------
 /* Sul dispositivo già collegato compare un codice QR con un link che contiene SOLO il token (nel "#",
@@ -4968,7 +5044,12 @@ function applyTheme(){
   H.dataset.hero=pref('hero');H.dataset.radius=pref('radius');H.dataset.density=lpref('density');H.dataset.motion=lpref('motion');
   H.dataset.font=pref('font');H.dataset.bg=pref('bg');H.dataset.card=pref('card');H.dataset.nav=lpref('nav');
   if(pref('font')==='rounded'&&!document.getElementById('fontRounded')){const l=document.createElement('link');l.id='fontRounded';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap';document.head.append(l)}
-  try{renderLogo();applyDashLayout()}catch(err){logError(err,'logo / dashboard')}
+  try{
+    // una sola volta: la Home riparte con l'ordine della nuova struttura (i riquadri nascosti si riattivano in "Personalizza la Home")
+    if(!local.home2){const off=['kpiRow','chartCard','calRow','catCard','askCard','homeBud','homePie'];
+      local.dash={order:['todayCard','quickAdd','sumReady','tipsCard','upCard','homeRecent','healthCard','nsCard','debtCard','accCard','dashGoals','homeBud','kpiRow','chartCard','calRow','catCard','askCard','homePie'],off,on:HOME_NEW_OFF.filter(k=>!off.includes(k))};
+      local.home2=1;writeJSON(LOCAL_KEY,local)}
+    renderLogo();placeAdd();applyDashLayout()}catch(err){logError(err,'logo / dashboard')}
   H.style.setProperty('--zoom',lpref('scale'));
   $('userStyle').textContent=accentCss(pref('accent'),pref('accent2'));
   // copia locale dell'aspetto condiviso: all'apertura si applica subito, senza lampi
@@ -5053,7 +5134,7 @@ on('logoFile','change',async()=>{
   }catch(err){toast('Non riesco a usare questa immagine: '+(err.message||err))}
 });
 on('lookReset','click',()=>{
-  if(!confirm('Ripristinare l\u2019aspetto predefinito? (colori, logo, nome, caratteri, tema e Dashboard; l\u2019immagine caricata come logo resta disponibile)'))return;
+  if(!confirm('Ripristinare l\u2019aspetto predefinito? (colori, logo, nome, caratteri, tema e Home; l\u2019immagine caricata come logo resta disponibile)'))return;
   for(const k of Object.keys(LOCAL_DEF))delete local[k];writeJSON(LOCAL_KEY,local);
   for(const k of['accent','hero','radius','icons','accent2','bg','card','font','logo','title','subtitle']){delete state.prefs[k];stamp('prefs',k)}
   delete local.dash;writeJSON(LOCAL_KEY,local);
@@ -5109,7 +5190,7 @@ on('catCancel','click',()=>$('catDlg').close());
 on('catName','keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();confirmCatDialog()}});
 on('catDlg','click',ev=>{if(ev.target===$('catDlg'))$('catDlg').close()});
 // Pulsante "+" (telefono): porta all'aggiunta rapida
-on('fab','click',()=>{show('dash');$('quickAdd').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>$('aAmount').focus({preventScroll:true}),350)});
+on('fab','click',()=>openAdd());
 
 
 
@@ -5270,7 +5351,7 @@ function switchProfile(id){
     const name=(prompt('Nome del nuovo profilo (es. Sara):')||'').replace(/\s+/g,' ').trim().slice(0,30);if(!name)return;
     if(profiles.list.some(x=>x.name.toLowerCase()===name.toLowerCase()))return toast('Esiste già un profilo con questo nome');
     const id='p'+Date.now().toString(36);profiles.list.push({id,name});writeJSON(PROF_KEY,profiles);
-    if(confirm(`Profilo “${name}” creato. Aprirlo adesso?\n\nAl primo accesso l'app è vuota: ${name} potrà impostare il suo PIN in Dati → Sicurezza.`))switchProfile(id);else renderSecurity();
+    if(confirm(`Profilo “${name}” creato. Aprirlo adesso?\n\nAl primo accesso l'app è vuota: ${name} potrà impostare il suo PIN in Impostazioni → Sicurezza.`))switchProfile(id);else renderSecurity();
   });
   $('profRen').addEventListener('click',()=>{
     const name=(prompt('Nuovo nome del profilo:',PROFILE.name)||'').replace(/\s+/g,' ').trim().slice(0,30);if(!name||name===PROFILE.name)return;
@@ -5937,7 +6018,7 @@ function buildIcs(months,alarm){
   $('icsCancel').addEventListener('click',()=>$('icsDlg').close());
   $('icsForm').addEventListener('submit',()=>{
     const{text,n}=buildIcs(+$('icsMonths').value,$('icsAlarm').value);
-    if(!n){toast('Non ci sono scadenze nel periodo scelto: aggiungi spese ricorrenti in Budget');return}
+    if(!n){toast('Non ci sono scadenze nel periodo scelto: aggiungi spese ricorrenti in Piani');return}
     download('budget-flow-scadenze.ics',text,'text/calendar');
     toast(`Creato il file con ${n} ${n===1?'scadenza':'scadenze'}: aprilo per aggiungerle al calendario`);
   });
@@ -6276,7 +6357,7 @@ async function scanBill(file){
   if(!file)return;
   if(file.size>8*1048576){toast('PDF troppo grande (massimo 8 MB)');return}
   const my=++scanToken;
-  show('dash');setKind('exp');
+  show('dash');setKind('exp');openAdd(null,true);
   let data;try{data=await blobToDataURL(new Blob([await file.arrayBuffer()],{type:'application/pdf'}))}catch{toast('Non riesco a leggere il file');return}
   pendingReceipt={data,size:file.size,pdf:1};$('aRecImg').src=PDF_ICON;
   setReceiptBox('Lettura della bolletta…','Analisi sul dispositivo (al primo uso scarica il lettore PDF)',0);
@@ -7505,9 +7586,9 @@ function healthScore(){
       const bl=[...Object.entries(state.budgets).filter(([,b])=>b>0).map(([c,b])=>({cs:new Set([c]),b})),...state.groups.filter(g=>g.budget>0).map(g=>({cs:new Set(groupCats(g.id)),b:g.budget}))];
       let ok=0,tot=0;for(const[py,pm]of prev){const a=expMonth(py,pm);for(const x of bl){tot++;if(a.reduce((s,e)=>x.cs.has(e.category)?s+e.amount:s,0)<=x.b+.005)ok++}}
       parts.push({k:'bud',name:'Budget rispettati',max:20,pts:tot?20*ok/tot:null,
-        txt:tot?`${ok} su ${tot} negli ultimi ${N===1?'mese':N+' mesi'}`:'Non calcolato: imposta un budget per le categorie principali (scheda Budget)',
+        txt:tot?`${ok} su ${tot} negli ultimi ${N===1?'mese':N+' mesi'}`:'Non calcolato: imposta un budget per le categorie principali (scheda Piani)',
         good:'rispetti i budget',bad:'superi spesso i budget',
-        tip:'Alcuni budget vengono superati spesso: nella scheda Budget controlla quali, poi rendili più realistici o riduci quelle spese.'});
+        tip:'Alcuni budget vengono superati spesso: nella scheda Piani controlla quali, poi rendili più realistici o riduci quelle spese.'});
       // 5) debiti da restituire
       const owe=debtSummary().reduce((a,x)=>x.net<0?a-x.net:a,0);
       parts.push({k:'debt',name:'Debiti',max:15,pts:15*(1-clamp01(owe/(inc*.5))),
@@ -7625,7 +7706,7 @@ function renderAccManage(){
     if(!confirm(`Eliminare il conto "${a.name}"?\nLe spese e le entrate restano: semplicemente non saranno più legate a un conto.`))return;
     state.accounts=state.accounts.filter(x=>x!==a);tombstone(a.id);$('accDlg').close();save();toast('Conto eliminato')});
   // sposta soldi
-  const openTrf=()=>{if(state.accounts.length<2){toast('Servono almeno due conti: creali in Dati → Conti, contanti e debiti',{label:'Vai',fn:goAcc});return}
+  const openTrf=()=>{if(state.accounts.length<2){toast('Servono almeno due conti: creali in Impostazioni → Conti, contanti e debiti',{label:'Vai',fn:goAcc});return}
     const L2=sortedAccs();$('trfFrom').innerHTML=accOptions(L2[0].id);$('trfTo').innerHTML=accOptions((L2.find(a=>/contant|cash/i.test(a.name))||L2[1]).id);
     $('trfAmount').value='';$('trfNote').value='';$('trfDate').value=todayStr();$('trfDlg').showModal();setTimeout(()=>$('trfAmount').focus(),50)};
   for(const id of['accMoveBtn','accMoveBtn2'])$(id).addEventListener('click',openTrf);
@@ -8678,12 +8759,12 @@ function renderHomePie(){
 }
 // pannello "Personalizza la Home"
 function renderHomeEd(){
-  const L=dashLayout();
+  const L=dashLayout();$('heInline').checked=addInline();
   $('heList').innerHTML=L.order.map((id,i)=>{const nm=(DASH_PARTS.find(x=>x[0]===id)||[])[1]||id,off=L.off.includes(id),fixed=id==='quickAdd',isNew=HOME_NEW_OFF.includes(id);
     let opt='';
     if(!off&&id==='homeRecent')opt=`<label class="heOpt">Quanti<select data-he-recent>${[3,5,8,10].map(n=>`<option${(homeOpt().recent||5)===n?' selected':''}>${n}</option>`).join('')}</select></label>`;
     if(!off&&id==='homeBud'){const{all}=budPins(),pin=homeOpt().bud||[];
-      opt=all.length?`<div class="heOpt heBud"><span>Quali budget? ${pin.length?'':'<i>(automatico: i 3 più usati)</i>'}</span>${all.map(x=>`<label class="heChip"><input type="checkbox" data-he-bud="${esc(x.k)}"${pin.includes(x.k)?' checked':''}>${esc(x.name)}</label>`).join('')}</div>`:'<div class="heOpt muted">Imposta prima un budget nella scheda Budget.</div>'}
+      opt=all.length?`<div class="heOpt heBud"><span>Quali budget? ${pin.length?'':'<i>(automatico: i 3 più usati)</i>'}</span>${all.map(x=>`<label class="heChip"><input type="checkbox" data-he-bud="${esc(x.k)}"${pin.includes(x.k)?' checked':''}>${esc(x.name)}</label>`).join('')}</div>`:'<div class="heOpt muted">Imposta prima un budget nella scheda Piani.</div>'}
     return`<div class="heRow${off?' off':''}"><label class="heSw"><input type="checkbox" role="switch" data-he-show="${id}"${off?'':' checked'}${fixed?' disabled':''} aria-label="Mostra ${esc(nm)}"><span class="heTxt"><b>${esc(nm)}${isNew?' <span class="heNew">Nuovo</span>':''}</b><span class="muted">${esc(fixed?'Resta sempre visibile':HOME_DESC[id]||'')}</span></span></label>
       <span class="heArr"><button type="button" class="small" data-he-up="${id}"${i?'':' disabled'} aria-label="Sposta su ${esc(nm)}">↑</button><button type="button" class="small" data-he-down="${id}"${i<L.order.length-1?'':' disabled'} aria-label="Sposta giù ${esc(nm)}">↓</button></span>${opt}</div>`}).join('');
 }
@@ -8728,15 +8809,15 @@ async function receiveShare(){
     await caches.delete('bf-share')}catch(err){logError(err,'condivisione')}
   const f=files[0];
   if(f){
-    if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){show('dash');return scanBill(f)}
-    if(f.type.startsWith('image/')){show('dash');return scanReceipt(f)}
+    if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){show('dash');openAdd(null,true);return scanBill(f)}
+    if(f.type.startsWith('image/')){show('dash');openAdd(null,true);return scanReceipt(f)}
     if(/\.(csv|xlsx|xls|txt)$/i.test(f.name)){show('dati');return startImport(f)}
     toast('Questo tipo di file non si può leggere: condividi una bolletta PDF, la foto di uno scontrino o l’estratto conto');return;
   }
-  if(text.trim()){show('dash');setKind('exp');const m=text.match(/(\d{1,3}(?:\.\d{3})*,\d{2}|\d+[.,]\d{2})\s*(?:€|eur)|(?:€|eur)\s*(\d{1,3}(?:\.\d{3})*,\d{2}|\d+[.,]\d{2})/i);
+  if(text.trim()){show('dash');openAdd(null,true);setKind('exp');const m=text.match(/(\d{1,3}(?:\.\d{3})*,\d{2}|\d+[.,]\d{2})\s*(?:€|eur)|(?:€|eur)\s*(\d{1,3}(?:\.\d{3})*,\d{2}|\d+[.,]\d{2})/i);
     if(m){const v=parseNum(m[1]||m[2]);if(v>0)$('aAmount').value=numIn(v)}
     $('aNote').value=text.replace(/\s+/g,' ').trim().slice(0,60);$('aNote').dispatchEvent(new Event('input',{bubbles:true}));
-    $('quickAdd').scrollIntoView({block:'center'});toast('Controlla importo e categoria, poi premi Aggiungi')}
+    if(addInline())$('quickAdd').scrollIntoView({block:'center'});toast('Controlla importo e categoria, poi premi Aggiungi')}
 }
 function handleLaunch(){
   const qs=new URLSearchParams(location.search),d=qs.get('do');
@@ -8745,11 +8826,89 @@ function handleLaunch(){
   history.replaceState(null,'',location.pathname+location.hash);
   if(d==='share'){receiveShare();return}
   show('dash');setKind('exp');
-  const card=$('quickAdd');setTimeout(()=>card.scrollIntoView({block:'center'}),60);
-  if(d==='add'){setTimeout(()=>$('aAmount').focus(),120);return}
+  openAdd(null,d!=='add');
   if(d==='photo'||d==='bill'){const b=$(d==='photo'?'btnCam':'btnBill');b.classList.add('shortcutGlow');setTimeout(()=>b.classList.remove('shortcutGlow'),4000);
     toast(d==='photo'?'Pronto: tocca “Scatta foto” per fotografare lo scontrino':'Pronto: scegli la bolletta in PDF',{label:d==='photo'?'Scatta':'Scegli',fn:()=>b.click()})}
 }
+
+
+// ---------- Striscia del mese nella fascia in alto: un colore per ogni giorno, dal più tranquillo al più caro ----------
+function stripTypical(){
+  if(stripTyp&&stripTyp.k===y+'-'+m)return stripTyp.v;
+  const vals=[];
+  for(let k=1;k<=3;k++){const d=new Date(y,m-1-k,1),Y=d.getFullYear(),M=d.getMonth()+1,dim=new Date(Y,M,0).getDate(),per=new Map();
+    for(const e of expMonth(Y,M))if(!isFixedExp(e))per.set(e.date,(per.get(e.date)||0)+e.amount);
+    for(let dd=1;dd<=dim;dd++){const v=per.get(`${Y}-${pad(M)}-${pad(dd)}`);if(v>0)vals.push(v)}}
+  vals.sort((a,b)=>a-b);
+  const v=vals.length>=5?vals[Math.floor(vals.length/2)]:20;
+  stripTyp={k:y+'-'+m,v};return v;
+}
+function renderStrip(){
+  const box=$('mStrip');if(!box)return;
+  const dim=new Date(y,m,0).getDate(),td=todayStr(),typ=stripTypical(),per=new Map();
+  for(const e of expMonth())if(!isFixedExp(e))per.set(e.date,(per.get(e.date)||0)+e.amount);
+  const mx=Math.max(typ*2.2,...per.values(),1),DF=new Intl.DateTimeFormat('it-IT',{weekday:'short',day:'numeric',month:'long'});
+  let h='',quiet=0,heavy=0;
+  for(let d=1;d<=dim;d++){
+    const ds=`${y}-${pad(m)}-${pad(d)}`,v=per.get(ds)||0,fut=ds>td,r=v/typ;
+    const lv=fut?'':v<=0?'':r<.5?'h1':r<1.1?'h2':r<2?'h3':'h4';
+    if(!fut){if(r<1.1)quiet++;else heavy++}
+    const hh=fut?12:Math.max(5,Math.round(Math.min(v/mx,1)*46));
+    const lbl=DF.format(new Date(ds+'T12:00:00'))+(fut?': giorno futuro':v?`: spese extra ${euro(v)}`:': nessuna spesa extra');
+    h+=`<button type="button" class="${lv}${fut?' fut':''}${ds===td?' t':''}" data-strip="${ds}" title="${esc(lbl)}" aria-label="${esc(lbl)}"><i style="height:${hh}px"></i></button>`;
+  }
+  if(box._h!==h){box._h=h;box.innerHTML=h}
+  box.setAttribute('aria-label',`Spese extra giorno per giorno: ${quiet} giorni tranquilli, ${heavy} giorni sopra il solito. Tocca un giorno per aprirlo nel calendario.`);
+  const tday=+td.slice(8),cur=td.slice(0,7)===`${y}-${pad(m)}`;
+  $('mAxT').textContent=cur?'oggi '+tday:'';$('mAxE').textContent=dim;
+}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-strip]');if(!b)return;setSel(b.dataset.strip);show('cal')});
+
+// ---------- Pannello "Aggiungi" (si apre con il + al centro del menu) ----------
+// L'aggiunta rapida è la stessa di prima (scontrino, bolletta, voce, ricorrenze…): cambia solo dove compare.
+// Chi la preferisce fissa nella Home può riattivarla in "Personalizza la Home".
+const addInline=()=>!!local.addInline;
+let qaSlot=null,addRet=null;
+function placeAdd(){
+  const qa=$('quickAdd');if(!qa)return;
+  if(!qaSlot){qaSlot=document.createComment('quickAdd');qa.before(qaSlot)}
+  if(addInline()){if(qa.parentNode!==qaSlot.parentNode)qaSlot.after(qa);if(addIsOpen())closeAdd(true)}
+  else if(qa.parentNode!==$('addPanel'))$('addPanel').append(qa);
+  applyLayout('dash');
+}
+const addIsOpen=()=>!$('addSheet').hidden;
+function openAdd(date,noFocus){
+  if(date&&DATE_RE.test(date))$('aDate').value=date;
+  if(addInline()){if(curTab!=='dash')show('dash');$('quickAdd').scrollIntoView({behavior:'smooth',block:'center'});if(!noFocus)setTimeout(()=>$('aAmount').focus({preventScroll:true}),350);return}
+  if(addIsOpen()){if(!noFocus)$('aAmount').focus({preventScroll:true});return}
+  addRet=document.activeElement;
+  const sh=$('addSheet');sh.hidden=false;document.body.classList.add('addOpen');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>sh.classList.add('open')));
+  $('addPanel').scrollTop=0;
+  if(!noFocus)setTimeout(()=>$('aAmount').focus({preventScroll:true}),60);
+}
+function closeAdd(quiet){
+  const sh=$('addSheet');if(sh.hidden)return;
+  sh.classList.remove('open');document.body.classList.remove('addOpen');
+  const done=()=>{if(!sh.classList.contains('open'))sh.hidden=true};
+  if(quiet||matchMedia('(prefers-reduced-motion:reduce)').matches)done();else setTimeout(done,230);
+  if(!quiet&&addRet?.isConnected&&addRet.focus)try{addRet.focus({preventScroll:true})}catch{}
+  addRet=null;
+}
+on('navAdd','click',()=>openAdd());
+on('addClose','click',()=>closeAdd());
+on('addBack','click',()=>closeAdd());
+on('setBtn','click',()=>show('dati'));
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&addIsOpen()&&!document.querySelector('dialog[open]')){ev.preventDefault();closeAdd()}});
+// trappola del fuoco dentro il pannello (Tab non esce dietro)
+$('addSheet').addEventListener('keydown',ev=>{
+  if(ev.key!=='Tab')return;
+  const f=[...$('addPanel').querySelectorAll('button,input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter(x=>!x.disabled&&x.offsetParent);
+  if(!f.length)return;const a=f[0],z=f[f.length-1];
+  if(ev.shiftKey&&document.activeElement===a){ev.preventDefault();z.focus()}else if(!ev.shiftKey&&document.activeElement===z){ev.preventDefault();a.focus()}
+});
+document.addEventListener('click',ev=>{const b=ev.target.closest('.subnav button[data-sub]');if(b)show(b.dataset.sub)});
+on('heInline','change',ev=>{local.addInline=ev.target.checked;writeJSON(LOCAL_KEY,local);placeAdd();renderHomeEd();toast(ev.target.checked?'Aggiunta rapida fissa nella Home':'Aggiunta rapida nel pannello del +')});
 
 // ---------- Avvio ----------
 /* Avvio protetto: ogni passaggio è separato, così un errore non lascia l'app a metà.

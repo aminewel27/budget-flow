@@ -42,6 +42,7 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
+| **2026.12.43** | Nuova struttura: menu con +, Home con striscia dei giorni, sotto-schede |
 | **2026.12.42** | Avviso «più del solito» coerente con la stagione |
 | **2026.12.41** | Importi nascosti anche nel punteggio salute, impostazioni della sfida più ordinate, Dashboard più veloce |
 | **2026.12.40** | Previsioni stagionali, punteggio «Salute delle tue finanze», sfida «giorni senza spese extra» |
