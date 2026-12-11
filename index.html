@@ -2032,7 +2032,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.41';
+const APP_VERSION='2026.12.42';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -5808,9 +5808,10 @@ function buildTips(){
     // b) categorie in forte aumento questo mese
     if(d>=10){
       const td=todayStr(),curBy={};for(const e of expMonth(Y,M))if(e.date<=td&&!isFixedExp(e))curBy[e.category]=(curBy[e.category]||0)+e.amount;
-      Object.entries(curBy).map(([c,v])=>({c,proj:v/d*dim,avg:avgCat(c)})).filter(x=>x.avg>=30&&x.proj>=x.avg*1.4&&x.proj-x.avg>=30&&!state.budgets[x.c])
+      // il "solito" tiene conto della stagione: a dicembre spendere di più al ristorante è normale
+      Object.entries(curBy).map(([c,v])=>({c,proj:v/d*dim,avg:avgCat(c)*seasonFactor(new Set([c]),Y,M)})).filter(x=>x.avg>=30&&x.proj>=x.avg*1.4&&x.proj-x.avg>=30&&!state.budgets[x.c])
         .sort((a,b)=>(b.proj-b.avg)-(a.proj-a.avg)).slice(0,2)
-        .forEach(x=>add({id:`up:${x.c}:${cur}`,kind:'alert',icon:'📊',score:700,text:`<b>${esc(x.c)}</b>: questo mese stai spendendo più del solito, a fine mese circa ${euro(x.proj)} contro una media di ${euro(x.avg)}.`}));
+        .forEach(x=>add({id:`up:${x.c}:${cur}`,kind:'alert',icon:'📊',score:700,text:`<b>${esc(x.c)}</b>: questo mese stai spendendo più del solito, a fine mese circa ${euro(x.proj)} contro ${euro(x.avg)} di solito${x.avg!==avgCat(x.c)?` a ${mon}`:''}.`}));
     }
     // c) tante piccole spese
     for(const[c,arr]of Object.entries(byCat)){

@@ -1,9 +1,7 @@
 {
-  "version": "2026.12.41",
+  "version": "2026.12.42",
   "date": "11/12/2026",
   "notes": [
-    "Con «Importi nascosti» attivo, il riquadro «Salute delle tue finanze» ora nasconde sempre gli importi",
-    "Impostazioni della sfida più ordinate: caselle delle categorie in colonne e menu dell'obiettivo compatto",
-    "Dashboard e Budget più veloci con tanti dati: le liste delle categorie si ricreano solo quando cambiano"
+    "L'avviso «questo mese stai spendendo più del solito» ora tiene conto della stagione: a dicembre non segnala come strano quello che fai ogni dicembre"
   ]
 }
