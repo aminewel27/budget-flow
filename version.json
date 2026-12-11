@@ -1,8 +1,9 @@
 {
-  "version": "2026.12.39",
-  "date": "09/12/2026",
+  "version": "2026.12.40",
+  "date": "10/12/2026",
   "notes": [
-    "Privacy: le spese di esempio che vede chi apre l'app la prima volta ora sono inventate e cadono nel mese in corso",
-    "Chi aveva installato l'app senza aggiungere dati propri: le vecchie spese di esempio vengono sostituite automaticamente da quelle inventate"
+    "Previsioni dei budget che tengono conto della stagione (es. dicembre con i regali) e avviso quando arriva un mese più caro del solito",
+    "Nuovo riquadro «Salute delle tue finanze»: punteggio da 0 a 100 con le 5 voci e un consiglio",
+    "Nuova «Sfida: giorni senza spese extra»: giorni di fila, obiettivo settimanale e record"
   ]
 }

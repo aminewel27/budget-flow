@@ -346,6 +346,30 @@ a.linkBtn:hover{background:var(--surface-2)}
 .freqRow button.freq .av{width:24px;height:24px;font-size:13px;border-radius:8px}
 .freqRow button.freq.var b{color:var(--muted);font-weight:500}
 .tipsCard #tipsList{display:grid;gap:10px}
+.hsTop{display:flex;align-items:center;gap:16px;margin-bottom:12px}
+.hsRing{--p:0;--c:var(--pos);flex:none;width:84px;height:84px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--surface-2) 0)}
+.hsRing b{width:66px;height:66px;border-radius:50%;background:var(--surface);display:grid;place-items:center;font-size:24px;line-height:1}
+.hsRing b small{display:block;font-size:11px;font-weight:500;color:var(--muted)}
+.hsTop .hsTxt{display:grid;gap:3px}.hsTop .hsTxt b{font-size:17px}
+.hsRows{display:grid;gap:9px}
+.hsRow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:14px}
+.hsRow .muted{grid-column:1/-1;font-size:12.5px}
+.hsRow .bar{grid-column:1/-1;height:6px;border-radius:9px;background:var(--surface-2);overflow:hidden}
+.hsRow .bar i{display:block;height:100%;border-radius:9px}
+.hsTip{margin:12px 0 0;padding:10px 12px;border-radius:var(--radius-sm);background:var(--surface-2);font-size:14px}
+.nsStreak{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.nsStreak b.num{font-size:28px;flex:none}.nsStreak>span{line-height:1.35}
+.nsWeek{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:4px 0 10px}
+.nsWeek span{display:grid;gap:3px;justify-items:center;font-size:11px;color:var(--muted)}
+.nsWeek i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:14px;background:var(--surface-2);color:var(--muted);border:1px dashed var(--border)}
+.nsWeek i.ok{background:var(--pos-soft);color:var(--pos);border:0;font-weight:700}
+.nsWeek i.no{background:var(--warn-soft);color:var(--warn-ink,var(--warn));border:0}
+.nsWeek i.today{outline:2px solid var(--accent);outline-offset:2px}
+.nsCard p{margin:4px 0}
+.nsSet{margin-top:10px}.nsSet summary{cursor:pointer;color:var(--muted);font-size:14px}
+.nsGoalL{display:flex;align-items:center;gap:8px;margin:10px 0 4px;flex-wrap:wrap}
+.nsCats{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:14px}
+.nsCats label{display:inline-flex;align-items:center;gap:6px}
 .tipItem{display:grid;grid-template-columns:28px 1fr;gap:4px 10px;padding:12px;border-radius:var(--radius-sm);background:var(--surface-2)}
 .tipItem.alert{background:var(--warn-soft)}
 .tipItem.good{background:var(--pos-soft)}
@@ -1216,6 +1240,19 @@ body.selMode main{padding-bottom:170px}
     <div class="cardHead"><h3>Obiettivi di risparmio</h3><button class="small" id="dashGoalsGo">Gestisci</button></div>
     <div id="dashGoalList"></div>
   </div>
+  <div class="card healthCard" id="healthCard" hidden>
+    <div class="cardHead"><h3>Salute delle tue finanze</h3><span class="muted" id="hsWhen"></span></div>
+    <div id="hsBody"></div>
+  </div>
+  <div class="card nsCard" id="nsCard" hidden>
+    <div class="cardHead"><h3>Sfida: giorni senza spese extra</h3><span class="muted num" id="nsMonth"></span></div>
+    <div id="nsBody"></div>
+    <details class="nsSet"><summary>Impostazioni della sfida</summary>
+      <label class="nsGoalL">Obiettivo: <select id="nsGoal" aria-label="Giorni senza spese extra a settimana"></select> giorni a settimana</label>
+      <p class="muted">Spese <b>necessarie</b> (non rompono la sfida). Le spese fisse e ricorrenti non contano mai.</p>
+      <div id="nsCats" class="nsCats"></div>
+    </details>
+  </div>
   <div class="card" id="homeRecent">
     <div class="cardHead"><h3>Ultimi movimenti</h3><button class="small" data-goto-tab="mov">Tutti</button></div>
     <div id="hrList" class="list"></div>
@@ -1993,7 +2030,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.39';
+const APP_VERSION='2026.12.40';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -2126,7 +2163,8 @@ const PREF_OK={accent2:v=>v===''||HEX_RE.test(v),bg:v=>['plain','tint','dots','g
   logoImg:v=>v===''||(typeof v==='string'&&v.length<200000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v)),
   title:v=>typeof v==='string'&&v.length<=24,subtitle:v=>typeof v==='string'&&v.length<=40,
   accent:v=>v===''||HEX_RE.test(v),hero:v=>['gradient','solid','soft'].includes(v),radius:v=>['s','m','l'].includes(v),
-  icons:v=>['emoji','initial'].includes(v),photo:v=>['low','normal','high'].includes(v)};
+  icons:v=>['emoji','initial'].includes(v),photo:v=>['low','normal','high'].includes(v),
+  needCats:v=>Array.isArray(v)&&v.length<=500&&v.every(x=>typeof x==='string'&&x.length<=80),nsGoal:v=>Number.isInteger(v)&&v>=1&&v<=7};
 const LOCAL_DEF={theme:'auto',scale:'1',density:'comfort',motion:'on',nav:'labels',start:'dash'};
 const pref=k=>state?.prefs?.[k]||PREF_DEF[k];
 const lpref=k=>local[k]||LOCAL_DEF[k];
@@ -2329,13 +2367,14 @@ async function migratePdfs(){
 
 // ---------- Query ----------
 let idxValid=false, monthExp=new Map(), monthInc=new Map(), catCount=new Map();
+let healthMemo=null,nsMemo=null;   // calcoli della Dashboard: si rifanno quando cambiano i dati
 function buildIndex(){
   byDate=new Map();incByDate=new Map();monthExp=new Map();monthInc=new Map();catCount=new Map();
   const add=(map,e)=>{let d=map.get(e.date);if(!d){d={total:0,items:[]};map.set(e.date,d)}d.total+=e.amount;d.items.push(e)};
   const push=(map,k,e)=>{let a=map.get(k);if(!a)map.set(k,a=[]);a.push(e)};
   for(const e of state.expenses){add(byDate,e);push(monthExp,e.date.slice(0,7),e);catCount.set(e.category,(catCount.get(e.category)||0)+1)}
   for(const e of state.incomes){add(incByDate,e);push(monthInc,e.date.slice(0,7),e)}
-  idxValid=true;learnIdx=null;nrmCache=new WeakMap();srchCache=new WeakMap();askNotes=null;fixedMemo=null;
+  idxValid=true;healthMemo=null;nsMemo=null;learnIdx=null;nrmCache=new WeakMap();srchCache=new WeakMap();askNotes=null;fixedMemo=null;
 }
 /* Spese fisse anche se inserite a mano ogni mese (mutuo, affitto, palestra…): una categoria è "fissa" se negli
    ultimi 3 mesi completi è stata pagata al massimo una volta al mese, in almeno 2 mesi, sempre con lo stesso
@@ -2537,7 +2576,7 @@ function renderDash(){
   else{vp.textContent='—';vp.className='num'}
   vp.parentElement.title=isCurrent?`Spese dal 1 al ${el} di questo mese contro lo stesso periodo del mese prima`:'Spese del mese contro il mese prima';
 
-  renderChart(avgAll);renderCalendar();renderDay();renderCats();renderDashGoals();renderAccCard();renderDebtCard();renderAddMore();renderToday();renderUpcoming();renderSumReady();renderTips();renderFreq();
+  renderChart(avgAll);renderCalendar();renderDay();renderCats();renderDashGoals();renderAccCard();renderDebtCard();renderHealth();renderNoSpend();renderAddMore();renderToday();renderUpcoming();renderSumReady();renderTips();renderFreq();
   try{renderHomeExtras()}catch(err){logError(err,'riquadri home')}
 }
 
@@ -2633,7 +2672,7 @@ function renderBudget(){
       <button class="avBtn" data-cat-style="${esc(c)}" title="Cambia colore e simbolo" aria-label="Personalizza ${esc(c)}">${avatar(c,col)}</button>
       <span class="nm"><span class="name">${esc(c)}</span>
         <span class="spent num ${cls}">${b?`${euro(v)} di ${euro(b)} · ${Math.round(p)}%`:v?`${euro(v)} questo mese`:n?`${n} ${n===1?'spesa':'spese'} in archivio`:'Nessuna spesa'}</span>${(()=>{const f=b?catForecast(c):null;if(!f||f.proj==null||f.over)return'';
-          return f.overDay?`<span class="fc warnTxt num">📈 Previsione: ${euro(f.proj)} a fine mese · superi il budget verso il ${f.overDay}</span>`:`<span class="fc muted num">Previsione: ${euro(f.proj)} a fine mese ✓</span>`})()}</span>
+          return f.overDay?`<span class="fc warnTxt num">📈 Previsione: ${euro(f.proj)} a fine mese · superi il budget verso il ${f.overDay}${seasonTxt(f)}</span>`:`<span class="fc muted num">Previsione: ${euro(f.proj)} a fine mese ✓${seasonTxt(f)}</span>`})()}</span>
       <input data-budget="${esc(c)}" value="${numIn(b)}" inputmode="decimal" placeholder="Budget €" class="num" aria-label="Budget mensile ${esc(c)}">
       <span class="acts">
         <button class="ghost" data-cat-ren="${esc(c)}" title="Rinomina" aria-label="Rinomina ${esc(c)}"><svg class="i" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>
@@ -2648,7 +2687,7 @@ function renderBudget(){
     $('budgetList').innerHTML=GS.map((g,i)=>{
       const cs=groupCats(g.id),v=groupSpent(g),b=g.budget,p=b?v/b*100:0,col=groupColor(g),isOpen=open.has(g.id);
       const f=b?groupForecast(g):null;
-      const fc=f&&f.proj!=null&&!f.over?(f.overDay?`<span class="fc warnTxt num">📈 Previsione: ${euro(f.proj)} · superi il budget verso il ${f.overDay}</span>`:`<span class="fc muted num">Previsione: ${euro(f.proj)} a fine mese ✓</span>`):'';
+      const fc=f&&f.proj!=null&&!f.over?(f.overDay?`<span class="fc warnTxt num">📈 Previsione: ${euro(f.proj)} · superi il budget verso il ${f.overDay}${seasonTxt(f)}</span>`:`<span class="fc muted num">Previsione: ${euro(f.proj)} a fine mese ✓${seasonTxt(f)}</span>`):'';
       const top=cs.map(c=>[c,catMonth(c)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,4);
       return`<div class="grpBlock" style="--gc:${col}">
         <div class="grpHead">
@@ -4796,7 +4835,7 @@ function applyPreset(x){
 const DASH_PARTS=[['todayCard','Oggi puoi spendere'],['quickAdd','Aggiunta rapida'],['sumReady','Riepilogo del mese appena finito'],['tipsCard','Avvisi e consigli'],['upCard','In arrivo nei prossimi 7 giorni'],
   ['kpiRow','I quattro numeri del mese'],['askCard','Chiedi'],['chartCard','Andamento giornaliero'],['calRow','Calendario e dettaglio del giorno'],
   ['catCard','Ripartizione per categoria'],['dashGoals','Obiettivi di risparmio'],['accCard','I tuoi conti'],['debtCard','Chi deve a chi'],
-  ['homeRecent','Ultimi movimenti'],['homeBud','Budget in evidenza'],['homePie','Torta delle spese']];
+  ['healthCard','Salute delle tue finanze'],['nsCard','Sfida: giorni senza spese extra'],['homeRecent','Ultimi movimenti'],['homeBud','Budget in evidenza'],['homePie','Torta delle spese']];
 // riquadri nuovi della Home (partono nascosti) e stato della selezione multipla
 const HOME_NEW_OFF=['homeRecent','homeBud','homePie'];
 const SEL_LISTS=['moves','dayList','calDayList','hrList'];
@@ -4990,6 +5029,10 @@ on('lookCard','change',ev=>{
   else if(t.id==='startTab')setOpt('start','local',t.value);
   else if(t.dataset.dpShow){const L2=dashLayout();L2.off=t.checked?L2.off.filter(x=>x!==t.dataset.dpShow):[...L2.off,t.dataset.dpShow];saveDash(L2)}
   else if(t.id==='titleIn'||t.id==='subIn'){const k=t.id==='titleIn'?'title':'subtitle',v=t.value.replace(/\s+/g,' ').trim().slice(0,k==='title'?24:40);if(v!==pref(k)){if(v)state.prefs[k]=v;else delete state.prefs[k];stamp('prefs',k);persist();applyTheme()}}
+});
+on('nsCard','change',ev=>{const t=ev.target;
+  if(t.id==='nsGoal'){state.prefs.nsGoal=+t.value;stamp('prefs','nsGoal');save();return}
+  if(t.dataset.need!=null){const n=needSet();t.checked?n.add(t.dataset.need):n.delete(t.dataset.need);state.prefs.needCats=[...n].filter(c=>state.cats.includes(c)).sort();stamp('prefs','needCats');save()}
 });
 on('lookCard','input',ev=>{if(ev.target.id==='titleIn'||ev.target.id==='subIn'){const k=ev.target.id==='titleIn'?'title':'subtitle';state.prefs[k]=ev.target.value.slice(0,k==='title'?24:40);renderLogo()}});
 on('logoFile','change',async()=>{
@@ -5645,6 +5688,24 @@ function checkExpense(e){
    30 € ogni 5 giorni); man mano che il mese va avanti conta sempre di più il ritmo del mese in corso. */
 function catForecast(c){return forecastFor(new Set([c]),state.budgets[c])}
 function groupForecast(g){return forecastFor(new Set(groupCats(g.id)),g.budget)}
+/* Stagionalità: confronta lo stesso mese degli anni scorsi (fino a 2) con i 3 mesi che lo precedevano.
+   Es. se a dicembre di solito si spende il 40% in più che in settembre–novembre, il fattore è 1,4.
+   Serve almeno un anno di storia per quelle categorie; altrimenti 1 (nessun effetto). */
+function seasonFactor(cs,Y,M){
+  const has=x=>cs.has(x),varSum=(py,pm)=>{const a=expMonth(py,pm).filter(e=>has(e.category)&&!isFixedExp(e));return a.length?sum(a):null};
+  let r=0,n=0;
+  for(let k=1;k<=2;k++){
+    const ly=varSum(Y-k,M);if(ly==null)continue;
+    let base=0,bn=0;
+    for(let j=1;j<=3;j++){const dd=new Date(Y-k,M-1-j,1),py=dd.getFullYear(),pm=dd.getMonth()+1,v=varSum(py,pm);if(v!=null){base+=v/new Date(py,pm,0).getDate();bn++}}
+    if(bn<2||base<=0)continue;
+    r+=(ly/new Date(Y-k,M,0).getDate())/(base/bn);n++;
+  }
+  if(!n)return 1;
+  const f=Math.min(2.5,Math.max(.5,r/n));
+  return Math.abs(f-1)<.1?1:Math.round(f*100)/100;
+}
+const seasonTxt=f=>f&&f.season&&Math.abs(f.season-1)>=.15?` · a ${MONTHS[m-1].toLowerCase()} di solito ${f.season>1?'+':'−'}${Math.round(Math.abs(f.season-1)*100)}%`:'';
 function forecastFor(cs,b){
   const t=new Date(),Y=t.getFullYear(),M=t.getMonth()+1,has=x=>cs.has(x);
   if(!b||y!==Y||m!==M)return null;
@@ -5660,7 +5721,9 @@ function forecastFor(cs,b){
   if(d<4&&!hn&&!fixedIn.length)return{b,spent,proj:null,overDay:null,over:spent>b};
   const nVar=exps.filter(e=>!isFixedExp(e)&&e.date<=today).length;
   // con meno di 4 spese nel mese il ritmo attuale è poco indicativo: per i giorni che restano vale l'abitudine dei mesi scorsi
-  const W=Math.max(7,dim-d),rate=hn?(nVar<4?hist/hn:(variable+hist/hn*W)/(d+W)):variable/Math.max(d,1);
+  // l'abitudine dei mesi scorsi corretta per la stagione (es. dicembre con i regali, agosto con le vacanze)
+  const season=hn?seasonFactor(cs,Y,M):1,usual=hn?hist/hn*season:0;
+  const W=Math.max(7,dim-d),rate=hn?(nVar<4?usual:(variable+usual*W)/(d+W)):variable/Math.max(d,1);
   const extra={};
   for(const e of exps)if(e.date>today){const dd=+e.date.slice(8);extra[dd]=(extra[dd]||0)+e.amount}
   for(const r of state.recurring)if(has(r.category)&&r.start<=cur&&(!r.end||r.end>=cur)){const dd=Math.min(r.day,dim);if(dd>d&&!state.tomb[`r_${r.id}_${cur}`]&&!exps.some(e=>e.id===`r_${r.id}_${cur}`))extra[dd]=(extra[dd]||0)+r.amount}
@@ -5678,7 +5741,7 @@ function forecastFor(cs,b){
   for(let dd=d+1;dd<=dim;dd++){cum+=dayRate+(extra[dd]||0);if(overDay==null&&spent<=b&&cum>b+.005)overDay=dd}
   const allFixed=fixedIn.length===cs.size;
   if(allFixed&&!monthly)monthly=fixedIn.reduce((a,c)=>a+fx.get(c).amount,0);
-  return{b,spent,proj:round2(cum),overDay,over:spent>b,rate:dayRate,fixedLeft,daysLeft:dim-d,hist:hn>0||allFixed,once:once||allFixed,monthly:round2(monthly)};
+  return{b,spent,proj:round2(cum),overDay,over:spent>b,rate:dayRate,fixedLeft,daysLeft:dim-d,hist:hn>0||allFixed,once:once||allFixed,monthly:round2(monthly),season:dayRate?season:1};
 }
 function forecastWarning(c){
   const f=catForecast(c);
@@ -5687,6 +5750,26 @@ function forecastWarning(c){
   return fg&&fg.overDay&&!fg.over?` — a questo ritmo superi il budget "${g.name}" verso il ${fg.overDay} ${MONTHS[m-1].toLowerCase()}`:'';
 }
 
+// Avviso stagionale: confronta il mese (dell'anno scorso e di 2 anni fa) con i 3 mesi prima, categoria per categoria
+function seasonTip(add,Y,M,d,dim){
+  let TY=Y,TM=M,when='questo mese';
+  if(d>=dim-9){TM=M%12+1;TY=M===12?Y+1:Y;when='il prossimo mese'}else if(d>7)return;
+  const per={};let yrs=0,lyT=0,baseT=0;
+  for(let k=1;k<=2;k++){
+    const ly=expMonth(TY-k,TM).filter(e=>!isFixedExp(e));if(!ly.length)continue;
+    const bm=[];for(let j=1;j<=3;j++){const dd=new Date(TY-k,TM-1-j,1),a=expMonth(dd.getFullYear(),dd.getMonth()+1).filter(e=>!isFixedExp(e));if(a.length)bm.push(a)}
+    if(bm.length<2)continue;yrs++;
+    const c1={},c0={};for(const e of ly)c1[e.category]=(c1[e.category]||0)+e.amount;
+    for(const a of bm)for(const e of a)c0[e.category]=(c0[e.category]||0)+e.amount/bm.length;
+    for(const c of new Set([...Object.keys(c1),...Object.keys(c0)]))per[c]=(per[c]||0)+(c1[c]||0)-(c0[c]||0);
+    lyT+=sum(ly);baseT+=bm.reduce((a,x)=>a+sum(x),0)/bm.length;
+  }
+  if(!yrs||baseT<=0)return;
+  const extra=(lyT-baseT)/yrs,ratio=lyT/baseT,mon=MONTHS[TM-1].toLowerCase();
+  if(ratio<1.2||extra<50)return;
+  const top=Object.entries(per).map(([c,v])=>[c,v/yrs]).filter(x=>x[1]>=20).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  add({id:`season:${ym(TY,TM)}`,kind:'tip',icon:'🗓️',score:400+extra,text:`${cap(when)} è <b>${mon}</b>: di solito spendi circa il <b>${Math.round((ratio-1)*100)}% in più</b> degli altri mesi (circa <b>${euro(Math.round(extra))}</b> in più)${top.length?`, soprattutto per ${top.map(([c,v])=>`${esc(c)} (+${euro(Math.round(v))})`).join(', ')}`:''}. Conviene tenerli da parte: le previsioni dei budget ne tengono già conto.`});
+}
 // ---------- 7. Avvisi e consigli ----------
 const STREAMING=/netflix|spotify|disney|prime video|amazon prime|dazn|now tv|\bsky\b|apple|icloud|youtube|audible|infinity|paramount|tim vision|timvision|crunchyroll/i;
 let tipActs=new Map(),tipsAll=false;
@@ -5700,14 +5783,16 @@ function buildTips(){
     if(!g.budget)continue;const f=groupForecast(g);if(!f)continue;
     if(f.over)add({id:`over:g:${g.id}:${cur}`,kind:'alert',icon:'⚠️',score:1100,text:`Hai già superato il budget <b>${esc(g.name)}</b>: ${euro(f.spent)} su ${euro(f.b)}.`});
     else if(f.overDay){const perDay=Math.max(0,(f.b-f.spent-f.fixedLeft)/Math.max(1,f.daysLeft));
-      add({id:`fc:g:${g.id}:${cur}`,kind:'alert',icon:'📈',score:950,text:`Rischi di superare il budget <b>${esc(g.name)}</b> verso il <b>${f.overDay} ${mon}</b>: finora hai speso ${euro(f.spent)} su ${euro(f.b)} e, ${f.hist?'con quanto spendi di solito':'a questo ritmo'}, a fine mese arriveresti a circa <b>${Math.round(f.proj)} €</b>. `+(f.once?`Di solito è un solo pagamento da circa <b>${euro(f.monthly)}</b> al mese: se l’importo è cambiato, aggiorna il budget.`:perDay>=1?`Per restarci dentro: circa <b>${euro(perDay)} al giorno</b> fino a fine mese.`:(f.b-f.spent-f.fixedLeft>.005?`Ti restano solo <b>${euro(f.b-f.spent-f.fixedLeft)}</b> fino a fine mese.`:`Le spese già in programma (${euro(f.fixedLeft)}) occupano già tutto il budget.`))})}
+      add({id:`fc:g:${g.id}:${cur}`,kind:'alert',icon:'📈',score:950,text:`Rischi di superare il budget <b>${esc(g.name)}</b> verso il <b>${f.overDay} ${mon}</b>: finora hai speso ${euro(f.spent)} su ${euro(f.b)} e, ${f.hist?(f.season>1.05?`con quanto spendi di solito a ${mon}`:'con quanto spendi di solito'):'a questo ritmo'}, a fine mese arriveresti a circa <b>${Math.round(f.proj)} €</b>. `+(f.once?`Di solito è un solo pagamento da circa <b>${euro(f.monthly)}</b> al mese: se l’importo è cambiato, aggiorna il budget.`:perDay>=1?`Per restarci dentro: circa <b>${euro(perDay)} al giorno</b> fino a fine mese.`:(f.b-f.spent-f.fixedLeft>.005?`Ti restano solo <b>${euro(f.b-f.spent-f.fixedLeft)}</b> fino a fine mese.`:`Le spese già in programma (${euro(f.fixedLeft)}) occupano già tutto il budget.`))})}
   }
   for(const c of Object.keys(state.budgets)){
     const f=catForecast(c);if(!f)continue;
     if(f.over)add({id:`over:${c}:${cur}`,kind:'alert',icon:'⚠️',score:1000,text:`Hai già superato il budget <b>${esc(c)}</b>: ${euro(f.spent)} su ${euro(f.b)}.`});
     else if(f.overDay){const perDay=Math.max(0,(f.b-f.spent-f.fixedLeft)/Math.max(1,f.daysLeft));
-      add({id:`fc:${c}:${cur}`,kind:'alert',icon:'📈',score:900,text:`Rischi di superare il budget <b>${esc(c)}</b> verso il <b>${f.overDay} ${mon}</b>: finora hai speso ${euro(f.spent)} su ${euro(f.b)} e, ${f.hist?'con quanto spendi di solito':'a questo ritmo'}, a fine mese arriveresti a circa <b>${Math.round(f.proj)} €</b>. `+(f.once?`Di solito è un solo pagamento da circa <b>${euro(f.monthly)}</b> al mese: se l’importo è cambiato, aggiorna il budget.`:perDay>=1?`Per restarci dentro: circa <b>${euro(perDay)} al giorno</b> fino a fine mese.`:(f.b-f.spent-f.fixedLeft>.005?`Ti restano solo <b>${euro(f.b-f.spent-f.fixedLeft)}</b> fino a fine mese.`:`Le spese già in programma (${euro(f.fixedLeft)}) occupano già tutto il budget.`))})}
+      add({id:`fc:${c}:${cur}`,kind:'alert',icon:'📈',score:900,text:`Rischi di superare il budget <b>${esc(c)}</b> verso il <b>${f.overDay} ${mon}</b>: finora hai speso ${euro(f.spent)} su ${euro(f.b)} e, ${f.hist?(f.season>1.05?`con quanto spendi di solito a ${mon}`:'con quanto spendi di solito'):'a questo ritmo'}, a fine mese arriveresti a circa <b>${Math.round(f.proj)} €</b>. `+(f.once?`Di solito è un solo pagamento da circa <b>${euro(f.monthly)}</b> al mese: se l’importo è cambiato, aggiorna il budget.`:perDay>=1?`Per restarci dentro: circa <b>${euro(perDay)} al giorno</b> fino a fine mese.`:(f.b-f.spent-f.fixedLeft>.005?`Ti restano solo <b>${euro(f.b-f.spent-f.fixedLeft)}</b> fino a fine mese.`:`Le spese già in programma (${euro(f.fixedLeft)}) occupano già tutto il budget.`))})}
   }
+  // a2) mese "caro" in arrivo secondo la stagione (regali a dicembre, vacanze ad agosto…): nei primi giorni del mese per questo mese, negli ultimi 10 per il prossimo
+  try{seasonTip(add,Y,M,d,dim)}catch(err){logError(err,'avviso stagione')}
   // mesi completi precedenti con dati
   const prev=[];for(let k=1;k<=3;k++){const dd=new Date(Y,M-1-k,1),py=dd.getFullYear(),pm=dd.getMonth()+1;if(expMonth(py,pm).length)prev.push([py,pm])}
   if(prev.length>=2){
@@ -7373,6 +7458,116 @@ function renderDebtCard(){
   const L2=debtSummary();$('debtCard').hidden=!L2.length;if(!L2.length)return;
   $('debtList').innerHTML=L2.map(x=>`<details class="debtPerson"><summary>${avatar(x.person,catColor(x.person))}<span class="grow"><b>${esc(x.person)}</b> ${debtText(x)}<span class="muted">${x.items.length} ${x.items.length===1?'voce':'voci'} · tocca per i dettagli</span></span><button class="small" data-settle="${x.items.map(d=>d.id).join(',')}">Saldato</button></summary>
     ${x.items.sort(byDateDesc).map(d=>`<div class="debtRow"><span class="grow">${esc(d.note||(d.dir==='they'?'Prestito':'Debito'))}<span class="muted">${itDate(d.date)} · ${d.dir==='they'?'ti deve':'devi'}</span></span><b class="num">${euro(d.amount)}</b><button class="small ghost" data-settle="${d.id}">Saldato</button><button class="small ghost" data-debt-del="${d.id}" aria-label="Elimina">✕</button></div>`).join('')}</details>`).join('');
+}
+// ---------- Salute delle finanze (punteggio da 0 a 100) ----------
+const clamp01=x=>Math.max(0,Math.min(1,x));
+const mesiTxt=n=>{const r=Math.round(n*10)/10;return`${String(r).replace('.',',')} ${r===1?'mese':'mesi'}`};
+function healthScore(){
+  ensureIdx();const td=todayStr();
+  if(healthMemo&&healthMemo.day===td)return healthMemo.v;
+  const t=new Date(),Y=t.getFullYear(),M=t.getMonth()+1,prev=[];
+  for(let k=1;k<=3;k++){const dd=new Date(Y,M-1-k,1),py=dd.getFullYear(),pm=dd.getMonth()+1;if(expMonth(py,pm).length)prev.push([py,pm])}
+  let v;
+  if(!prev.length)v={wait:true};
+  else{
+    const N=prev.length,inc=prev.reduce((a,[py,pm])=>a+gInc(py,pm),0)/N,sp=prev.reduce((a,[py,pm])=>a+totalMonth(py,pm),0)/N;
+    if(inc<=0)v={noInc:true};
+    else{
+      const parts=[];
+      // 1) quanto si risparmia (ideale: almeno il 20% delle entrate)
+      const rate=(inc-sp)/inc;
+      parts.push({k:'save',name:'Quanto risparmi',max:30,pts:30*clamp01(rate/.2),
+        txt:rate<0?`Spendi più di quanto entra: ${euro(sp-inc)} al mese in media`:`Metti da parte il ${pct1(rate*100)} delle entrate (${euro(inc-sp)} al mese) · ideale almeno il 20%`,
+        good:'risparmi bene',bad:rate<0?'spendi più di quanto entra':'risparmi poco',
+        tip:`Per arrivare al 20% servirebbero circa <b>${euro(Math.max(0,inc*.2-(inc-sp)))} di spese in meno al mese</b>. Negli «Avvisi e consigli» trovi dove tagliare.`});
+      // 2) peso delle spese fisse (ideale: meno del 50% delle entrate)
+      const fixed=prev.reduce((a,[py,pm])=>a+sum(expMonth(py,pm).filter(isFixedExp)),0)/N,share=fixed/inc;
+      parts.push({k:'fixed',name:'Spese fisse',max:15,pts:15*clamp01((.8-share)/.3),
+        txt:`Sono il ${pct1(share*100)} delle entrate (${euro(fixed)} al mese) · ideale meno del 50%`,
+        good:'le spese fisse sono sotto controllo',bad:'le spese fisse pesano molto',
+        tip:'Le spese fisse pesano molto: rivedi abbonamenti e tariffe di luce, gas, telefono e assicurazione. Ogni euro risparmiato lì vale per tutti i mesi.'});
+      // 3) riserva per gli imprevisti: saldo dei conti + quanto messo negli obiettivi (ideale: 3 mesi di spese)
+      const known=state.accounts.length>0||state.goals.length>0;
+      const reserve=state.accounts.reduce((a,x)=>a+Math.max(0,accBalance(x)),0)+state.goals.reduce((a,g)=>a+Math.max(0,goalSaved(g.id)),0),months=sp>0?reserve/sp:3;
+      parts.push({k:'res',name:'Riserva per gli imprevisti',max:20,pts:known?20*clamp01(months/3):null,
+        txt:known?`I tuoi soldi da parte (${euro(reserve)}) coprono ${mesiTxt(months)} di spese · ideale almeno 3 mesi`:'Non calcolata: aggiungi i tuoi conti (Dati) o un obiettivo «Fondo emergenze»',
+        good:'hai una buona riserva',bad:`la riserva copre solo ${mesiTxt(months)}`,
+        tip:`Per avere 3 mesi di riserva ti mancano circa <b>${euro(Math.max(0,3*sp-reserve))}</b>: crea un obiettivo «Fondo emergenze» e versa un po' ogni mese.`});
+      // 4) budget rispettati nei mesi scorsi
+      const bl=[...Object.entries(state.budgets).filter(([,b])=>b>0).map(([c,b])=>({cs:new Set([c]),b})),...state.groups.filter(g=>g.budget>0).map(g=>({cs:new Set(groupCats(g.id)),b:g.budget}))];
+      let ok=0,tot=0;for(const[py,pm]of prev){const a=expMonth(py,pm);for(const x of bl){tot++;if(a.reduce((s,e)=>x.cs.has(e.category)?s+e.amount:s,0)<=x.b+.005)ok++}}
+      parts.push({k:'bud',name:'Budget rispettati',max:20,pts:tot?20*ok/tot:null,
+        txt:tot?`${ok} su ${tot} negli ultimi ${N===1?'mese':N+' mesi'}`:'Non calcolato: imposta un budget per le categorie principali (scheda Budget)',
+        good:'rispetti i budget',bad:'superi spesso i budget',
+        tip:'Alcuni budget vengono superati spesso: nella scheda Budget controlla quali, poi rendili più realistici o riduci quelle spese.'});
+      // 5) debiti da restituire
+      const owe=debtSummary().reduce((a,x)=>x.net<0?a-x.net:a,0);
+      parts.push({k:'debt',name:'Debiti',max:15,pts:15*(1-clamp01(owe/(inc*.5))),
+        txt:owe>0?`Devi ${euro(owe)} ad altre persone`:'Nessun debito da restituire',
+        good:'non hai debiti',bad:`hai ${euro(owe)} di debiti`,tip:'Restituire i debiti aperti («Chi deve a chi») fa salire il punteggio.'});
+      const kn=parts.filter(p=>p.pts!=null),score=Math.round(kn.reduce((a,p)=>a+p.pts,0)/kn.reduce((a,p)=>a+p.max,0)*100);
+      const byR=[...kn].sort((a,b)=>a.pts/a.max-b.pts/b.max),weak=byR[0],best=kn.reduce((x,p)=>p.pts/p.max>x.pts/x.max+1e-9?p:x);
+      v={score,N,parts,weak:weak.max-weak.pts>=3?weak:null,best:best.pts/best.max>=.8?best:null};
+    }
+  }
+  healthMemo={day:td,v};return v;
+}
+function renderHealth(){
+  const card=$('healthCard');card.hidden=!state.expenses.length;if(card.hidden)return;
+  const h=healthScore();
+  if(h.wait||h.noInc){$('hsWhen').textContent='';
+    $('hsBody').innerHTML=`<p class="muted">${h.wait?'Il punteggio appare dopo il primo mese completo con spese ed entrate.':'Per calcolare il punteggio servono le entrate dei mesi scorsi: inserisci lo stipendio o le altre entrate.'}</p>`;return}
+  const{score}=h,col=score>=80?'var(--pos)':score>=60?'var(--accent)':score>=40?'var(--warn)':'var(--neg)';
+  const lbl=score>=80?'Ottima':score>=60?'Buona':score>=40?'Discreta':'Da migliorare';
+  const sent=`${score}/100: ${h.best?h.best.good:''}${h.best&&h.weak&&h.weak.pts/h.weak.max<.6?', ma ':''}${h.weak&&h.weak.pts/h.weak.max<.6?h.weak.bad:''}${!h.best&&!(h.weak&&h.weak.pts/h.weak.max<.6)?'va abbastanza bene, ma si può migliorare':''}.`;
+  $('hsWhen').textContent=`ultimi ${h.N===1?'mese':h.N+' mesi'}`;
+  $('hsBody').innerHTML=`<div class="hsTop"><div class="hsRing" style="--p:${score};--c:${col}" role="img" aria-label="Punteggio ${score} su 100"><b class="num">${score}<small>su 100</small></b></div>
+    <div class="hsTxt"><b style="color:${col}">${lbl}</b><span>${esc(cap(sent))}</span></div></div>
+    <div class="hsRows">${h.parts.map(p=>{const r=p.pts==null?null:p.pts/p.max;return`<div class="hsRow"><span>${p.name}</span><b class="num">${r==null?'—':`${Math.round(p.pts)}/${p.max}`}</b>
+      ${r==null?'':`<span class="bar"><i style="width:${(r*100).toFixed(0)}%;background:${r>=.8?'var(--pos)':r>=.5?'var(--warn)':'var(--neg)'}"></i></span>`}<span class="muted">${p.txt}</span></div>`}).join('')}</div>
+    ${h.weak?`<p class="hsTip">💡 ${h.weak.tip}</p>`:''}`;
+}
+// ---------- Sfida: giorni senza spese extra ----------
+const NEED_RX=/\bspesa\b|supermerc|aliment|farmac|salute|medic|dottor|visit[ae]|ospedal|dentist|bollett|\bluce\b|\bgas\b|\bacqua\b|carburant|benzin|diesel|gasolio|trasport|treno|\bbus\b|autobus|metro|mutu|affitt|condomin|assicur|tass[ae]|impost|scuol|asilo|\brata|prestit|finanziam|telefon|internet|veterinar/i;
+function needSet(){
+  const p=state.prefs.needCats;
+  return new Set(Array.isArray(p)?p:state.cats.filter(c=>NEED_RX.test(c+' '+(grpOf(c)?.name||''))));
+}
+function noSpendStats(){
+  ensureIdx();const td=todayStr(),goal=state.prefs.nsGoal||3,key=td+'|'+goal+'|'+JSON.stringify(state.prefs.needCats||null);
+  if(nsMemo&&nsMemo.key===key)return nsMemo.v;
+  const need=needSet(),t=new Date();
+  let first=td;for(const e of state.expenses)if(e.date<first)first=e.date;
+  const days=[];   // days[0]=oggi, days[1]=ieri…: quanto speso in spese extra quel giorno
+  for(let i=0;i<366;i++){const ds=isoDate(new Date(t.getFullYear(),t.getMonth(),t.getDate()-i));if(ds<first)break;
+    const x=byDate.get(ds);let v=0;if(x)for(const e of x.items)if(e.amount>0&&!need.has(e.category)&&!isFixedExp(e))v+=e.amount;days.push(round2(v))}
+  let streak=0;while(streak<days.length&&!days[streak])streak++;
+  let best=0,run=0;for(const v of days){run=v?0:run+1;if(run>best)best=run}
+  const dow=(t.getDay()+6)%7,week=[];for(let j=0;j<7;j++){const i=dow-j;week.push(i<0?{fut:true}:i<days.length?{v:days[i],today:i===0}:{none:true})}
+  const wk=week.filter(x=>x.v===0).length;
+  let wStreak=0;for(let w=1;w<=52;w++){const a=dow+1+7*(w-1),b=dow+7*w;if(b>=days.length)break;let z=0;for(let i=a;i<=b;i++)if(!days[i])z++;if(z>=goal)wStreak++;else break}
+  const mon=td.slice(0,7);let monClean=0;for(let i=0;i<days.length&&i<31;i++){if(isoDate(new Date(t.getFullYear(),t.getMonth(),t.getDate()-i)).slice(0,7)!==mon)break;if(!days[i])monClean++}
+  const ex=days.slice(0,84).filter(v=>v>0),avgX=ex.length?round2(ex.reduce((a,v)=>a+v,0)/ex.length):0;
+  const v={streak,best,week,wk,goal,dow,wStreak,monClean,avgX,today:days[0]||0,need};
+  nsMemo={key,v};return v;
+}
+function renderNoSpend(){
+  const card=$('nsCard');card.hidden=!state.expenses.length;if(card.hidden)return;
+  const s=noSpendStats(),t=new Date();
+  $('nsMonth').textContent=`${s.monClean} ${s.monClean===1?'giorno':'giorni'} a ${MONTHS[t.getMonth()].toLowerCase()}`;
+  const left=6-s.dow,need=s.goal-s.wk;
+  const goalTxt=need<=0?`🏆 <b>Obiettivo della settimana raggiunto!</b> (${s.wk} ${s.wk===1?'giorno':'giorni'}, obiettivo ${s.goal})`
+    :need<=left?`Questa settimana ${s.wk} su ${s.goal}: ancora <b>${need} ${need===1?'giorno':'giorni'}</b> senza spese extra per l'obiettivo.`
+    :`Questa settimana l'obiettivo di ${s.goal} giorni non è più raggiungibile: riprova da lunedì.`;
+  $('nsBody').innerHTML=`<div class="nsStreak"><b class="num">🔥 ${s.streak}</b><span>${s.streak===1?'giorno':'giorni'} di fila senza spese extra${s.streak&&!s.today?' <span class="muted">(oggi compreso, per ora)</span>':''}${s.best>s.streak?` <span class="muted">· record ${s.best}</span>`:s.streak>1?' <span class="muted">· è il tuo record!</span>':''}</span></div>
+    ${s.today?`<p class="muted">Oggi hai fatto spese extra per ${euro(s.today)}: la serie riparte domani.</p>`:''}
+    <div class="nsWeek">${s.week.map((x,j)=>`<span><i class="${x.v===0?'ok':x.v>0?'no':''}${x.today?' today':''}" title="${x.v===0?'Nessuna spesa extra':x.v>0?'Spese extra '+euro(x.v):''}">${x.v===0?'✓':x.v>0?'•':''}</i>${'LMMGVSD'[j]}</span>`).join('')}</div>
+    <p>${goalTxt}</p>
+    ${s.wStreak?`<p>🏅 Obiettivo raggiunto <b>${s.wStreak} ${s.wStreak===1?'settimana':'settimane di fila'}</b>${s.wStreak===1?' (la scorsa)':''}.</p>`:''}
+    ${s.avgX?`<p class="muted">Nei giorni con spese extra spendi in media ${euro(s.avgX)}: è più o meno quanto risparmi in ogni giorno senza.</p>`:''}`;
+  $('nsGoal').innerHTML=[1,2,3,4,5,6,7].map(n=>`<option value="${n}"${n===s.goal?' selected':''}>${n}</option>`).join('');
+  const fx=fixedCats();
+  $('nsCats').innerHTML=[...state.cats].sort((a,b)=>a.localeCompare(b,'it')).map(c=>`<label><input type="checkbox" data-need="${esc(c)}"${s.need.has(c)?' checked':''}>${esc(c)}${fx.has(c)?' <span class="muted">(fissa)</span>':''}</label>`).join('');
 }
 // --- Dati: gestione ---
 function renderAccManage(){
