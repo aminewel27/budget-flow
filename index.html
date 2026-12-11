@@ -368,8 +368,10 @@ a.linkBtn:hover{background:var(--surface-2)}
 .nsCard p{margin:4px 0}
 .nsSet{margin-top:10px}.nsSet summary{cursor:pointer;color:var(--muted);font-size:14px}
 .nsGoalL{display:flex;align-items:center;gap:8px;margin:10px 0 4px;flex-wrap:wrap}
-.nsCats{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:14px}
-.nsCats label{display:inline-flex;align-items:center;gap:6px}
+.nsGoalL select{width:auto;min-width:64px;flex:none}
+.nsCats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 14px;font-size:14px}
+.nsCats label{display:flex;align-items:center;gap:8px;line-height:1.25;min-height:28px}
+.nsCats input[type=checkbox]{width:18px;height:18px;flex:none;margin:0}
 .tipItem{display:grid;grid-template-columns:28px 1fr;gap:4px 10px;padding:12px;border-radius:var(--radius-sm);background:var(--surface-2)}
 .tipItem.alert{background:var(--warn-soft)}
 .tipItem.good{background:var(--pos-soft)}
@@ -2030,7 +2032,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.40';
+const APP_VERSION='2026.12.41';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -2508,16 +2510,19 @@ function catOptions(){
   return catOptionsHtml()+`<option value="${NEW_CAT}">➕ Nuova categoria…</option>`;
 }
 function renderSelects(){
+  // le liste si ricostruiscono solo se sono cambiate (con molti dati ricrearle a ogni aggiornamento costa)
+  const opts=catOptions();
   for(const id of['aCat','eCat','rCat']){
     const el=$(id), cur=el.value;
-    el.innerHTML=catOptions();
+    if(el._h!==opts){el.innerHTML=opts;el._h=opts}
     if(cur&&cur!==NEW_CAT&&state.cats.includes(cur))el.value=cur;
     el.dataset.prev=el.value;
   }
   const f=$('fCat'),cur=f.value;
-  f.innerHTML=`<option value="">Tutti i movimenti</option><option value="${ONLY_INC}">Solo entrate</option>`
+  const fh=`<option value="">Tutti i movimenti</option><option value="${ONLY_INC}">Solo entrate</option>`
     +(hasGroups()?`<optgroup label="Macrocategorie">${sortedGroups().map(g=>`<option value="g:${esc(g.id)}">${esc((g.icon||'')+' '+g.name)} (tutto)</option>`).join('')}</optgroup>`:'')
     +catOptionsHtml();
+  if(f._h!==fh){f.innerHTML=fh;f._h=fh}
   if(cur===ONLY_INC||state.cats.includes(cur)||(cur.startsWith('g:')&&state.groups.some(g=>'g:'+g.id===cur)))f.value=cur;
   if(!$('aDate').value)$('aDate').value=sel;
 }
@@ -5030,6 +5035,7 @@ on('lookCard','change',ev=>{
   else if(t.dataset.dpShow){const L2=dashLayout();L2.off=t.checked?L2.off.filter(x=>x!==t.dataset.dpShow):[...L2.off,t.dataset.dpShow];saveDash(L2)}
   else if(t.id==='titleIn'||t.id==='subIn'){const k=t.id==='titleIn'?'title':'subtitle',v=t.value.replace(/\s+/g,' ').trim().slice(0,k==='title'?24:40);if(v!==pref(k)){if(v)state.prefs[k]=v;else delete state.prefs[k];stamp('prefs',k);persist();applyTheme()}}
 });
+$('nsCard').querySelector('details').addEventListener('toggle',()=>renderNsCats());
 on('nsCard','change',ev=>{const t=ev.target;
   if(t.id==='nsGoal'){state.prefs.nsGoal=+t.value;stamp('prefs','nsGoal');save();return}
   if(t.dataset.need!=null){const n=needSet();t.checked?n.add(t.dataset.need):n.delete(t.dataset.need);state.prefs.needCats=[...n].filter(c=>state.cats.includes(c)).sort();stamp('prefs','needCats');save()}
@@ -7463,7 +7469,8 @@ function renderDebtCard(){
 const clamp01=x=>Math.max(0,Math.min(1,x));
 const mesiTxt=n=>{const r=Math.round(n*10)/10;return`${String(r).replace('.',',')} ${r===1?'mese':'mesi'}`};
 function healthScore(){
-  ensureIdx();const td=todayStr();
+  // i testi contengono importi: la memoria vale per il giorno e per la modalità «importi nascosti»
+  ensureIdx();const td=todayStr()+(privOn?'|p':'');
   if(healthMemo&&healthMemo.day===td)return healthMemo.v;
   const t=new Date(),Y=t.getFullYear(),M=t.getMonth()+1,prev=[];
   for(let k=1;k<=3;k++){const dd=new Date(Y,M-1-k,1),py=dd.getFullYear(),pm=dd.getMonth()+1;if(expMonth(py,pm).length)prev.push([py,pm])}
@@ -7537,16 +7544,17 @@ function noSpendStats(){
   ensureIdx();const td=todayStr(),goal=state.prefs.nsGoal||3,key=td+'|'+goal+'|'+JSON.stringify(state.prefs.needCats||null);
   if(nsMemo&&nsMemo.key===key)return nsMemo.v;
   const need=needSet(),t=new Date();
-  let first=td;for(const e of state.expenses)if(e.date<first)first=e.date;
-  const days=[];   // days[0]=oggi, days[1]=ieri…: quanto speso in spese extra quel giorno
-  for(let i=0;i<366;i++){const ds=isoDate(new Date(t.getFullYear(),t.getMonth(),t.getDate()-i));if(ds<first)break;
+  let fm=td.slice(0,7);for(const k of monthExp.keys())if(k<fm)fm=k;
+  let first=td;for(const e of monthExp.get(fm)||[])if(e.date<first)first=e.date;
+  const days=[],dates=[];   // days[0]=oggi, days[1]=ieri…: quanto speso in spese extra quel giorno
+  for(let i=0;i<366;i++){const ds=isoDate(new Date(t.getFullYear(),t.getMonth(),t.getDate()-i));if(ds<first)break;dates.push(ds);
     const x=byDate.get(ds);let v=0;if(x)for(const e of x.items)if(e.amount>0&&!need.has(e.category)&&!isFixedExp(e))v+=e.amount;days.push(round2(v))}
   let streak=0;while(streak<days.length&&!days[streak])streak++;
   let best=0,run=0;for(const v of days){run=v?0:run+1;if(run>best)best=run}
   const dow=(t.getDay()+6)%7,week=[];for(let j=0;j<7;j++){const i=dow-j;week.push(i<0?{fut:true}:i<days.length?{v:days[i],today:i===0}:{none:true})}
   const wk=week.filter(x=>x.v===0).length;
   let wStreak=0;for(let w=1;w<=52;w++){const a=dow+1+7*(w-1),b=dow+7*w;if(b>=days.length)break;let z=0;for(let i=a;i<=b;i++)if(!days[i])z++;if(z>=goal)wStreak++;else break}
-  const mon=td.slice(0,7);let monClean=0;for(let i=0;i<days.length&&i<31;i++){if(isoDate(new Date(t.getFullYear(),t.getMonth(),t.getDate()-i)).slice(0,7)!==mon)break;if(!days[i])monClean++}
+  const mon=td.slice(0,7);let monClean=0;for(let i=0;i<days.length&&dates[i].startsWith(mon);i++)if(!days[i])monClean++;
   const ex=days.slice(0,84).filter(v=>v>0),avgX=ex.length?round2(ex.reduce((a,v)=>a+v,0)/ex.length):0;
   const v={streak,best,week,wk,goal,dow,wStreak,monClean,avgX,today:days[0]||0,need};
   nsMemo={key,v};return v;
@@ -7566,8 +7574,13 @@ function renderNoSpend(){
     ${s.wStreak?`<p>🏅 Obiettivo raggiunto <b>${s.wStreak} ${s.wStreak===1?'settimana':'settimane di fila'}</b>${s.wStreak===1?' (la scorsa)':''}.</p>`:''}
     ${s.avgX?`<p class="muted">Nei giorni con spese extra spendi in media ${euro(s.avgX)}: è più o meno quanto risparmi in ogni giorno senza.</p>`:''}`;
   $('nsGoal').innerHTML=[1,2,3,4,5,6,7].map(n=>`<option value="${n}"${n===s.goal?' selected':''}>${n}</option>`).join('');
+  renderNsCats(s);
+}
+function renderNsCats(s=noSpendStats()){
+  const box=$('nsCats');if(!box.closest('details').open){box._h=null;return}
   const fx=fixedCats();
-  $('nsCats').innerHTML=[...state.cats].sort((a,b)=>a.localeCompare(b,'it')).map(c=>`<label><input type="checkbox" data-need="${esc(c)}"${s.need.has(c)?' checked':''}>${esc(c)}${fx.has(c)?' <span class="muted">(fissa)</span>':''}</label>`).join('');
+  const h=[...state.cats].sort((a,b)=>a.localeCompare(b,'it')).map(c=>`<label><input type="checkbox" data-need="${esc(c)}"${s.need.has(c)?' checked':''}>${esc(c)}${fx.has(c)?' <span class="muted">(fissa)</span>':''}</label>`).join('');
+  if(box._h!==h){box.innerHTML=h;box._h=h}
 }
 // --- Dati: gestione ---
 function renderAccManage(){

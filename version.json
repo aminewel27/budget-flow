@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.40",
-  "date": "10/12/2026",
+  "version": "2026.12.41",
+  "date": "11/12/2026",
   "notes": [
-    "Previsioni dei budget che tengono conto della stagione (es. dicembre con i regali) e avviso quando arriva un mese più caro del solito",
-    "Nuovo riquadro «Salute delle tue finanze»: punteggio da 0 a 100 con le 5 voci e un consiglio",
-    "Nuova «Sfida: giorni senza spese extra»: giorni di fila, obiettivo settimanale e record"
+    "Con «Importi nascosti» attivo, il riquadro «Salute delle tue finanze» ora nasconde sempre gli importi",
+    "Impostazioni della sfida più ordinate: caselle delle categorie in colonne e menu dell'obiettivo compatto",
+    "Dashboard e Budget più veloci con tanti dati: le liste delle categorie si ricreano solo quando cambiano"
   ]
 }

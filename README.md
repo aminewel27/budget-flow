@@ -42,6 +42,7 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
+| **2026.12.41** | Importi nascosti anche nel punteggio salute, impostazioni della sfida più ordinate, Dashboard più veloce |
 | **2026.12.40** | Previsioni stagionali, punteggio «Salute delle tue finanze», sfida «giorni senza spese extra» |
 | **2026.12.39** | Privacy: spese di esempio inventate per i nuovi utenti; le vecchie vengono sostituite in automatico dove non ci sono altri dati |
 | 2026.12.38 | Dividi: spesa pagata tutta da un'altra persona per te (sua parte 0), messaggi di errore più chiari |
