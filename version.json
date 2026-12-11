@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.44",
+  "version": "2026.12.45",
   "date": "11/12/2026",
   "notes": [
-    "Più veloce: cambiare scheda o mese non ricalcola più tutto l'archivio, la Home è circa un terzo più rapida",
-    "La Home non calcola i riquadri che hai nascosto; i grafici si disegnano con meno passaggi",
-    "La ricerca resta pronta anche dopo aver cambiato scheda"
+    "Aggiungi: importo grande con tastierino, scegli la macrocategoria dalle icone e poi la sottocategoria",
+    "Analisi: frase su com'è andato il mese, spesa giorno per giorno confrontata col mese prima e «Dove vanno i soldi»",
+    "Piani: in cima i budget del mese con barra, previsione e avviso se lo superi"
   ]
 }

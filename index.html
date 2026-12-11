@@ -1056,6 +1056,61 @@ body.addOpen{overflow:hidden}
 #fab{display:none!important}
 .heInline{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin:0 0 12px;background:var(--surface-2);border-radius:12px;font-size:13.5px}
 .heInline input{width:18px;height:18px;flex:none;margin-top:1px}
+/* aggiunta: importo grande, griglia macrocategorie, sottocategorie, tastierino */
+.qaBig{display:flex;justify-content:center;align-items:baseline;gap:6px;padding:6px 0 10px;cursor:text}
+.qaBig #aAmount{border:0;background:transparent;box-shadow:none;padding:0;text-align:right;font:800 46px/1.1 "Red Hat Display","Red Hat Text",system-ui,sans-serif;letter-spacing:-.02em;color:var(--text);min-width:1ch;max-width:78vw;outline:none}
+.qaBig #aAmount::placeholder{color:var(--text);opacity:.85}
+.qaBig:focus-within{background:var(--accent-soft);border-radius:16px}
+.qaCur{font:800 40px/1 "Red Hat Display",system-ui,sans-serif;color:var(--text)}
+.catPick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:4px 0 8px}
+.catPick button{display:grid;justify-items:center;gap:5px;padding:9px 2px 8px;border-radius:16px;border:2px solid transparent;background:transparent;box-shadow:none;font-size:12.5px;font-weight:700;color:var(--text);min-width:0}
+.catPick button .pmN{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.catPick button .av{width:38px;height:38px;border-radius:12px;font-size:19px}
+.catPick button[aria-pressed="true"]{border-color:var(--accent);background:var(--surface-2)}
+.subPick{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;padding:10px;background:var(--surface-2);border-radius:16px}
+.subPick button{border-radius:99px;padding:7px 12px;font-size:13px;font-weight:600;background:var(--surface);border:1px solid var(--border);box-shadow:none}
+.subPick button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.subPick .pcNew{border-style:dashed;color:var(--muted)}
+.keypad{display:none;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 12px}
+.kpOn .keypad{display:grid}
+.keypad button{height:50px;border-radius:14px;background:var(--surface-2);border:0;box-shadow:none;font:700 21px "Red Hat Display",system-ui,sans-serif;color:var(--text)}
+.keypad button:active{background:var(--surface-3)}
+#quickAdd.picking #aCat{display:none}
+#quickAdd .formGrid{grid-template-columns:1fr 2fr}
+@media(max-width:760px){#quickAdd .formGrid{grid-template-columns:1fr}}
+.addPanel #quickAdd>h3{display:none}
+.addPanel #quickAdd{padding-top:6px}
+.addPanel #quickAdd .segRow{gap:8px}
+.addPanel #quickAdd .segRow>.seg{flex:1 1 100%;max-width:calc(100% - 46px);display:grid;grid-template-columns:1fr 1fr}
+.addPanel #quickAdd .scanBtns{display:flex;gap:6px;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;max-width:100%}
+.addPanel #quickAdd .scanBtns button{flex:none;padding:6px 10px;font-size:12.5px}
+.addPanel #quickAdd .dropHint{display:none}
+.addPanel .sheetBtns{position:sticky;bottom:0;z-index:2;background:var(--surface);margin:8px -20px 0;padding:10px 20px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--border)}
+.addPanel #btnAdd{width:100%;height:52px;font-size:16.5px;border-radius:16px}
+@media(max-width:760px){.addPanel .sheetBtns{margin:8px -16px 0;padding:10px 16px calc(12px + env(safe-area-inset-bottom))}}
+.gsHead{font:700 21px/1.25 "Red Hat Display","Red Hat Text",system-ui,sans-serif;margin:0 0 6px;letter-spacing:-.01em;color:var(--text)}
+.gsHead em{font-style:normal;color:var(--accent)}.gsHead em.pos{color:var(--pos)}.gsHead em.neg{color:var(--neg)}
+.gsFig{height:200px;margin:8px 0 6px}.gsFig svg{width:100%;height:100%;display:block;overflow:visible}
+.gsAx{stroke:var(--border)}.gsPrev{fill:none;stroke:var(--muted);stroke-width:2;stroke-dasharray:4 4}
+.gsArea{fill:var(--accent);opacity:.16}.gsCur{fill:none;stroke:var(--accent);stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round}
+.gsDot{fill:var(--accent)}.gsLab{font-size:12.5px;fill:var(--muted)}
+.gsVal{font:700 14px "Red Hat Text",system-ui,sans-serif;fill:var(--text);paint-order:stroke;stroke:var(--surface);stroke-width:4px}
+.gsSec{margin:14px 0 8px}
+.gsBars{display:grid;gap:12px}
+.gsRow{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:center;font-size:15px;border-radius:12px;padding:2px}
+.gsRow:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.gsRow .av{width:30px;height:30px;border-radius:10px;font-size:15px}
+.gsN{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gsTr{grid-column:1/-1;height:10px;border-radius:10px;background:var(--surface-2);overflow:hidden}.gsTr i{display:block;height:100%;border-radius:10px}
+.bsEdit{color:var(--accent);font-weight:700}
+.bsRow{padding:12px 0;border-bottom:1px solid var(--border);display:grid;gap:7px}.bsRow:last-child{border-bottom:0;padding-bottom:0}.bsRow:first-child{padding-top:0}
+.bsRow{grid-template-columns:minmax(0,1fr)}.bsHd{display:flex;flex-wrap:wrap;row-gap:2px;justify-content:space-between;gap:10px;align-items:center;font-weight:600}
+.bsNm{display:flex;gap:10px;align-items:center;min-width:0;font-size:15.5px}.bsNm .av{width:30px;height:30px;border-radius:10px;font-size:15px;flex:none}
+.bsHd .num{white-space:nowrap;margin-left:auto}.bsHd .num .muted{font-weight:500}
+.bsTr{position:relative;height:10px;border-radius:10px;background:var(--surface-2)}
+.bsTr i{position:absolute;left:0;top:0;bottom:0;border-radius:10px}
+.bsTr s{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--text);opacity:.55;border-radius:2px}
+.bsRow small{color:var(--muted);font-size:13.5px}.bsRow small.w{color:var(--neg)}
 #toast{z-index:70}
 </style>
 <style id="userStyle"></style>
@@ -1221,8 +1276,11 @@ body.addOpen{overflow:hidden}
       <span class="muted dropHint">o trascina / incolla (Ctrl+V) la foto di uno scontrino o una bolletta PDF</span>
     </div>
     <div class="freqRow" id="freqRow" hidden aria-label="Spese frequenti: un tocco per aggiungerle"></div>
+    <div class="qaBig" id="qaBig"><input id="aAmount" inputmode="decimal" placeholder="0" class="num" aria-label="Importo in euro" autocomplete="off"><span class="qaCur" aria-hidden="true">€</span></div>
+    <div class="catPick" id="catPick" role="group" aria-label="Macrocategoria"></div>
+    <div class="subPick" id="subPick" role="group" aria-label="Sottocategoria" hidden></div>
+    <div class="keypad" id="keypad" role="group" aria-label="Tastierino numerico"><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="," aria-label="Virgola">,</button><button type="button" data-k="0">0</button><button type="button" data-k="⌫" aria-label="Cancella una cifra">⌫</button></div>
     <div class="formGrid">
-      <input id="aAmount" inputmode="decimal" placeholder="Importo € (es. 12,50)" class="num" aria-label="Importo" autocomplete="off">
       <input id="aDate" type="date" aria-label="Data">
       <select id="aCat" aria-label="Categoria"></select>
       <span class="noteWrap"><input id="aNote" placeholder="Nota, o scrivi «12 euro bar ieri»" aria-label="Nota" autocomplete="off"><button type="button" id="aMic" class="micBtn" hidden aria-pressed="false" aria-label="Detta la spesa" title="Detta, es. «12 euro bar»"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg></button></span>
@@ -1381,9 +1439,15 @@ body.addOpen{overflow:hidden}
     </div>
     <div class="gKpis" id="gKpis"></div>
   </div>
+  <div class="card gStory" id="gStory">
+    <p class="gsHead" id="gStoryHead" aria-live="polite"></p>
+    <div class="gsFig" id="gStoryFig" hidden></div>
+    <div class="cardHead gsSec"><h3>Dove vanno i soldi</h3><span class="muted num" id="gStoryTot"></span></div>
+    <div class="gsBars" id="gStoryBars"></div>
+  </div>
   <div class="grid2">
     <div class="card">
-      <h3>Dove vanno i soldi</h3>
+      <h3>Ripartizione delle spese</h3>
       <div class="donutWrap"><div id="gDonut" class="gch donut"></div><div id="gDonutLeg" class="gLeg"></div></div>
     </div>
     <div class="card">
@@ -1423,7 +1487,11 @@ body.addOpen{overflow:hidden}
 <div id="gTip" class="gTip" role="tooltip" hidden></div>
 <!-- ================= BUDGET ================= -->
 <section id="budget" class="tab">
-  <div class="card">
+  <div class="card bsCard" id="budSum">
+    <div class="cardHead"><h3 id="bsTitle">Budget del mese</h3><button class="ghost small bsEdit" id="bsEdit">Modifica</button></div>
+    <div id="bsList"></div>
+  </div>
+  <div class="card budEdit">
     <div class="cardHead"><h3>Categorie e budget mensili</h3><span class="muted">Speso a <b id="budMonth"></b></span></div>
     <div class="orgPromo" id="orgPromo" hidden>
       <span>🗂️ <b>Organizza in macrocategorie</b>: Mutuo, Spesa, Trasporto, Bollette, Cena fuori, Salute… ognuna con le sue sottocategorie e il suo budget. Prima di applicare vedi l'anteprima.</span>
@@ -2103,7 +2171,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.44';
+const APP_VERSION='2026.12.45';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -2571,6 +2639,7 @@ function render(){
   // l'indice si ricostruisce solo quando i dati cambiano (prima: a ogni cambio di scheda o di mese, con tutte le cache)
   if(!idxValid||idxN!==state.expenses.length+'/'+state.incomes.length)buildIndex();
   try{renderSelects()}catch(err){logError(err,'menu categorie')}
+  try{renderCatPick();updAddBtn()}catch(err){logError(err,'scelta categoria')}
   const safe=(fn,name)=>{try{fn()}catch(err){logError(err,'disegno '+name)}};
   safe(({dash:renderDash,cal:renderCalTab,budget:renderBudget,anno:renderAnnual,mov:renderMoves,dati:renderDati,graf:renderGraphs})[curTab],curTab);
   if(arranging===curTab)safe(drawBars,'blocchi');
@@ -2743,6 +2812,7 @@ function renderCats(){
 
 function renderBudget(){
   try{renderGoals()}catch(err){logError(err,'obiettivi')}
+  try{renderBudSum()}catch(err){logError(err,'riepilogo budget')}
   $('budMonth').textContent=MONTHS[m-1]+' '+y;
   const used=c=>catCount.get(c)||0;
   $('orgPromo').hidden=hasGroups();$('grpTools').hidden=false;$('btnExpandAll').hidden=!hasGroups();$('newCatGroup').hidden=!hasGroups();
@@ -3135,7 +3205,7 @@ function setKind(k){
   $('kExp').setAttribute('aria-pressed',k==='exp');$('kInc').setAttribute('aria-pressed',k==='inc');
   $('aCat').hidden=k==='inc';
   $('aNote').placeholder=k==='inc'?'Descrizione (es. Rimborso, Tredicesima)':'Nota (facoltativa)';
-  $('btnAdd').textContent=k==='inc'?'＋ Aggiungi entrata':'＋ Aggiungi spesa';
+  updAddBtn();try{renderCatPick()}catch{}
   if(k==='inc')clearPendingReceipt();
   try{renderFreq()}catch{}
 }
@@ -3173,7 +3243,7 @@ async function addQuickInner(){
   writeJSON(LOCAL_KEY,local);
   $('aAmount').value='';$('aNote').value='';$('aQuickHint').hidden=true;
   persist();setSel(date);
-  $('aAmount').placeholder='Importo € (es. 12,50)';
+  $('aAmount').placeholder='0';sizeAmt();
   toast((kind==='incomes'?'Entrata di ':'Spesa di ')+euro(e.amount)+' aggiunta'+warn,
     {label:'Annulla',fn:()=>removeItem(e.id,true)});
   $('aAmount').focus();
@@ -5723,7 +5793,7 @@ function renderFreq(){
   const row=$('freqRow');
   row.addEventListener('click',async ev=>{
     const b=ev.target.closest('[data-fi]');if(!b)return;const f=freqItems[+b.dataset.fi];if(!f)return;
-    if(!f.amount){$('aNote').value=f.note;$('aCat').value=f.category;$('aCat').dataset.prev=f.category;catTouched=true;$('aAmount').placeholder=`Importo € (di solito ${euro(f.typical)})`;$('aAmount').focus();return}
+    if(!f.amount){$('aNote').value=f.note;$('aCat').value=f.category;$('aCat').dataset.prev=f.category;catTouched=true;$('aAmount').placeholder=numIn(f.typical);sizeAmt();toast(`${f.note||f.category}: di solito ${euro(f.typical)}, scrivi l’importo`);$('aAmount').focus();return}
     const date=$('aDate').value||todayStr();
     const e={id:newId(),date,amount:f.amount,category:f.category,note:f.note,u:now()};
     if(await checkExpense(e)==='edit'){$('aNote').value=f.note;$('aCat').value=f.category;$('aAmount').value=numIn(e.amount);$('aAmount').focus();return}
@@ -7331,13 +7401,13 @@ function renderGraphs(){
     ['Categoria principale',top?esc(top[0]):'—','']
   ].map(([a,b,c])=>`<div><span>${a}</span><b class="num ${c}" title="${b}">${b}</b></div>`).join('');
   const safe=(fn,n)=>{try{fn(P,cats,spent)}catch(err){logError(err,'grafico '+n)}};
-  safe(gDonut,'categorie');safe(gCum,'accumulata');safe(gIO,'entrate e spese');safe(gSave,'risparmio');safe(gWeek,'settimana');safe(gStack,'categorie per mese');safe(renderStores,'negozi');
+  safe(gStory,'riassunto');safe(gDonut,'categorie');safe(gCum,'accumulata');safe(gIO,'entrate e spese');safe(gSave,'risparmio');safe(gWeek,'settimana');safe(gStack,'categorie per mese');safe(renderStores,'negozi');
   gWc=null;
 }
 // larghezze dei grafici lette tutte insieme prima di disegnare: una sola misura invece di una per grafico
 let gWc=null;
 const gW=id=>{const v=gWc?.get(id);if(v)return v;const w=Math.max(260,Math.round($(id).clientWidth||640));gWc?.set(id,w);return w};
-function gMeasure(){gWc=new Map();for(const id of ['gCum','gIO','gSave','gStack','gWeek']){const el=$(id);if(el)gWc.set(id,Math.max(260,Math.round(el.clientWidth||640)))}}
+function gMeasure(){gWc=new Map();for(const id of ['gStoryFig','gCum','gIO','gSave','gStack','gWeek']){const el=$(id);if(el)gWc.set(id,Math.max(260,Math.round(el.clientWidth||(el.parentNode&&el.parentNode.clientWidth-40)||640)))}}
 const gEmpty=(id,t)=>{$(id).innerHTML=`<div class="empty">${t}</div>`};
 function gDonut(P,cats,spent){
   const ent=Object.entries(cats).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]);
@@ -8922,6 +8992,160 @@ $('addSheet').addEventListener('keydown',ev=>{
 });
 document.addEventListener('click',ev=>{const b=ev.target.closest('.subnav button[data-sub]');if(b)show(b.dataset.sub)});
 on('heInline','change',ev=>{local.addInline=ev.target.checked;writeJSON(LOCAL_KEY,local);placeAdd();renderHomeEd();toast(ev.target.checked?'Aggiunta rapida fissa nella Home':'Aggiunta rapida nel pannello del +')});
+
+// ---------- Aggiunta: importo grande, macrocategorie a griglia, sottocategorie, tastierino ----------
+// La tendina delle categorie resta (nascosta) come fonte del valore: la griglia la legge e la scrive,
+// così tutto il resto (suggerimenti dalla nota, scontrini, bollette, spese frequenti) continua a funzionare.
+let pickMacro=null,pickAll=false;
+const OTHER_M='__altre__';
+const subName=c=>{const i=c.lastIndexOf(' - ');return i>0?c.slice(i+3):c};
+function macroOf(c){if(!hasGroups())return c;const g=grpOf(c);return g?g.id:OTHER_M}
+function sizeAmt(){const a=$('aAmount');if(!a)return;const n=Math.max((a.value||a.placeholder||'0').length,1);a.style.width=`calc(${n}ch + 6px)`}
+function renderCatPick(){
+  const box=$('catPick');if(!box||!state)return;
+  const isInc=addKind==='inc';box.hidden=isInc;$('subPick').hidden=true;
+  $('quickAdd').classList.toggle('picking',!isInc);
+  if(isInc)return;
+  const cur=$('aCat').value,used=c=>catCount.get(c)||0;let tiles=[];
+  if(hasGroups()){
+    for(const g of sortedGroups()){const cs=groupCats(g.id);if(cs.length)tiles.push({k:g.id,nm:g.name,ic:groupIcon(g),col:groupColor(g),cs})}
+    const rest=state.cats.filter(c=>!grpOf(c));if(rest.length)tiles.push({k:OTHER_M,nm:'Altre',ic:'📂',col:'var(--muted)',cs:rest});
+  }else{
+    const all=[...state.cats].sort((a,b)=>used(b)-used(a)||a.localeCompare(b,'it'));
+    const top=all.slice(0,7);if(cur&&!top.includes(cur)&&all.includes(cur))top[6]=cur;
+    tiles=top.map(c=>({k:c,nm:c,ic:catIcon(c),col:catColor(c),cs:[c]}));
+    if(all.length>7)tiles.push({k:OTHER_M,nm:'Tutte',ic:'⋯',col:'var(--muted)',cs:all});
+  }
+  const curM=cur&&cur!==NEW_CAT?macroOf(cur):null;
+  if(pickMacro==null||!tiles.some(t=>t.k===pickMacro))pickMacro=hasGroups()?curM:(pickAll?OTHER_M:curM);
+  const html=tiles.map(t=>{const on=hasGroups()?t.k===curM:(t.k===OTHER_M?pickAll:t.k===cur&&!pickAll);
+    return`<button type="button" data-pm="${esc(t.k)}" aria-pressed="${on}" title="${esc(t.nm)}"><span class="av" style="--c:${t.col}" aria-hidden="true">${esc(t.ic)}</span><span class="pmN">${esc(t.nm)}</span></button>`}).join('');
+  if(box._h!==html){box._h=html;box.innerHTML=html}
+  // sottocategorie della macro scelta (senza macrocategorie: tutte le categorie, se hai toccato «Tutte»)
+  const t=tiles.find(x=>x.k===(hasGroups()?pickMacro:OTHER_M));
+  const showSub=hasGroups()?!!t&&!(t.cs.length===1&&sameCat(t.cs[0],t.nm)):pickAll;
+  const sp=$('subPick');sp.hidden=!showSub;
+  if(showSub){const cs=[...t.cs].sort((a,b)=>used(b)-used(a)||a.localeCompare(b,'it'));
+    const sh=cs.map(c=>{const ic=catIcon(c);return`<button type="button" data-pc="${esc(c)}" aria-pressed="${c===cur}">${/^\p{L}$/u.test(ic)?'':`<span aria-hidden="true">${esc(ic)}</span> `}${esc(hasGroups()?subName(c):c)}</button>`}).join('')
+      +`<button type="button" data-pc="${NEW_CAT}" class="pcNew">＋ Nuova</button>`;
+    if(sp._h!==sh){sp._h=sh;sp.innerHTML=sh}
+    sp.setAttribute('aria-label',hasGroups()?'Sottocategorie di '+t.nm:'Tutte le categorie')}
+}
+function pickCat(c){
+  const el=$('aCat');if(!c||!state.cats.includes(c))return;
+  el.value=c;el.dataset.prev=c;el.dispatchEvent(new Event('change',{bubbles:true}));
+}
+function newCatFromPick(){
+  const name=(prompt(hasGroups()&&pickMacro&&pickMacro!==OTHER_M?'Nome della nuova sottocategoria:':'Nome della nuova categoria:')||'').trim();if(!name)return;
+  const c=addCategory(name,{reuse:true});if(!c)return;
+  if(hasGroups()&&pickMacro&&pickMacro!==OTHER_M&&!state.catGroup[c]){state.catGroup[c]=pickMacro;stamp('catGroup',c);save()}
+  pickCat(c);renderCatPick();
+}
+(()=>{
+  // ogni volta che qualcuno scrive la categoria (suggerimento dalla nota, scontrino, spesa frequente…) la griglia si aggiorna
+  const sel=$('aCat'),d=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value');let q=0;
+  Object.defineProperty(sel,'value',{configurable:true,get(){return d.get.call(this)},set(v){d.set.call(this,v);if(!q){q=1;queueMicrotask(()=>{q=0;if(sel.value!==NEW_CAT)pickMacro=null;try{renderCatPick()}catch{}})}}});
+  sel.addEventListener('change',()=>{if(sel.value!==NEW_CAT){pickMacro=null;renderCatPick()}});
+  $('catPick').addEventListener('click',ev=>{const b=ev.target.closest('[data-pm]');if(!b)return;const k=b.dataset.pm;
+    if(!hasGroups()){if(k===OTHER_M){pickAll=!pickAll;renderCatPick();return}pickAll=false;pickCat(k);return}
+    pickMacro=k;const cur=$('aCat').value;
+    if(macroOf(cur)!==k){const cs=k===OTHER_M?state.cats.filter(c=>!grpOf(c)):groupCats(k);const best=[...cs].sort((a,b)=>(catCount.get(b)||0)-(catCount.get(a)||0))[0];if(best){pickCat(best);pickMacro=k}}
+    renderCatPick();
+    if(!$('subPick').hidden)requestAnimationFrame(()=>$('subPick').querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest',inline:'nearest'}));
+  });
+  $('subPick').addEventListener('click',ev=>{const b=ev.target.closest('[data-pc]');if(!b)return;
+    if(b.dataset.pc===NEW_CAT){newCatFromPick();return}
+    const keep=pickMacro;pickCat(b.dataset.pc);pickMacro=keep;if(!hasGroups()){pickAll=false}renderCatPick()});
+  // tastierino: scrive nello stesso campo dell'importo
+  $('keypad').addEventListener('click',ev=>{const b=ev.target.closest('[data-k]');if(!b)return;const a=$('aAmount'),k=b.dataset.k;let v=a.value;
+    if(k==='⌫')v=v.slice(0,-1);
+    else if(k===','){if(!v.includes(','))v=(v||'0')+','}
+    else{const dec=v.split(',')[1];if(dec!=null&&dec.length>=2)return;if(v==='0')v='';if(v.replace(/\D/g,'').length>=9)return;v+=k}
+    a.value=v;a.dispatchEvent(new Event('input',{bubbles:true}));if(navigator.vibrate)try{navigator.vibrate(8)}catch{}});
+  $('aAmount').addEventListener('input',sizeAmt);
+  $('qaBig').addEventListener('click',ev=>{if(ev.target.id!=='aAmount')$('aAmount').focus()});
+  // sul telefono il tastierino sostituisce quello del sistema (che coprirebbe metà schermo)
+  const coarse=matchMedia('(pointer:coarse)');const kp=()=>{$('aAmount').inputMode=coarse.matches?'none':'decimal';$('quickAdd').classList.toggle('kpOn',coarse.matches)};kp();coarse.addEventListener?.('change',kp);
+  ['aDate','kExp','kInc'].forEach(id=>$(id).addEventListener(id==='aDate'?'change':'click',()=>setTimeout(updAddBtn,0)));
+  sizeAmt();
+})();
+function updAddBtn(){
+  const d=$('aDate').value,t=todayStr(),yd=isoDate(new Date(Date.now()-864e5));
+  const when=!d||d===t?'oggi':d===yd?'ieri':new Date(d+'T12:00:00').toLocaleDateString('it-IT',{day:'numeric',month:'short'});
+  $('btnAdd').textContent=(addKind==='inc'?'Aggiungi entrata':'Aggiungi spesa')+' · '+when;
+}
+
+// ---------- Analisi: il mese in una frase, spesa accumulata e «dove vanno i soldi» ----------
+function gStory(P,cats,spent){
+  const today=todayStr(),cur=today.slice(0,7),D=+today.slice(8),MON=MONTHS.map(x=>x.toLowerCase());
+  const pct=(a,b)=>Math.round(Math.abs(a-b)/b*100);
+  const cmp=(a,b,who,tail)=>{if(!b||!a)return'';const d=pct(a,b);if(d<2)return` <em>come ${who}</em>${tail}`;
+    return` <em class="${a<b?'pos':'neg'}">il ${d}% in ${a<b?'meno':'più'}</em> di ${who}${tail}`};
+  let head='',fig='';
+  if(gPer==='m'){
+    const k=ym(y,m),[pY,pM]=P.prevMonths[0],pk=ym(pY,pM),dim=new Date(y,m,0).getDate(),pdim=new Date(pY,pM,0).getDate();
+    const isCur=k===cur,fut=k>cur,upto=isCur?D:dim;
+    const c1=[],c0=[];let a=0,b=0;
+    for(let d=1;d<=dim;d++){a+=dayTotal(`${k}-${pad(d)}`);c1.push(round2(a))}
+    for(let d=1;d<=pdim;d++){b+=dayTotal(`${pk}-${pad(d)}`);c0.push(round2(b))}
+    const now=c1[upto-1]||0,prevSame=c0[Math.min(upto,pdim)-1]||0;
+    if(fut)head=`A ${MON[m-1]} non è ancora iniziato: le spese previste compaiono qui quando arrivano.`;
+    else if(isCur)head=now?(prevSame?`Finora${cmp(now,prevSame,MON[pM-1],' allo stesso giorno')}`:`Finora hai speso <em>${euro(now)}</em>`):`Nessuna spesa finora a ${MON[m-1]}`;
+    else head=now?(b?`A ${MON[m-1]} hai speso${cmp(now,b,MON[pM-1],'')}`:`A ${MON[m-1]} hai speso <em>${euro(now)}</em>`):`Nessuna spesa a ${MON[m-1]}`;
+    if(!fut&&(now||b)){
+      const W=gW('gStoryFig'),H=200,l=8,r=W-(W<420?64:80),t=18,bt=H-26,dm=Math.max(dim,pdim);
+      const ymax=Math.max(b,c1[upto-1]||0,1)*1.08,X=d=>l+(d-1)/(dm-1)*(r-l),Yv=v=>bt-v/ymax*(bt-t);
+      const pts=arr=>arr.map((v,i)=>`${gF(X(i+1))},${gF(Yv(v))}`).join(' ');
+      const pc=pts(c1.slice(0,upto)),area=`${gF(X(1))},${bt} ${pc} ${gF(X(upto))},${bt}`;
+      const lx=X(upto),ly=Yv(now),lab=euro(now).replace(/,\d\d(?=\s*€)/,''),rightSide=lx<r-90;
+      fig=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Spesa accumulata di ${MON[m-1]}: ${esc(euro(now))}${b?`; ${MON[pM-1]} in tutto ${esc(euro(b))}`:''}">
+        <line x1="${l}" x2="${r}" y1="${bt}" y2="${bt}" class="gsAx"/>
+        ${b?`<polyline points="${pts(c0)}" class="gsPrev"/><text x="${gF(X(pdim)+6)}" y="${gF(Yv(b)+4)}" class="gsLab">${MON[pM-1]}</text>`:''}
+        <polygon points="${area}" class="gsArea"/><polyline points="${pc}" class="gsCur"/>
+        <circle cx="${gF(lx)}" cy="${gF(ly)}" r="5" class="gsDot"/>
+        <text x="${gF(rightSide?lx+9:lx-9)}" y="${gF(Math.max(ly-9,14))}" class="gsVal" text-anchor="${rightSide?'start':'end'}">${esc(lab)}</text>
+        <text x="${l}" y="${H-6}" class="gsLab">1 ${MON[m-1].slice(0,3)}</text><text x="${r}" y="${H-6}" class="gsLab" text-anchor="end">${dim} ${MON[m-1].slice(0,3)}</text></svg>`;
+    }
+  }else{
+    const inc=round2(P.months.reduce((s2,[Y,M])=>s2+gInc(Y,M),0)),saved=round2(inc-spent),lbl=gPer==='y'?`Nel ${year}`:'Negli ultimi 12 mesi';
+    head=inc?(saved>=0?`${lbl} <em class="pos">hai risparmiato ${euro(saved)}</em>, il ${Math.round(saved/inc*100)}% delle entrate`:`${lbl} <em class="neg">hai speso ${euro(-saved)} più delle entrate</em>`)
+      :spent?`${lbl} hai speso <em>${euro(spent)}</em>`:`${lbl} non ci sono spese`;
+  }
+  $('gStoryHead').innerHTML=head;
+  const f=$('gStoryFig');f.hidden=!fig;if(fig)f.innerHTML=fig;
+  // dove vanno i soldi: macrocategorie (o categorie) del periodo, dalla più cara
+  const rows=Object.entries(cats).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),mx=rows[0]?.[1]||1;
+  $('gStoryTot').textContent=spent?euro(spent):'';
+  $('gStoryBars').innerHTML=rows.length?rows.map(([k,v])=>{
+    const g=hasGroups()&&!local.gDetail?state.groups.find(x=>x.name===k):null,col=g?groupColor(g):catColor(k),ic=g?groupIcon(g):catIcon(k);
+    const fc=g?'g:'+g.id:state.cats.includes(k)?k:'';
+    return`<button type="button" class="gsRow"${fc?` data-gs-cat="${esc(fc)}"`:' disabled'} title="Vedi i movimenti di ${esc(k)}"><span class="av" style="--c:${col}" aria-hidden="true">${esc(ic)}</span><span class="gsN">${esc(k)}</span><b class="num">${euro(v)}</b><span class="gsTr" aria-hidden="true"><i style="width:${(v/mx*100).toFixed(1)}%;background:${col}"></i></span></button>`}).join('')
+    :'<div class="empty">Nessuna spesa in questo periodo.</div>';
+}
+$('gStoryBars').addEventListener('click',ev=>{const b=ev.target.closest('[data-gs-cat]');if(!b)return;
+  show('mov');$('search').value='';$('fCat').value=b.dataset.gsCat;movLimit=MOV_PAGE;renderMoves();scrollTo(0,0)});
+
+// ---------- Piani: riepilogo dei budget del mese (barra, segno della previsione, frase) ----------
+function renderBudSum(){
+  const box=$('bsList');if(!box)return;
+  const nowD=new Date(),isCur=y===nowD.getFullYear()&&m===nowD.getMonth()+1;
+  $('bsTitle').textContent='Budget di '+MONTHS[m-1].toLowerCase()+(y!==nowD.getFullYear()?' '+y:'');
+  const items=hasGroups()
+    ?sortedGroups().filter(g=>g.budget>0).map(g=>({nm:g.name,ic:groupIcon(g),col:groupColor(g),b:g.budget,v:groupSpent(g),f:groupForecast(g)}))
+    :Object.entries(state.budgets).filter(([c,b])=>b>0&&state.cats.includes(c)).map(([c,b])=>({nm:c,ic:catIcon(c),col:catColor(c),b,v:catMonth(c),f:catForecast(c)}));
+  if(!items.length){box.innerHTML=`<div class="empty">Non hai ancora budget mensili. <button class="small" id="bsFirst">Imposta un budget</button></div>`;return}
+  box.innerHTML=items.map(x=>{
+    const p=x.v/x.b,f=isCur?x.f:null,proj=f?.proj??null,over=x.v>x.b,risk=!over&&!!f?.overDay;
+    const col=over||risk?'var(--neg)':p>=.8?'var(--warn)':x.col;
+    const mark=proj!=null?`<s style="left:${Math.min(proj/x.b,1)*100}%" title="Previsione a fine mese"></s>`:'';
+    const txt=over?`<small class="w num">Budget superato di ${euro(x.v-x.b)}</small>`
+      :risk?`<small class="w num">Previsione ${euro(proj)}: superi il budget verso il ${f.overDay}</small>`
+      :proj!=null?`<small class="num">Previsione a fine mese ${euro(proj)}</small>`
+      :`<small class="num">${isCur?'Restano '+euro(x.b-x.v):'Usato il '+Math.round(p*100)+'%'}</small>`;
+    return`<div class="bsRow"><div class="bsHd"><span class="bsNm"><span class="av" style="--c:${x.col}" aria-hidden="true">${esc(x.ic)}</span>${esc(x.nm)}</span><span class="num"><b>${euro(x.v)}</b> <span class="muted">di ${euro(x.b)}</span></span></div>
+      <div class="bsTr" role="progressbar" aria-label="${esc(x.nm)}: speso ${Math.round(p*100)}% del budget" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100,Math.round(p*100))}"><i style="width:${Math.min(p,1)*100}%;background:${col}"></i>${mark}</div>${txt}</div>`}).join('');
+}
+document.addEventListener('click',ev=>{if(ev.target.closest('#bsEdit,#bsFirst')){const c=document.querySelector('#budget>.budEdit');c.scrollIntoView({block:'start',behavior:'smooth'});setTimeout(()=>c.querySelector('input[data-g-budget],input[data-budget],#newCat')?.focus({preventScroll:true}),400)}});
 
 // ---------- Avvio ----------
 /* Avvio protetto: ogni passaggio è separato, così un errore non lascia l'app a metà.
