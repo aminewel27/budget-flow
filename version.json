@@ -1,9 +1,11 @@
 {
-  "version": "2026.12.45",
-  "date": "11/12/2026",
+  "version": "2026.12.46",
+  "date": "12/12/2026",
   "notes": [
-    "Aggiungi: importo grande con tastierino, scegli la macrocategoria dalle icone e poi la sottocategoria",
-    "Analisi: frase su com'è andato il mese, spesa giorno per giorno confrontata col mese prima e «Dove vanno i soldi»",
-    "Piani: in cima i budget del mese con barra, previsione e avviso se lo superi"
+    "Telefono: in alto restano solo i pulsanti essenziali; tema e spostamento dei riquadri sono in Impostazioni → Aspetto",
+    "Aggiungi: riga «Recenti» con le ultime sottocategorie scelte, basta un tocco",
+    "Movimenti: totale di entrate e spese per ogni giorno; scorri a sinistra per eliminare (con Annulla), a destra per modificare",
+    "Promemoria serale facoltativo: «Hai speso qualcosa oggi?» nei giorni senza movimenti",
+    "Più veloce: Impostazioni, Piani, Anno e Analisi si aprono fino al doppio più rapidamente"
   ]
 }

@@ -645,6 +645,7 @@ select.sugg{box-shadow:0 0 0 3px var(--accent-soft);transition:box-shadow .3s}
 .list>*{min-width:0} /* le voci con testi lunghi si accorciano invece di allargare la pagina */
 .dayHead{display:flex;justify-content:space-between;align-items:baseline;margin-top:14px;padding:0 6px 4px}
 .dayHead b{font-size:12.5px;color:var(--muted);font-weight:600;text-transform:capitalize}
+.dayHead>.num{display:flex;gap:10px;font-size:13px;font-weight:600}
 .item{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;border-radius:14px;padding:9px 10px;
   background:transparent;cursor:pointer;width:100%;text-align:left;font-weight:400;box-shadow:none}
 button.item:hover{background:var(--surface-2)}
@@ -936,6 +937,14 @@ html.lockPending .miniView,html.lockedApp .miniView{display:none!important}
 
 /* 2026.12.27 — selezione multipla e Home personalizzabile */
 .item{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+button.item{touch-action:pan-y}
+button.item.swiping{position:relative;z-index:1;background:var(--surface)}
+button.item.swBack{transition:transform .2s ease}
+.swBg{position:absolute;z-index:0;border-radius:14px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-weight:700;font-size:14px;color:#fff;pointer-events:none;opacity:.7;transition:opacity .15s}
+.swBg.go{opacity:1}.swBg.del{background:var(--neg)}.swBg.edit{background:var(--accent)}
+.swBg.del .swE,.swBg.edit .swD{visibility:hidden}
+.remSw{display:flex;align-items:center;gap:8px;font-weight:600}.remSw input{width:20px;height:20px;min-height:0;margin:0;padding:0;flex:none;box-shadow:none}#remHour{width:auto;min-width:120px}
+#moves,#dayList,#calDayList,#hrList{overflow-x:clip}
 body.selMode .item::before{content:"";flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--border-strong);box-sizing:border-box;transition:background .12s,border-color .12s}
 body.selMode .item .l{flex:1}
 body.selMode .item.selected{background:var(--accent-soft)}
@@ -1017,6 +1026,7 @@ body.selMode main{padding-bottom:170px}
   .tabs .navSet{display:none}
   .tabs .navAdd{padding-top:0}.navAdd b{margin-top:-18px;border:4px solid var(--bg);box-sizing:content-box;width:44px;height:44px}
   .setBtn{display:grid}
+  #arrangeBtn,#themeBtn{display:none}
   body:not([data-tab="dash"]) header.top .brand{display:none}
   body:not([data-tab="dash"]) .pageTitle{display:block;flex:1;min-width:0;font-size:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .badges{flex:none}
@@ -1071,6 +1081,11 @@ body.addOpen{overflow:hidden}
 .subPick button{border-radius:99px;padding:7px 12px;font-size:13px;font-weight:600;background:var(--surface);border:1px solid var(--border);box-shadow:none}
 .subPick button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
 .subPick .pcNew{border-style:dashed;color:var(--muted)}
+.recPick{display:flex;gap:6px;align-items:center;overflow-x:auto;margin:0 0 10px;padding:2px;scrollbar-width:none}
+.recPick::-webkit-scrollbar{display:none}
+.recPick .rpLbl{font-size:12px;font-weight:650;color:var(--muted);flex:none;margin-right:2px}
+.recPick button{flex:none;border-radius:99px;padding:7px 12px;font-size:13px;font-weight:600;background:var(--surface-2);border:1px solid transparent;box-shadow:none;white-space:nowrap}
+.recPick button[aria-pressed="true"]{background:var(--accent);color:#fff}
 .keypad{display:none;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 12px}
 .kpOn .keypad{display:grid}
 .keypad button{height:50px;border-radius:14px;background:var(--surface-2);border:0;box-shadow:none;font:700 21px "Red Hat Display",system-ui,sans-serif;color:var(--text)}
@@ -1111,6 +1126,10 @@ body.addOpen{overflow:hidden}
 .bsTr i{position:absolute;left:0;top:0;bottom:0;border-radius:10px}
 .bsTr s{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--text);opacity:.55;border-radius:2px}
 .bsRow small{color:var(--muted);font-size:13.5px}.bsRow small.w{color:var(--neg)}
+/* schede lunghe: il browser disegna solo i riquadri visibili (molto più veloce); un riquadro già visto ricorda la sua altezza */
+#dati>.card,#budget>.card,#graf>.card,#anno>.card{content-visibility:auto;contain-intrinsic-size:auto 500px}
+:is(#dati,#budget,#graf,#anno):is(.cvAll,body.arrange *)>.card{content-visibility:visible}
+@media print{.tab>.card{content-visibility:visible!important}}
 #toast{z-index:70}
 </style>
 <style id="userStyle"></style>
@@ -1277,6 +1296,7 @@ body.addOpen{overflow:hidden}
     </div>
     <div class="freqRow" id="freqRow" hidden aria-label="Spese frequenti: un tocco per aggiungerle"></div>
     <div class="qaBig" id="qaBig"><input id="aAmount" inputmode="decimal" placeholder="0" class="num" aria-label="Importo in euro" autocomplete="off"><span class="qaCur" aria-hidden="true">€</span></div>
+    <div class="recPick" id="recPick" role="group" aria-label="Usate di recente" hidden></div>
     <div class="catPick" id="catPick" role="group" aria-label="Macrocategoria"></div>
     <div class="subPick" id="subPick" role="group" aria-label="Sottocategoria" hidden></div>
     <div class="keypad" id="keypad" role="group" aria-label="Tastierino numerico"><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="," aria-label="Virgola">,</button><button type="button" data-k="0">0</button><button type="button" data-k="⌫" aria-label="Cancella una cifra">⌫</button></div>
@@ -1665,9 +1685,19 @@ body.addOpen{overflow:hidden}
     <div id="profList" class="list"></div>
     <div class="row" style="margin-top:10px"><button class="primary" id="profNew">＋ Nuovo profilo</button><button id="profRen">Rinomina questo profilo</button><button class="danger" id="profDel">Elimina questo profilo</button></div>
   </div>
+  <div class="card" id="remCard">
+    <div class="cardHead"><h3>Promemoria serale</h3></div>
+    <div class="setRow"><div class="setLbl"><b>Ricordami di segnare le spese</b><span class="muted">Solo nei giorni in cui non hai segnato niente · solo questo dispositivo</span></div>
+      <label class="remSw"><input type="checkbox" id="remOn"> Attivo</label></div>
+    <div class="setRow"><div class="setLbl"><b>Ora</b></div>
+      <select id="remHour" aria-label="Ora del promemoria"><option value="19">19:00</option><option value="20">20:00</option><option value="21">21:00</option><option value="22">22:00</option><option value="23">23:00</option></select></div>
+    <p class="muted" id="remHint" style="margin:6px 0 0;font-size:13px"></p>
+  </div>
   <div class="card" id="lookCard">
     <div class="cardHead"><h3>Aspetto</h3><button class="small ghost" id="lookReset">Ripristina predefinito</button></div>
     <p class="muted" style="margin:0 0 6px">Personalizza colori, logo, caratteri e la Home. Le modifiche si vedono subito.</p>
+    <div class="setRow"><div class="setLbl"><b>Sposta o nascondi i riquadri</b><span class="muted">Scegli la scheda, poi trascina le maniglie o usa le frecce · solo questo dispositivo</span></div>
+      <div class="seg wrap" id="arrPick"><button type="button" data-arr-tab="dash">Home</button><button type="button" data-arr-tab="graf">Analisi</button><button type="button" data-arr-tab="budget">Piani</button><button type="button" data-arr-tab="dati">Impostazioni</button></div></div>
     <h4 class="lookSec">Stili pronti</h4>
     <div class="presets" id="presetList"></div>
     <h4 class="lookSec">Logo e nome</h4>
@@ -2171,7 +2201,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.45';
+const APP_VERSION='2026.12.46';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -2416,7 +2446,7 @@ function persist(){
   markDirty();
   const ok=persistLocal();scheduleSync();return ok;
 }
-function save(){persist();render()}
+function save(){persist();render();remSoon()}
 // Le "lapidi" delle cose eliminate servono alla sincronizzazione: dopo 400 giorni non servono più
 function pruneTombs(){
   const limit=Date.now()-400*864e5;
@@ -2508,14 +2538,14 @@ async function migratePdfs(){
 
 // ---------- Query ----------
 let idxN='',idxValid=false, monthExp=new Map(), monthInc=new Map(), catCount=new Map();
-let healthMemo=null,nsMemo=null,stripTyp=null,suspMemo=null;   // calcoli della Dashboard: si rifanno quando cambiano i dati
+let healthMemo=null,nsMemo=null,stripTyp=null,suspMemo=null,recMemo=null;   // calcoli della Dashboard: si rifanno quando cambiano i dati
 function buildIndex(){
   byDate=new Map();incByDate=new Map();monthExp=new Map();monthInc=new Map();catCount=new Map();
   const add=(map,e)=>{let d=map.get(e.date);if(!d){d={total:0,items:[]};map.set(e.date,d)}d.total+=e.amount;d.items.push(e)};
   const push=(map,k,e)=>{let a=map.get(k);if(!a)map.set(k,a=[]);a.push(e)};
   for(const e of state.expenses){add(byDate,e);push(monthExp,e.date.slice(0,7),e);catCount.set(e.category,(catCount.get(e.category)||0)+1)}
   for(const e of state.incomes){add(incByDate,e);push(monthInc,e.date.slice(0,7),e)}
-  idxValid=true;idxN=state.expenses.length+'/'+state.incomes.length;healthMemo=null;nsMemo=null;stripTyp=null;suspMemo=null;learnIdx=null;nrmCache=new WeakMap();srchCache=new WeakMap();askNotes=null;fixedMemo=null;
+  idxValid=true;idxN=state.expenses.length+'/'+state.incomes.length;healthMemo=null;nsMemo=null;stripTyp=null;suspMemo=null;recMemo=null;learnIdx=null;nrmCache=new WeakMap();srchCache=new WeakMap();askNotes=null;fixedMemo=null;
 }
 /* Spese fisse anche se inserite a mano ogni mese (mutuo, affitto, palestra…): una categoria è "fissa" se negli
    ultimi 3 mesi completi è stata pagata al massimo una volta al mese, in almeno 2 mesi, sempre con lo stesso
@@ -2924,7 +2954,7 @@ function renderYearCompare(){
 }
 
 // formattatori di data creati una volta sola: crearli a ogni riga è lento
-const DF_DAY=new Intl.DateTimeFormat('it-IT',{weekday:'short',day:'numeric',month:'short',year:'numeric'}),DF_UP=new Intl.DateTimeFormat('it-IT',{weekday:'long',day:'numeric',month:'short'});
+const DF_DAY=new Intl.DateTimeFormat('it-IT',{weekday:'short',day:'numeric',month:'short',year:'numeric'}),DF_MOVD=new Intl.DateTimeFormat('it-IT',{weekday:'long',day:'numeric',month:'long'}),DF_UP=new Intl.DateTimeFormat('it-IT',{weekday:'long',day:'numeric',month:'short'});
 const MOV_PAGE=150;let movLimit=MOV_PAGE;
 function renderMoves(){
   const q=$('search').value.toLowerCase().trim(), fc=$('fCat').value, global=q||fc;
@@ -2932,7 +2962,7 @@ function renderMoves(){
   if(!q)warmSearch();
   $('askBox').hidden=!ask;
   const qa=q.replace('.',',');
-  const match=e=>{if(!q)return true;const t=searchText(e);return t.includes(q)||t.includes(qa)};
+  const match=qa===q?e=>{if(!q)return true;return searchText(e).includes(q)}:e=>{const t=searchText(e);return t.includes(q)||t.includes(qa)};
   let exp,inc;
   if(ask)({exp,inc}=renderAsk(ask));
   else{const inG=fc.startsWith('g:')?new Set(groupCats(fc.slice(2))):null;
@@ -2944,13 +2974,13 @@ function renderMoves(){
     +arr.length+(arr.length===1?' movimento':' movimenti')+' · spese '+euro(sum(exp))+(inc.length?' · entrate '+euro(sum(inc)):'');
   if(!arr.length){$('moves').innerHTML='<div class="empty">Nessun movimento trovato.</div>';return}
   const tagHead=q.startsWith('#')&&q.length>1?tagSummaryHtml(q,exp):'';
-  const sub=new Map();for(const{e,inc:i}of arr)if(!i)sub.set(e.date,(sub.get(e.date)||0)+e.amount);
+  const sub=new Map(),subI=new Map(),yNow=todayStr().slice(0,4);for(const{e,inc:i}of arr){const M=i?subI:sub;M.set(e.date,(M.get(e.date)||0)+e.amount)}
   let html='',curDay='';
   for(const{e,inc:i}of arr.slice(0,movLimit)){
     if(e.date!==curDay){
       curDay=e.date;
-      const nice=DF_DAY.format(new Date(curDay+'T12:00:00'));
-      html+=`<div class="dayHead"><b>${esc(nice)}</b><span class="muted num">${sub.has(curDay)?euro(sub.get(curDay)):''}</span></div>`;
+      const dd=new Date(curDay+'T12:00:00'),nice=curDay===todayStr()?'Oggi':(curDay.slice(0,4)===yNow?DF_MOVD:DF_DAY).format(dd);
+      html+=`<div class="dayHead"><b>${esc(nice)}</b><span class="num">${subI.has(curDay)?`<span class="pos">+${euro(subI.get(curDay))}</span>`:''}${sub.has(curDay)?`<span class="muted">${euro(sub.get(curDay))}</span>`:''}</span></div>`;
     }
     html+=i?itemHtml(e,e.note||'Entrata','Entrata',true):itemHtml(e,e.note||e.category,e.note?e.category:'');
   }
@@ -5062,6 +5092,8 @@ function moveBlock(k,dir){
   requestAnimationFrame(()=>el.querySelector(`[data-arr-${dir<0?'up':'down'}]:not([disabled])`)?.focus()||el.querySelector('[data-arr-drag]')?.focus());
 }
 on('arrangeBtn','click',()=>arranging?stopArrange():startArrange());
+// dalle Impostazioni (sul telefono il pulsante in alto non c'è, per lasciare spazio)
+$('arrPick').addEventListener('click',ev=>{const b=ev.target.closest('[data-arr-tab]');if(!b)return;stopArrange();show(b.dataset.arrTab);scrollTo(0,0);requestAnimationFrame(()=>{startArrange();toast('Trascina le maniglie o usa le frecce, poi tocca «Fine»')})});
 on('arrDone','click',stopArrange);
 on('arrReset','click',()=>{const tab=arranging;if(!tab)return;if(tab==='dash')delete local.dash;else if(local.layout)delete local.layout[tab];writeJSON(LOCAL_KEY,local);applyLayout(tab);drawBars();toast('Ordine iniziale ripristinato')});
 document.addEventListener('click',ev=>{
@@ -8572,7 +8604,12 @@ function docTips(add){
 
 // ---------- Statistiche per negozio ----------
 const STORE_GENERIC=/^(spesa|spese|benzina|carburante|affitto|mutuo|bolletta|bollette|luce|gas|acqua|internet|telefono|stipendio|regalo|regali|varie|altro|extra|cena|pranzo|colazione|caffe|bar|pizza|parcheggio|pedaggio|treno|bus|taxi|medicine|farmaco|visita|parrucchiere)$/;
+const storeMemo=new WeakMap();
 function storeOf(e){
+  const m=storeMemo.get(e);if(m&&m.n===e.note&&m.c===e.category)return m.v;
+  const v=storeOf0(e);storeMemo.set(e,{n:e.note,c:e.category,v});return v;
+}
+function storeOf0(e){
   if(!e.note||e.rec)return null;
   const ch=chainOf(e.note);if(ch)return ch.name;
   const head=e.note.split(/\s[-–·|:(]\s?|[,;(]|\s\d/)[0].trim();
@@ -8782,6 +8819,109 @@ function selApply(ev){
   on('selForm','submit',selApply);
   on('sdCancel','click',()=>$('selDlg').close());
 })();
+
+// prima di saltare a un riquadro delle schede lunghe li si disegna tutti una volta, così il salto arriva nel punto giusto
+(()=>{const CV=['dati','budget','graf','anno'],siv=Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView=function(o){
+    const t=this.closest?.('.tab');
+    if(t&&CV.includes(t.id)){if(!t.classList.contains('cvAll')){t.classList.add('cvAll');void t.offsetHeight}clearTimeout(t._cv);t._cv=setTimeout(()=>t.classList.remove('cvAll'),1500)}
+    return siv.call(this,o);
+  };})();
+// ---------- Liste dei movimenti: col dito scorri a sinistra per eliminare, a destra per modificare ----------
+(()=>{
+  let st=null,eat=false;
+  const inList=b=>SEL_LISTS.some(id=>$(id)?.contains(b));
+  const clean=()=>{if(!st)return;const{b,bg}=st;b.classList.add('swBack');b.style.transform='';setTimeout(()=>{b.classList.remove('swBack','swiping');bg?.remove()},220);st=null};
+  document.addEventListener('pointerdown',ev=>{
+    if(ev.pointerType==='mouse'||selOn||st)return;const b=ev.target.closest?.('button.item[data-id]');if(!b||!inList(b))return;
+    st={b,x:ev.clientX,y:ev.clientY,dx:0,on:false,pid:ev.pointerId,go:false};
+  },{passive:true});
+  document.addEventListener('pointermove',ev=>{
+    if(!st||ev.pointerId!==st.pid)return;const dx=ev.clientX-st.x,dy=ev.clientY-st.y;
+    if(!st.on){
+      if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){st=null;return}
+      if(Math.abs(dx)<16)return;
+      st.on=true;const b=st.b,par=b.parentNode;
+      if(getComputedStyle(par).position==='static')par.style.position='relative';
+      const bg=document.createElement('div');bg.className='swBg';bg.setAttribute('aria-hidden','true');
+      bg.innerHTML='<span class="swE">✎ Modifica</span><span class="swD">Elimina 🗑</span>';
+      bg.style.cssText=`top:${b.offsetTop}px;left:${b.offsetLeft}px;width:${b.offsetWidth}px;height:${b.offsetHeight}px`;
+      par.insertBefore(bg,b);b.classList.add('swiping');st.bg=bg;
+    }
+    const w=st.b.offsetWidth,lim=Math.max(-w*.7,Math.min(w*.7,dx)),go=Math.abs(dx)>w*.32;
+    st.dx=dx;st.b.style.transform=`translateX(${lim}px)`;
+    if(go!==st.go&&go&&navigator.vibrate)try{navigator.vibrate(10)}catch{}
+    st.go=go;st.bg.className='swBg '+(dx<0?'del':'edit')+(go?' go':'');
+  },{passive:true});
+  const up=ev=>{
+    if(!st||ev.pointerId!==st.pid)return;
+    if(!st.on){st=null;return}
+    eat=true;setTimeout(()=>eat=false,400);
+    const{b,dx,go}=st,id=b.dataset.id;
+    if(!go||ev.type==='pointercancel'){clean();return}
+    if(dx<0){b.classList.add('swBack');b.style.transform=`translateX(${-b.offsetWidth}px)`;st=null;setTimeout(()=>removeItem(id),180)}
+    else{clean();openEdit(id)}
+  };
+  document.addEventListener('pointerup',up,{passive:true});document.addEventListener('pointercancel',up,{passive:true});
+  // il tocco che chiude uno scorrimento non deve anche aprire la spesa
+  document.addEventListener('click',ev=>{if(eat&&ev.target.closest?.('button.item')){eat=false;ev.preventDefault();ev.stopPropagation()}},true);
+})();
+
+// ---------- Promemoria serale: «Hai speso qualcosa oggi?» ----------
+// La notifica non contiene importi. Ad app chiusa arriva solo dove il browser lo permette (Android, app installata):
+// il service worker legge un piccolo file con orario e «oggi c'è già qualcosa?»; altrimenti l'avviso compare all'apertura.
+const REM_C='bf-rem',REM_K='./__rem';
+const remCfg=()=>({on:!!local.rem?.on,h:+(local.rem?.h||21)});
+const remHasToday=()=>{const t=todayStr();return !!(byDate.get(t)?.items.some(e=>!e.rec)||incByDate.get(t)?.items.some(e=>!e.rec))};   // le ricorrenti create da sole non contano
+let remT=0,remW=0;
+async function remWrite(){
+  try{if(!('caches' in window))return;const c=await caches.open(REM_C),old=await c.match(REM_K).then(r=>r?r.json():{}).catch(()=>({}));
+    const{on,h}=remCfg();await c.put(REM_K,new Response(JSON.stringify({on,h,last:remHasToday()?todayStr():'',shown:old.shown||''})))}catch{}
+}
+const remSoon=()=>{clearTimeout(remW);remW=setTimeout(remWrite,1500)};
+async function remNotify(){
+  try{const reg=await navigator.serviceWorker?.getRegistration();
+    if(reg&&Notification.permission==='granted'){await reg.showNotification('Hai speso qualcosa oggi?',{body:'Tocca per segnarlo in Budget Flow',tag:'bf-rem',icon:'icon-192.png',data:{url:'./?do=add'}});return true}}catch{}
+  return false;
+}
+async function remCheck(){
+  const{on,h}=remCfg(),t=todayStr();
+  if(!on||!state||new Date().getHours()<h||remHasToday()||local.remShown===t||!$('demoBanner').hidden)return;
+  local.remShown=t;writeJSON(LOCAL_KEY,local);
+  try{const c=await caches.open(REM_C),r=await c.match(REM_K),o=r?await r.json():{};if(o.shown===t)return;o.shown=t;await c.put(REM_K,new Response(JSON.stringify(o)))}catch{}
+  if(document.hidden){await remNotify();return}
+  toast('Non hai ancora segnato niente oggi',{label:'Aggiungi',fn:()=>{setKind('exp');openAdd()}});
+}
+function remSchedule(){
+  clearTimeout(remT);const{on,h}=remCfg();if(!on)return;
+  const n=new Date(),at=new Date(n.getFullYear(),n.getMonth(),n.getDate(),h,0,5);if(at<=n)at.setDate(at.getDate()+1);
+  remT=setTimeout(()=>{remCheck();remSchedule()},Math.min(at-n,2**31-1));
+}
+async function remPeriodic(on){
+  try{const reg=await navigator.serviceWorker?.ready;if(!reg||!('periodicSync' in reg))return false;
+    if(!on){await reg.periodicSync.unregister('bf-rem');return false}
+    const st=await navigator.permissions.query({name:'periodic-background-sync'}).catch(()=>null);
+    if(st?.state!=='granted')return false;await reg.periodicSync.register('bf-rem',{minInterval:3600e3});return true}catch{return false}
+}
+async function renderRem(){
+  const{on,h}=remCfg();$('remOn').checked=on;$('remHour').value=String(h);$('remHour').disabled=!on;
+  const N=window.Notification?.permission,bg=on?await remPeriodic(true):false;
+  $('remHint').textContent=!on?'Quando lo attivi, il telefono può chiederti il permesso per le notifiche.'
+    :N==='denied'?'Le notifiche sono bloccate nelle impostazioni del browser: te lo ricordo quando apri l’app.'
+    :bg?'Arriva una notifica anche ad app chiusa; l’orario può variare di qualche minuto.'
+    :N==='granted'?'La notifica arriva se l’app è aperta o in sottofondo; altrimenti te lo ricordo quando la apri. Ad app chiusa funziona su Android con l’app installata sulla schermata Home.'
+    :'Te lo ricordo quando apri l’app dopo quell’ora.';
+}
+async function remToggle(){
+  local.rem={on:$('remOn').checked,h:+$('remHour').value||21};writeJSON(LOCAL_KEY,local);
+  if(local.rem.on&&window.Notification?.permission==='default')try{await Notification.requestPermission()}catch{}
+  if(!local.rem.on)remPeriodic(false);
+  remWrite();remSchedule();renderRem();
+}
+on('remOn','change',remToggle);on('remHour','change',remToggle);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(()=>{remSchedule();remCheck()},1200)});
+// clic sulla notifica con l'app già aperta: il service worker chiede di aprire il pannello Aggiungi
+navigator.serviceWorker?.addEventListener('message',ev=>{if(ev.data?.type==='bf-add'&&state){show('dash');setKind('exp');openAdd()}});
 
 // ---------- Home personalizzabile: riquadri in più e pannello "Personalizza la Home" ----------
 // I riquadri nuovi partono nascosti: la Home resta com'era finché non li accendi
@@ -9001,9 +9141,21 @@ const OTHER_M='__altre__';
 const subName=c=>{const i=c.lastIndexOf(' - ');return i>0?c.slice(i+3):c};
 function macroOf(c){if(!hasGroups())return c;const g=grpOf(c);return g?g.id:OTHER_M}
 function sizeAmt(){const a=$('aAmount');if(!a)return;const n=Math.max((a.value||a.placeholder||'0').length,1);a.style.width=`calc(${n}ch + 6px)`}
+// le ultime categorie scelte da te (non quelle create da sole dalle spese ricorrenti): 2 tocchi per le spese abituali
+function recentCats(){
+  if(recMemo)return recMemo;
+  const last=new Map();
+  for(const e of state.expenses){if(e.rec||!e.category)continue;const u=e.u||0;if(u>(last.get(e.category)||-1))last.set(e.category,u)}
+  return recMemo=[...last].filter(([c])=>state.cats.includes(c)).sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>x[0]);
+}
+function renderRecPick(isInc,cur){
+  const rp=$('recPick');if(!rp)return;const rc=isInc?[]:recentCats();rp.hidden=rc.length<2;if(rp.hidden)return;
+  const h='<span class="rpLbl">Recenti</span>'+rc.map(c=>{const ic=catIcon(c);return`<button type="button" data-rc="${esc(c)}" aria-pressed="${c===cur}">${/^\p{L}$/u.test(ic)?'':`<span aria-hidden="true">${esc(ic)}</span> `}${esc(hasGroups()?subName(c):c)}</button>`}).join('');
+  if(rp._h!==h){rp._h=h;rp.innerHTML=h}
+}
 function renderCatPick(){
   const box=$('catPick');if(!box||!state)return;
-  const isInc=addKind==='inc';box.hidden=isInc;$('subPick').hidden=true;
+  const isInc=addKind==='inc';box.hidden=isInc;$('subPick').hidden=true;renderRecPick(isInc,$('aCat').value);
   $('quickAdd').classList.toggle('picking',!isInc);
   if(isInc)return;
   const cur=$('aCat').value,used=c=>catCount.get(c)||0;let tiles=[];
@@ -9053,6 +9205,7 @@ function newCatFromPick(){
     renderCatPick();
     if(!$('subPick').hidden)requestAnimationFrame(()=>$('subPick').querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest',inline:'nearest'}));
   });
+  $('recPick').addEventListener('click',ev=>{const b=ev.target.closest('[data-rc]');if(!b)return;pickMacro=null;pickAll=false;pickCat(b.dataset.rc);renderCatPick()});
   $('subPick').addEventListener('click',ev=>{const b=ev.target.closest('[data-pc]');if(!b)return;
     if(b.dataset.pc===NEW_CAT){newCatFromPick();return}
     const keep=pickMacro;pickCat(b.dataset.pc);pickMacro=keep;if(!hasGroups()){pickAll=false}renderCatPick()});
@@ -9183,6 +9336,7 @@ $('bootCopy').addEventListener('click',async()=>{const t=diagReport().text+'\n\n
   if(linkHash)step('link di collegamento',()=>takeLinkFromUrl(linkHash));
   step('scorciatoie',handleLaunch);
   step('aggiornamenti',renderUpdate);
+  step('promemoria',()=>{renderRem();remWrite();remSchedule();setTimeout(remCheck,2500)});
   migratePdfs().catch(err=>logError(err,'allegati')).then(()=>{syncSt.lastAuto=Date.now();syncNow()});
   setTimeout(()=>checkUpdate(),3000);
   abLoad().then(()=>setTimeout(()=>abTick().catch(()=>{}),8000)).catch(()=>{});

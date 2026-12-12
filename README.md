@@ -42,6 +42,7 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
+| **2026.12.46** | Recenti, gesti in Movimenti, promemoria serale, intestazione più pulita, più veloce |
 | **2026.12.45** | Aggiungi con macro e sottocategorie, Analisi e Piani rinnovati |
 | **2026.12.44** | Più veloce: Home, cambio mese e grafici |
 | **2026.12.43** | Nuova struttura: menu con +, Home con striscia dei giorni, sotto-schede |

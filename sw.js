@@ -9,7 +9,7 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k !== APP && k !== CDN && k !== 'bf-share').map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => k !== APP && k !== CDN && k !== 'bf-share' && k !== 'bf-rem').map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
@@ -58,4 +58,28 @@ self.addEventListener('fetch', e => {
     }));
   }
   // api.github.com (sincronizzazione) non passa mai dalla cache
+});
+
+// Promemoria serale (Android, app installata): il browser sveglia il service worker ogni tanto;
+// se è passata l'ora scelta e oggi non c'è nessun movimento, compare la notifica (senza importi).
+const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+async function remCheck() {
+  const c = await caches.open('bf-rem'), r = await c.match('./__rem');
+  if (!r) return;
+  const s = await r.json(), d = new Date(), t = ymd(d);
+  if (!s.on || d.getHours() < s.h || s.last === t || s.shown === t) return;
+  const wins = await clients.matchAll({ type: 'window' });
+  if (wins.some(w => w.visibilityState === 'visible')) return;
+  await self.registration.showNotification('Hai speso qualcosa oggi?', { body: 'Tocca per segnarlo in Budget Flow', tag: 'bf-rem', icon: 'icon-192.png', data: { url: './?do=add' } });
+  s.shown = t;
+  await c.put('./__rem', new Response(JSON.stringify(s)));
+}
+self.addEventListener('periodicsync', e => { if (e.tag === 'bf-rem') e.waitUntil(remCheck().catch(() => {})); });
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const ws = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const w of ws) if ('focus' in w) { await w.focus(); w.postMessage({ type: 'bf-add' }); return; }
+    await clients.openWindow(new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href);
+  })());
 });
