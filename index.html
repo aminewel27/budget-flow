@@ -945,6 +945,9 @@ button.item.swBack{transition:transform .2s ease}
 .swBg.del .swE,.swBg.edit .swD{visibility:hidden}
 .remSw{display:flex;align-items:center;gap:8px;font-weight:600}.remSw input{width:20px;height:20px;min-height:0;margin:0;padding:0;flex:none;box-shadow:none}#remHour{width:auto;min-width:120px}
 #moves,#dayList,#calDayList,#hrList{overflow-x:clip}
+/* liste lunghe: le righe fuori dallo schermo non vengono impaginate finché non ci arrivi */
+#moves>.item,#moves>.dayHead{content-visibility:auto;contain-intrinsic-size:auto 58px}
+#moves>.dayHead{contain-intrinsic-size:auto 40px}
 body.selMode .item::before{content:"";flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--border-strong);box-sizing:border-box;transition:background .12s,border-color .12s}
 body.selMode .item .l{flex:1}
 body.selMode .item.selected{background:var(--accent-soft)}
@@ -1129,8 +1132,9 @@ body.addOpen{overflow:hidden}
 .bsTr s{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--text);opacity:.55;border-radius:2px}
 .bsRow small{color:var(--muted);font-size:13.5px}.bsRow small.w{color:var(--neg)}
 /* schede lunghe: il browser disegna solo i riquadri visibili (molto più veloce); un riquadro già visto ricorda la sua altezza */
-#dati>.card,#budget>.card,#graf>.card,#anno>.card{content-visibility:auto;contain-intrinsic-size:auto 500px}
-:is(#dati,#budget,#graf,#anno):is(.cvAll,body.arrange *)>.card{content-visibility:visible}
+#dati>.card,#budget>.card,#graf>.card,#anno>.card,#dash>.card{content-visibility:auto;contain-intrinsic-size:auto 500px}
+#dash>.card{contain-intrinsic-size:auto 260px}
+:is(#dati,#budget,#graf,#anno,#dash):is(.cvAll,body.arrange *)>.card{content-visibility:visible}
 @media print{.tab>.card{content-visibility:visible!important}}
 
 /* ---------- Mutui e prestiti ---------- */
@@ -2279,7 +2283,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.48';
+const APP_VERSION='2026.12.49';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -2631,7 +2635,7 @@ function buildIndex(){
   const push=(map,k,e)=>{let a=map.get(k);if(!a)map.set(k,a=[]);a.push(e)};
   for(const e of state.expenses){add(byDate,e);push(monthExp,e.date.slice(0,7),e);catCount.set(e.category,(catCount.get(e.category)||0)+1)}
   for(const e of state.incomes){add(incByDate,e);push(monthInc,e.date.slice(0,7),e)}
-  idxValid=true;idxN=state.expenses.length+'/'+state.incomes.length;healthMemo=null;nsMemo=null;stripTyp=null;suspMemo=null;recMemo=null;learnIdx=null;nrmCache=new WeakMap();srchCache=new WeakMap();askNotes=null;fixedMemo=null;
+  idxValid=true;idxN=state.expenses.length+'/'+state.incomes.length;healthMemo=null;nsMemo=null;stripTyp=null;suspMemo=null;recMemo=null;learnStale=true;if(learnIdx)learnLater();askNotes=null;hrGen++;fixedMemo=null;
 }
 /* Spese fisse anche se inserite a mano ogni mese (mutuo, affitto, palestra…): una categoria è "fissa" se negli
    ultimi 3 mesi completi è stata pagata al massimo una volta al mese, in almeno 2 mesi, sempre con lo stesso
@@ -3166,22 +3170,22 @@ function renderDiag(){const r=diagReport();$('diagLog').textContent=r.text;$('di
 function renderDati(){
   renderSecurity();renderAutoBackup();renderAccManage();
   renderDiag();
-  renderSuspects();renderStorage();renderLook();renderDocs();renderAi();
+  if(suspMemo&&suspMemo.k===state.meta.okIds.length&&idxValid)renderSuspects();   // già calcolato: subito
+  else{clearTimeout(renderDati._s);renderDati._s=setTimeout(()=>{if(curTab==='dati')try{renderSuspects()}catch(err){logError(err,'importi sospetti')}},120)}   // altrimenti dopo, senza rallentare l'apertura
+  renderStorage();renderLook();renderDocs();renderAi();
   $('dataInfo').textContent=`Spese: ${state.expenses.length} · Entrate: ${state.incomes.length} · Ricorrenti: ${state.recurring.length} · Cedolini: ${Object.keys(state.payslips).length}`;
 }
 function findSuspects(){
-  ensureIdx();const mk=state.meta.okIds.length;if(suspMemo&&suspMemo.k===mk)return suspMemo.v;
+  ensureIdx();const mk=state.meta.okIds.length;if(suspMemo&&suspMemo.k===mk)return suspMemo.v;   // ricalcolo solo se i dati cambiano
   const v=findSuspects0();suspMemo={k:mk,v};return v;
 }
 function findSuspects0(){
-  const ok=new Set(state.meta.okIds), byCat=new Map(), med=new Map();
-  for(const e of state.expenses){let a=byCat.get(e.category);if(!a)byCat.set(e.category,a=[]);a.push(e.amount)}
-  for(const[c,a]of byCat){a.sort((x,z)=>x-z);const h=a.length>>1;med.set(c,{n:a.length,m:a.length%2?a[h]:(a[h-1]+a[h])/2})}
-  return state.expenses.filter(e=>{
-    if(e.amount<100||ok.has(e.id))return false;
-    const{n,m}=med.get(e.category);
-    return n-1>=3?e.amount>=10*m:e.amount>=1000;
-  }).sort(byDateDesc);
+  // prima i candidati (importi ≥ 100 non confermati), poi la mediana solo delle loro categorie (ordinamento numerico veloce)
+  const ok=new Set(state.meta.okIds),cand=state.expenses.filter(e=>e.amount>=100&&!ok.has(e.id));if(!cand.length)return[];
+  const need=new Set(cand.map(e=>e.category)),byCat=new Map(),med=new Map();
+  for(const e of state.expenses)if(need.has(e.category)){let a=byCat.get(e.category);if(!a)byCat.set(e.category,a=[]);a.push(e.amount)}
+  for(const[c,a0]of byCat){const a=Float64Array.from(a0).sort(),h=a.length>>1;med.set(c,{n:a.length,m:a.length%2?a[h]:(a[h-1]+a[h])/2})}
+  return cand.filter(e=>{const{n,m}=med.get(e.category);return n-1>=3?e.amount>=10*m:e.amount>=1000}).sort(byDateDesc);
 }
 function renderSuspects(){
   const arr=findSuspects();
@@ -5014,8 +5018,8 @@ function takeLinkFromUrl(hash=location.hash){
 }
 // Avviso sulla Dashboard e indicatore in alto quando il dispositivo non è collegato
 function renderDemo(){
-  const demo=state.expenses.filter(e=>/^d?e\d+$/.test(e.id));
-  $('demoBanner').hidden=!(demo.length&&demo.length===state.expenses.length&&!state.incomes.length&&!local.demoKeep);
+  const re=/^d?e\d+$/,E=state.expenses;   // every() si ferma al primo movimento vero: niente scansione di tutto l'archivio
+  $('demoBanner').hidden=!(E.length&&!state.incomes.length&&!local.demoKeep&&E.every(e=>re.test(e.id)));
 }
 on('demoClear','click',()=>{
   for(const e of state.expenses)if(/^d?e\d+$/.test(e.id))tombstone(e.id);
@@ -5904,7 +5908,8 @@ function frequentExpenses(dateStr){
 }
 let freqItems=[];
 function renderFreq(){
-  const row=$('freqRow');
+  const row=$('freqRow');if(!addInline()&&$('addSheet').hidden){renderFreq.dirty=true;return}   // pannello chiuso: si calcola all'apertura
+  renderFreq.dirty=false;
   freqItems=addKind==='exp'?frequentExpenses($('aDate').value):[];
   row.hidden=!freqItems.length;if(!freqItems.length){row.innerHTML='';return}
   row.innerHTML=freqItems.map((f,i)=>`<button type="button" class="freq${f.amount?'':' var'}" data-fi="${i}" title="${f.amount?'Un tocco per aggiungerla':'Riempie nota e categoria: tu scrivi solo l’importo'} · tieni premuto per non suggerirla più">${avatar(f.category,catColor(f.category))}<span>${esc(f.note)}</span><b class="num">${f.amount?euro(f.amount):'≈ '+euro(f.typical)}</b></button>`).join('');
@@ -6675,19 +6680,27 @@ const SMART_HINTS=[
   [/\b(prelievo|prelevamento|bancomat)/i,/contant|prelie/i],
   [/\b(commission|canone conto|imposta di bollo|spese tenuta)/i,/banca|commission|bancar/i],
 ];
-let learnIdx=null,nrmCache=new WeakMap(),askNotes=null;
+let learnIdx=null,learnArr=null,learnN=0,learnStale=false,learnT=0,nrmCache=new WeakMap(),askNotes=null,hrGen=0;
 // testo normalizzato di nota + categoria, calcolato una volta sola finché i dati non cambiano
 // testo di ricerca di ogni movimento (nota, categoria, data in due formati, importo), preparato una volta sola
 let srchCache=new WeakMap();
-const searchText=e=>{let v=srchCache.get(e);if(v===undefined){v=`${e.date} ${itDate(e.date)} ${(e.category||'').toLowerCase()} ${e.note.toLowerCase()} ${numIn(e.amount)}${e.tag?' #'+e.tag.toLowerCase():''}${e.split?' '+e.split.person.toLowerCase():''}`;srchCache.set(e,v)}return v};
+// cache per movimento, valida finché il movimento non cambia (ogni modifica aggiorna e.u): dopo un'aggiunta non si ricalcolano gli altri 10.000
+const searchText=e=>{const c=srchCache.get(e);if(c&&c.u===e.u)return c.v;let v;{v=`${e.date} ${itDate(e.date)} ${(e.category||'').toLowerCase()} ${e.note.toLowerCase()} ${numIn(e.amount)}${e.tag?' #'+e.tag.toLowerCase():''}${e.split?' '+e.split.person.toLowerCase():''}`;srchCache.set(e,{u:e.u,v})}return v};
 let warmT=0;function warmSearch(){if(warmT)return;const go=()=>{for(const e of state.expenses)searchText(e);for(const e of state.incomes)searchText(e);ensureIdx();for(const e of state.expenses)nrmNote(e);askNotes??=state.expenses.map(e=>nrmNote(e)).join(' | ');warmT=0};
   warmT=1;(window.requestIdleCallback||setTimeout)(go,{timeout:2000})}
-const nrmNote=e=>{let v=nrmCache.get(e);if(v===undefined){v=nrm(e.note+' '+(e.category||''));nrmCache.set(e,v)}return v};
+const nrmNote=e=>{const c=nrmCache.get(e);if(c&&c.u===e.u)return c.v;const v=nrm(e.note+' '+(e.category||''));nrmCache.set(e,{u:e.u,v});return v};
+function learnLater(){if(learnT)return;learnT=1;(window.requestIdleCallback||setTimeout)(()=>{learnT=0;if(learnStale&&learnIdx){learnIdx=null;learnCats()}},{timeout:1500})}
+const learnAdd=(idx,e)=>{if(!e.note)return;for(const w of new Set(words(e.note))){let mp=idx.get(w);if(!mp)idx.set(w,mp={});mp[e.category]=(mp[e.category]||0)+1}};
 function learnCats(){
-  if(learnIdx)return learnIdx;
-  const idx=new Map();
-  for(const e of state.expenses){if(!e.note)continue;for(const w of new Set(words(e.note))){let mp=idx.get(w);if(!mp)idx.set(w,mp={});mp[e.category]=(mp[e.category]||0)+1}}
-  return learnIdx=idx;
+  const E=state.expenses;
+  if(learnIdx&&learnArr===E&&E.length>=learnN){
+    // spese solo aggiunte in coda: si imparano subito le nuove; il ricalcolo completo (modifiche, eliminazioni) si fa quando il telefono è libero
+    for(let i=learnN;i<E.length;i++)learnAdd(learnIdx,E[i]);learnN=E.length;
+    if(learnStale)learnLater();
+    return learnIdx;
+  }
+  const idx=new Map();for(const e of E)learnAdd(idx,e);
+  learnArr=E;learnN=E.length;learnStale=false;return learnIdx=idx;
 }
 // Prima impara dalle spese già inserite (stesso negozio = stessa categoria), poi usa le parole chiave
 function suggestCat(text){
@@ -7527,7 +7540,10 @@ function renderGraphs(){
 // larghezze dei grafici lette tutte insieme prima di disegnare: una sola misura invece di una per grafico
 let gWc=null;
 const gW=id=>{const v=gWc?.get(id);if(v)return v;const w=Math.max(260,Math.round($(id).clientWidth||640));gWc?.set(id,w);return w};
-function gMeasure(){gWc=new Map();for(const id of ['gStoryFig','gCum','gIO','gSave','gStack','gWeek']){const el=$(id);if(el)gWc.set(id,Math.max(260,Math.round(el.clientWidth||(el.parentNode&&el.parentNode.clientWidth-40)||640)))}}
+let gWk=null;   // ultima misura valida: evita di forzare l'impaginazione a ogni apertura di Analisi
+function gMeasure(){const k=innerWidth+'|'+document.documentElement.clientWidth+'|'+document.body.classList.contains('arrange');if(gWk&&gWk.k===k){gWc=new Map(gWk.m);return}
+  gWc=new Map();let real=true;for(const id of ['gStoryFig','gCum','gIO','gSave','gStack','gWeek']){const el=$(id);if(!el)continue;const cw=el.clientWidth;if(!cw)real=false;gWc.set(id,Math.max(260,Math.round(cw||(el.parentNode&&el.parentNode.clientWidth-40)||640)))}
+  if(real)gWk={k,m:new Map(gWc)}}
 const gEmpty=(id,t)=>{$(id).innerHTML=`<div class="empty">${t}</div>`};
 function gDonut(P,cats,spent){
   const ent=Object.entries(cats).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]);
@@ -8909,7 +8925,7 @@ function selApply(ev){
 })();
 
 // prima di saltare a un riquadro delle schede lunghe li si disegna tutti una volta, così il salto arriva nel punto giusto
-(()=>{const CV=['dati','budget','graf','anno'],siv=Element.prototype.scrollIntoView;
+(()=>{const CV=['dati','budget','graf','anno','dash'],siv=Element.prototype.scrollIntoView;
   Element.prototype.scrollIntoView=function(o){
     const t=this.closest?.('.tab');
     if(t&&CV.includes(t.id)){if(!t.classList.contains('cvAll')){t.classList.add('cvAll');void t.offsetHeight}clearTimeout(t._cv);t._cv=setTimeout(()=>t.classList.remove('cvAll'),1500)}
@@ -9028,14 +9044,16 @@ function renderHomeExtras(){
   if(!homeOff('homeBud'))renderHomeBud();
   if(!homeOff('homePie'))renderHomePie();
 }
+let hrMemo=null;const DF_HR=new Intl.DateTimeFormat('it-IT',{day:'numeric',month:'short'});
 function renderHomeRecent(){
-  const N=homeOpt().recent||5,top=[];
+  const N=homeOpt().recent||5,today=todayStr(),mk=idxN+'|'+N+'|'+today+'|'+hrGen;
+  if(hrMemo&&hrMemo.k===mk&&$('hrList').innerHTML){return}
+  const top=[];
   const add=(e,inc)=>{if(top.length<N||(e.date>top[top.length-1].e.date)||(e.date===top[top.length-1].e.date&&(e.u||0)>(top[top.length-1].e.u||0))){
     top.push({e,inc});top.sort((a,b)=>b.e.date.localeCompare(a.e.date)||(b.e.u||0)-(a.e.u||0));if(top.length>N)top.pop()}};
-  const today=todayStr();
   for(const e of state.expenses)if(e.date<=today)add(e,false);
   for(const e of state.incomes)if(e.date<=today)add(e,true);
-  const DF=new Intl.DateTimeFormat('it-IT',{day:'numeric',month:'short'});
+  const DF=DF_HR;hrMemo={k:mk};
   $('hrList').innerHTML=top.length?top.map(({e,inc})=>{const d=DF.format(new Date(e.date+'T12:00:00'));
     return inc?itemHtml(e,e.note||'Entrata','Entrata · '+d,true):itemHtml(e,e.note||e.category,(e.note?e.category+' · ':'')+d)}).join('')
     :'<div class="empty">I movimenti che aggiungi appariranno qui.</div>';
@@ -9193,7 +9211,7 @@ function openAdd(date,noFocus){
   if(addInline()){if(curTab!=='dash')show('dash');$('quickAdd').scrollIntoView({behavior:'smooth',block:'center'});if(!noFocus)setTimeout(()=>$('aAmount').focus({preventScroll:true}),350);return}
   if(addIsOpen()){if(!noFocus)$('aAmount').focus({preventScroll:true});return}
   addRet=document.activeElement;
-  const sh=$('addSheet');sh.hidden=false;document.body.classList.add('addOpen');
+  const sh=$('addSheet');sh.hidden=false;document.body.classList.add('addOpen');if(renderFreq.dirty)try{renderFreq()}catch{}
   requestAnimationFrame(()=>requestAnimationFrame(()=>sh.classList.add('open')));
   $('addPanel').scrollTop=0;
   if(!noFocus)setTimeout(()=>$('aAmount').focus({preventScroll:true}),60);

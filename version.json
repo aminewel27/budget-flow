@@ -1,11 +1,10 @@
 {
-  "version": "2026.12.48",
+  "version": "2026.12.49",
   "date": "18/12/2026",
   "notes": [
-    "Mutui: spese di incasso per rata (es. 2,75 €). Rata = quota capitale + interessi + spese; solo il capitale abbassa il debito",
-    "Data di inizio e durata in anni o mesi: vedi subito inizio e fine del mutuo",
-    "Versamento di capitale: la rata viene ricalcolata con lo stesso tasso (stessa fine); oppure puoi accorciare la durata",
-    "Il riquadro dice da quale mese cambia la rata; piano e CSV con le spese",
-    "Riquadro mutui più veloce"
+    "Più veloce: la ricerca in Movimenti è circa 3 volte più rapida, anche subito dopo aver aggiunto una spesa",
+    "Home e Movimenti si aprono più in fretta: le parti fuori dallo schermo si disegnano solo quando ci arrivi",
+    "Impostazioni e Analisi si aprono più rapidamente; cambio mese più fluido",
+    "Aggiungere una spesa non ricalcola più tutto l'archivio per suggerire la categoria"
   ]
 }
