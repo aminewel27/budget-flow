@@ -42,6 +42,7 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
+| **2026.12.48** | Mutui: spese di incasso, inizio e fine, versamento di capitale con rata ricalcolata |
 | **2026.12.47** | Mutui e prestiti (rata = capitale + interessi, piano, anticipi), Entrata più semplice |
 | **2026.12.46** | Recenti, gesti in Movimenti, promemoria serale, intestazione più pulita, più veloce |
 | **2026.12.45** | Aggiungi con macro e sottocategorie, Analisi e Piani rinnovati |

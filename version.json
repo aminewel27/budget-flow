@@ -1,12 +1,11 @@
 {
-  "version": "2026.12.47",
+  "version": "2026.12.48",
   "date": "18/12/2026",
   "notes": [
-    "Nuovo in Piani: Mutui e prestiti. Inserisci importo, tasso (es. 2,85%), durata in mesi e data della prima rata",
-    "Ogni rata divisa in quota capitale + interessi; vedi il debito che resta, la fine prevista e gli interessi pagati",
-    "Piano completo rata per rata, scaricabile in CSV per Excel",
-    "«E se anticipo una somma?»: nuova fine o nuova rata e quanto risparmi di interessi",
-    "Entrata più semplice: niente foto e bollette, e le entrate frequenti a un tocco",
-    "Un doppio tocco su «Annulla» non crea più movimenti doppi"
+    "Mutui: spese di incasso per rata (es. 2,75 €). Rata = quota capitale + interessi + spese; solo il capitale abbassa il debito",
+    "Data di inizio e durata in anni o mesi: vedi subito inizio e fine del mutuo",
+    "Versamento di capitale: la rata viene ricalcolata con lo stesso tasso (stessa fine); oppure puoi accorciare la durata",
+    "Il riquadro dice da quale mese cambia la rata; piano e CSV con le spese",
+    "Riquadro mutui più veloce"
   ]
 }
