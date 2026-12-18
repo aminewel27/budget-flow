@@ -1,11 +1,12 @@
 {
-  "version": "2026.12.46",
-  "date": "12/12/2026",
+  "version": "2026.12.47",
+  "date": "18/12/2026",
   "notes": [
-    "Telefono: in alto restano solo i pulsanti essenziali; tema e spostamento dei riquadri sono in Impostazioni → Aspetto",
-    "Aggiungi: riga «Recenti» con le ultime sottocategorie scelte, basta un tocco",
-    "Movimenti: totale di entrate e spese per ogni giorno; scorri a sinistra per eliminare (con Annulla), a destra per modificare",
-    "Promemoria serale facoltativo: «Hai speso qualcosa oggi?» nei giorni senza movimenti",
-    "Più veloce: Impostazioni, Piani, Anno e Analisi si aprono fino al doppio più rapidamente"
+    "Nuovo in Piani: Mutui e prestiti. Inserisci importo, tasso (es. 2,85%), durata in mesi e data della prima rata",
+    "Ogni rata divisa in quota capitale + interessi; vedi il debito che resta, la fine prevista e gli interessi pagati",
+    "Piano completo rata per rata, scaricabile in CSV per Excel",
+    "«E se anticipo una somma?»: nuova fine o nuova rata e quanto risparmi di interessi",
+    "Entrata più semplice: niente foto e bollette, e le entrate frequenti a un tocco",
+    "Un doppio tocco su «Annulla» non crea più movimenti doppi"
   ]
 }

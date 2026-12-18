@@ -1081,6 +1081,8 @@ body.addOpen{overflow:hidden}
 .subPick button{border-radius:99px;padding:7px 12px;font-size:13px;font-weight:600;background:var(--surface);border:1px solid var(--border);box-shadow:none}
 .subPick button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
 .subPick .pcNew{border-style:dashed;color:var(--muted)}
+#quickAdd.incMode .scanBtns,#quickAdd.incMode .dropHint,.addPanel #quickAdd.incMode .scanBtns{display:none}
+.incSug button .muted{font-weight:500}.incSug button[aria-pressed="true"] .muted{color:inherit;opacity:.85}
 .recPick{display:flex;gap:6px;align-items:center;overflow-x:auto;margin:0 0 10px;padding:2px;scrollbar-width:none}
 .recPick::-webkit-scrollbar{display:none}
 .recPick .rpLbl{font-size:12px;font-weight:650;color:var(--muted);flex:none;margin-right:2px}
@@ -1130,6 +1132,46 @@ body.addOpen{overflow:hidden}
 #dati>.card,#budget>.card,#graf>.card,#anno>.card{content-visibility:auto;contain-intrinsic-size:auto 500px}
 :is(#dati,#budget,#graf,#anno):is(.cvAll,body.arrange *)>.card{content-visibility:visible}
 @media print{.tab>.card{content-visibility:visible!important}}
+
+/* ---------- Mutui e prestiti ---------- */
+.lnItem{display:grid;gap:8px;padding:4px 0 16px;border-bottom:1px solid var(--border)}.lnItem:last-child{border-bottom:0;padding-bottom:0}
+.lnItem+.lnItem{padding-top:16px}
+.lnTop{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.lnTop>div{display:grid;gap:2px;min-width:0}
+.lnName{font-size:16px}.lnTop .muted{font-size:13px}
+.lnBig{font-family:'Red Hat Display',var(--font);font-size:30px;font-weight:800;line-height:1.1;margin-top:4px}
+.lnBar{margin-top:6px}.lnPaid{margin:0;font-size:13.5px}
+.lnSplit{display:grid;gap:5px;padding:12px;border-radius:14px;background:var(--surface-2)}
+.lnSplit>.muted{font-size:12.5px}.lnEq{font-size:15px;line-height:1.5}.lnEq b{font-size:18px}
+.lnC{color:var(--accent);font-weight:650}.lnI{color:var(--warn);font-weight:650}
+.lnMix{display:flex;height:8px;border-radius:8px;overflow:hidden;gap:2px}.lnMix .c{background:var(--accent)}.lnMix .i{background:var(--warn)}
+.lnHow{font-size:12.5px}
+.mtGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mtGrid>div{background:var(--surface-2);border-radius:14px;padding:10px 12px;display:grid;gap:2px;min-width:0}
+.mtGrid span{font-size:12.5px;color:var(--muted)}.mtGrid b{font-size:15.5px}.mtGrid small{font-size:12px}
+.lnFig svg{width:100%;height:110px;display:block}
+.lnFig .lnArea{fill:var(--accent);opacity:.13}.lnFig .lnDone{fill:none;stroke:var(--accent);stroke-width:3;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.lnFig .lnTodo{fill:none;stroke:var(--muted);stroke-width:2;stroke-dasharray:5 5;vector-effect:non-scaling-stroke;opacity:.8}
+.lnFig .lnNow{stroke:var(--text);stroke-width:1;opacity:.35;vector-effect:non-scaling-stroke}
+.lnAx{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:4px}
+.lnLeg{margin:4px 0 0;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lnLeg i{display:inline-block;width:16px;height:3px;border-radius:2px}.lnLeg i.d{background:var(--accent)}.lnLeg i.t{border-top:2px dashed var(--muted);height:0;margin-left:8px}
+.lnBtns{gap:8px;flex-wrap:wrap}
+.lnSimBody{display:grid;gap:10px;padding:14px;border-radius:16px;background:var(--accent-soft)}
+.lnSimIn{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.lnSimIn .f{min-width:0}.lnSimIn input{width:100%;min-width:0;box-sizing:border-box}
+.lnRes{display:grid;gap:6px;font-size:14px}.lnRes p{margin:0}.lnRes em{font-style:normal;font-weight:700}.lnRes button{justify-self:start}
+.lnDoneMsg{font-weight:700;margin:4px 0}
+.lnPrev{margin:12px 0 4px;padding:12px;border-radius:14px;background:var(--surface-2);display:grid;gap:4px}.lnPrev p{margin:0;font-size:13.5px}
+.lnPrev .warnTxt{color:var(--warn)}
+.lnTip{font-size:13px;margin:6px 0}.lnH{margin:14px 0 6px;font-size:15px}
+.lnEv{display:grid;gap:8px}.lnEvRow{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;padding:10px;border-radius:12px;background:var(--surface-2)}
+.lnEvRow .f{flex:1;min-width:120px}.lnEvRow input,.lnEvRow select{width:100%;min-width:0;box-sizing:border-box}.lnEvBtns{gap:8px;margin-top:8px;flex-wrap:wrap}
+#loanDlg p.err,#loanList p.err{color:var(--neg);margin:8px 0 0;font-size:13.5px}
+.lnYear{border-bottom:1px solid var(--border)}.lnYear summary{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 4px;cursor:pointer}
+.lnYear summary span{font-size:13px;color:var(--muted)}
+.lnTab{width:100%;border-collapse:collapse;font-size:13px}.lnTab th{text-align:right;font-weight:600;color:var(--muted);padding:6px;white-space:nowrap}
+.lnTab td{text-align:right;padding:6px;border-top:1px solid var(--border);white-space:nowrap}.lnTab th:nth-child(-n+2),.lnTab td:nth-child(-n+2){text-align:left}
+.lnTab td small{display:block;color:var(--muted);font-size:11.5px}.lnTab tr.paid td{color:var(--muted)}
+.lnTot{margin:12px 0 0;font-weight:650;font-size:14px}
 #toast{z-index:70}
 </style>
 <style id="userStyle"></style>
@@ -1297,6 +1339,7 @@ body.addOpen{overflow:hidden}
     <div class="freqRow" id="freqRow" hidden aria-label="Spese frequenti: un tocco per aggiungerle"></div>
     <div class="qaBig" id="qaBig"><input id="aAmount" inputmode="decimal" placeholder="0" class="num" aria-label="Importo in euro" autocomplete="off"><span class="qaCur" aria-hidden="true">€</span></div>
     <div class="recPick" id="recPick" role="group" aria-label="Usate di recente" hidden></div>
+    <div class="recPick incSug" id="incSug" role="group" aria-label="Entrate frequenti: un tocco compila descrizione e importo" hidden></div>
     <div class="catPick" id="catPick" role="group" aria-label="Macrocategoria"></div>
     <div class="subPick" id="subPick" role="group" aria-label="Sottocategoria" hidden></div>
     <div class="keypad" id="keypad" role="group" aria-label="Tastierino numerico"><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="," aria-label="Virgola">,</button><button type="button" data-k="0">0</button><button type="button" data-k="⌫" aria-label="Cancella una cifra">⌫</button></div>
@@ -1510,6 +1553,10 @@ body.addOpen{overflow:hidden}
   <div class="card bsCard" id="budSum">
     <div class="cardHead"><h3 id="bsTitle">Budget del mese</h3><button class="ghost small bsEdit" id="bsEdit">Modifica</button></div>
     <div id="bsList"></div>
+  </div>
+  <div class="card" id="loanCard">
+    <div class="cardHead"><h3>Mutui e prestiti</h3><button class="ghost small" id="lnNew">＋ Aggiungi</button></div>
+    <div id="loanList"></div>
   </div>
   <div class="card budEdit">
     <div class="cardHead"><h3>Categorie e budget mensili</h3><span class="muted">Speso a <b id="budMonth"></b></span></div>
@@ -2073,6 +2120,34 @@ body.addOpen{overflow:hidden}
     <div class="sheetBtns"><button type="button" id="settleCancel">Annulla</button><button class="primary" type="submit">Conferma</button></div>
   </form>
 </dialog>
+<dialog id="loanDlg" aria-labelledby="loanTitle">
+  <form class="sheet" method="dialog" id="loanForm" novalidate>
+    <h3 id="loanTitle">Nuovo mutuo o prestito</h3>
+    <div class="formGrid">
+      <label class="f">Nome<input id="lnName" maxlength="40" placeholder="es. Mutuo casa" autocomplete="off"></label>
+      <label class="f">Importo finanziato €<input id="lnP" inputmode="decimal" class="num" placeholder="es. 150000" autocomplete="off"></label>
+      <label class="f">Tasso annuo (TAN) %<input id="lnTan" inputmode="decimal" class="num" placeholder="es. 2,85" autocomplete="off"></label>
+      <label class="f">Durata in mesi<input id="lnN" inputmode="numeric" class="num" placeholder="es. 300" autocomplete="off"><small class="muted" id="lnNy"></small></label>
+      <label class="f">Data della prima rata<input id="lnStart" type="date"></label>
+      <label class="f">Rata che ti chiede la banca € <small class="muted">(facoltativa, per controllo)</small><input id="lnBank" inputmode="decimal" class="num" placeholder="es. 699,67" autocomplete="off"></label>
+    </div>
+    <div class="lnPrev" id="lnPrev" aria-live="polite"></div>
+    <p class="muted lnTip">Non ricordi i dati iniziali? Scrivi il <b>debito residuo di oggi</b>, i <b>mesi che mancano</b> e come prima rata quella del prossimo mese.</p>
+    <h4 class="lnH">Anticipi e cambi di tasso</h4>
+    <div id="lnEv" class="lnEv"></div>
+    <div class="row lnEvBtns"><button type="button" class="small" id="lnAddX">＋ Anticipo versato</button><button type="button" class="small" id="lnAddT">＋ Cambio di tasso</button></div>
+    <p class="err" id="lnErr" hidden></p>
+    <div class="sheetBtns"><button type="button" class="danger push" id="lnDel" hidden>Elimina</button><button type="button" id="lnCancel">Annulla</button><button class="primary" type="submit">Salva</button></div>
+  </form>
+</dialog>
+<dialog id="lnPlanDlg" aria-labelledby="lnPlanTitle" class="wide">
+  <div class="sheet">
+    <div class="cardHead"><h3 id="lnPlanTitle">Piano rata per rata</h3><button type="button" class="iconBtn" id="lnPlanX" aria-label="Chiudi">✕</button></div>
+    <p class="muted lnTip" id="lnPlanSub"></p>
+    <div id="lnPlanBody"></div>
+    <div class="sheetBtns"><button type="button" id="lnCsv">Scarica il piano (CSV per Excel)</button><button type="button" class="primary" id="lnPlanOk">Chiudi</button></div>
+  </div>
+</dialog>
 <dialog id="goalDlg" aria-labelledby="goalTitle">
   <form class="sheet" method="dialog" id="goalForm">
     <h3 id="goalTitle">Nuovo obiettivo</h3>
@@ -2201,7 +2276,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.46';
+const APP_VERSION='2026.12.47';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -2283,7 +2358,7 @@ function toast(msg,action){
   t.replaceChildren(Object.assign(document.createElement('span'),{textContent:msg}));
   if(action){
     const b=document.createElement('button');b.textContent=action.label;
-    b.addEventListener('click',()=>{t.classList.remove('on');action.fn()});
+    b.addEventListener('click',()=>{if(b.disabled)return;b.disabled=true;t.classList.remove('on');action.fn()});   // un doppio tocco su «Annulla» non ripete l'azione
     t.append(b);
   }
   t.classList.toggle('act',!!action);
@@ -2326,7 +2401,7 @@ let local=readJSON(LOCAL_KEY)||{};
 let sync=readJSON(SYNC_KEY);
 
 const LIST_KEYS=['expenses','incomes','recurring','goals','goalMoves','groups','accounts','transfers','debts','docs'];
-const KNOWN_KEYS=['expenses','incomes','recurring','goals','goalMoves','groups','accounts','transfers','debts','docs','catGroup','cats','salary','budgets','payslips','prefs','catStyle','stamps','tomb','meta','schema','okIds'];
+const KNOWN_KEYS=['loans','expenses','incomes','recurring','goals','goalMoves','groups','accounts','transfers','debts','docs','catGroup','cats','salary','budgets','payslips','prefs','catStyle','stamps','tomb','meta','schema','okIds'];
 const HEX_RE=/^#[0-9a-f]{6}$/i;
 const PREF_DEF={accent:'',hero:'gradient',radius:'m',icons:'emoji',photo:'normal',accent2:'',bg:'plain',card:'shadow',font:'inter',logo:'happy',logoImg:'',title:'',subtitle:''};
 const PREF_OK={accent2:v=>v===''||HEX_RE.test(v),bg:v=>['plain','tint','dots','grid'].includes(v),card:v=>['shadow','border','flat','glass'].includes(v),
@@ -2373,6 +2448,14 @@ function normalize(src){
   const recurring=list(s.recurring,r=>+r.amount>0&&YM_RE.test(r.start)
     ?{...r,id:uid(r.id),day:Math.min(31,Math.max(1,parseInt(r.day)||1)),amount:round2(+r.amount),category:String(r.category||'Altro'),
       note:String(r.note||''),start:r.start,end:YM_RE.test(r.end)?r.end:'',u:num(r.u)}:null);
+  // mutui e prestiti: dati del contratto + anticipi e cambi di tasso (k = numero della rata)
+  const lTan=v=>Math.min(30,Math.max(0,Math.round((+v||0)*1000)/1000));
+  const loans=list(s.loans,l=>+l.P>0&&+l.n>=1&&DATE_RE.test(l.start)
+    ?{...l,id:uid(l.id),name:String(l.name||'').replace(/\s+/g,' ').trim().slice(0,40)||'Mutuo',icon:String(l.icon||'').slice(0,8),
+      P:round2(+l.P),tan:lTan(l.tan),n:Math.min(600,Math.max(1,Math.round(+l.n))),start:l.start,bank:+l.bank>0?round2(+l.bank):0,
+      ev:(Array.isArray(l.ev)?l.ev:[]).filter(e=>e&&+e.k>=1&&(e.t==='extra'?+e.amount>0:e.t==='tasso'&&Number.isFinite(+e.tan))).slice(0,80)
+        .map(e=>e.t==='extra'?{t:'extra',k:Math.round(+e.k),amount:round2(+e.amount),mode:e.mode==='rata'?'rata':'durata'}:{t:'tasso',k:Math.round(+e.k),tan:lTan(e.tan)}),
+      u:num(l.u)}:null);
   const goals=list(s.goals,g=>String(g.name||'').trim()&&+g.target>0
     ?{...g,id:uid(g.id),name:String(g.name).trim().slice(0,40),target:round2(+g.target),deadline:YM_RE.test(g.deadline)?g.deadline:'',u:num(g.u)}:null);
   const goalMoves=list(s.goalMoves,mv=>DATE_RE.test(mv.date)&&Number.isFinite(+mv.amount)&&+mv.amount&&mv.goal
@@ -2405,7 +2488,7 @@ function normalize(src){
   if(s.catStyle&&typeof s.catStyle==='object')for(const[k,v]of Object.entries(s.catStyle))
     if(v&&typeof v==='object')catStyle[k]={c:HEX_RE.test(v.c)?v.c:'',i:String(v.i||'').slice(0,8)};
   const extra={};for(const[k,v]of Object.entries(s))if(!KNOWN_KEYS.includes(k))extra[k]=v;   // sezioni aggiunte da versioni future
-  return dedupeGroups({...extra,expenses,incomes,recurring,goals,goalMoves,groups,accounts,transfers,debts,docs,catGroup,cats,salary,budgets,payslips,prefs,catStyle,stamps:numMap(s.stamps),tomb:numMap(s.tomb),meta});
+  return dedupeGroups({...extra,loans,expenses,incomes,recurring,goals,goalMoves,groups,accounts,transfers,debts,docs,catGroup,cats,salary,budgets,payslips,prefs,catStyle,stamps:numMap(s.stamps),tomb:numMap(s.tomb),meta});
 }
 
 const stamp=(map,k)=>{state.stamps[map+':'+k]=now()};
@@ -2843,6 +2926,7 @@ function renderCats(){
 function renderBudget(){
   try{renderGoals()}catch(err){logError(err,'obiettivi')}
   try{renderBudSum()}catch(err){logError(err,'riepilogo budget')}
+  try{renderLoans()}catch(err){logError(err,'mutui')}
   $('budMonth').textContent=MONTHS[m-1]+' '+y;
   const used=c=>catCount.get(c)||0;
   $('orgPromo').hidden=hasGroups();$('grpTools').hidden=false;$('btnExpandAll').hidden=!hasGroups();$('newCatGroup').hidden=!hasGroups();
@@ -3237,6 +3321,7 @@ function setKind(k){
   $('aNote').placeholder=k==='inc'?'Descrizione (es. Rimborso, Tredicesima)':'Nota (facoltativa)';
   updAddBtn();try{renderCatPick()}catch{}
   if(k==='inc')clearPendingReceipt();
+  $('quickAdd').classList.toggle('incMode',k==='inc');try{renderIncSug()}catch{}
   try{renderFreq()}catch{}
 }
 let adding=false;
@@ -3285,7 +3370,7 @@ function removeItem(id,silent){
   state[kind].splice(i,1);tombstone(id);
   if(linked.length){state.debts=state.debts.filter(d=>!linked.includes(d));linked.forEach(d=>tombstone(d.id))}
   idxValid=false;save();
-  if(!silent)toast(kind==='incomes'?'Entrata eliminata':'Spesa eliminata',{label:'Annulla',fn:()=>{e.u=now();state[kind].splice(i,0,e);for(const d of linked){d.u=now();state.debts.push(d)}idxValid=false;save()}});
+  if(!silent)toast(kind==='incomes'?'Entrata eliminata':'Spesa eliminata',{label:'Annulla',fn:()=>{if(state[kind].some(x=>x.id===e.id))return;e.u=now();state[kind].splice(i,0,e);for(const d of linked){d.u=now();state.debts.push(d)}idxValid=false;save()}});
 }
 function openEdit(id){
   const{e,kind}=findItem(id);if(!e)return;
@@ -4334,7 +4419,7 @@ function mergeStates(a,b){
     return r;
   };
   const extra={};for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(!KNOWN_KEYS.includes(k))extra[k]=k in a?a[k]:b[k];
-  return relinkGroups(dedupeGroups({...extra,expenses:list(a.expenses,b.expenses),incomes:list(a.incomes,b.incomes),recurring:list(a.recurring,b.recurring),goals:list(a.goals,b.goals),goalMoves:list(a.goalMoves,b.goalMoves),groups:list(a.groups,b.groups),accounts:list(a.accounts,b.accounts),transfers:list(a.transfers,b.transfers),debts:list(a.debts,b.debts),docs:list(a.docs,b.docs),catGroup:map('catGroup'),
+  return relinkGroups(dedupeGroups({...extra,loans:list(a.loans,b.loans),expenses:list(a.expenses,b.expenses),incomes:list(a.incomes,b.incomes),recurring:list(a.recurring,b.recurring),goals:list(a.goals,b.goals),goalMoves:list(a.goalMoves,b.goalMoves),groups:list(a.groups,b.groups),accounts:list(a.accounts,b.accounts),transfers:list(a.transfers,b.transfers),debts:list(a.debts,b.debts),docs:list(a.docs,b.docs),catGroup:map('catGroup'),
     cats:[...new Set([...a.cats,...b.cats])].filter(c=>!(tomb['cat:'+c]>(stamps['cats:'+c]||0))),salary:map('salary'),budgets:map('budgets'),payslips:map('payslips'),
     prefs:map('prefs'),catStyle:map('catStyle'),
     stamps,tomb,meta:{...a.meta,okIds:[...new Set([...a.meta.okIds,...b.meta.okIds])]}}),a,b);
@@ -4380,7 +4465,7 @@ function shared(s){
   const payslips={};for(const[k,p]of Object.entries(s.payslips)){const{data,...rest}=p;payslips[k]=rest}
   const expenses=s.expenses.map(e=>e.receipt?.data?{...e,receipt:{fid:e.receipt.fid,size:e.receipt.size}}:e);
   const{meta,...rest}=s;
-  return{...rest,expenses:byId(expenses),incomes:byId(s.incomes),recurring:byId(s.recurring),goals:byId(s.goals),goalMoves:byId(s.goalMoves),groups:byId(s.groups),accounts:byId(s.accounts),transfers:byId(s.transfers),debts:byId(s.debts),docs:byId(s.docs.map(d=>d.file?.data?{...d,file:{fid:d.file.fid,size:d.file.size,name:d.file.name,mime:d.file.mime}}:d)),cats:[...s.cats].sort(),
+  return{...rest,loans:byId(s.loans||[]),expenses:byId(expenses),incomes:byId(s.incomes),recurring:byId(s.recurring),goals:byId(s.goals),goalMoves:byId(s.goalMoves),groups:byId(s.groups),accounts:byId(s.accounts),transfers:byId(s.transfers),debts:byId(s.debts),docs:byId(s.docs.map(d=>d.file?.data?{...d,file:{fid:d.file.fid,size:d.file.size,name:d.file.name,mime:d.file.mime}}:d)),cats:[...s.cats].sort(),
     payslips,okIds:[...s.meta.okIds].sort(),schema:SCHEMA};
 }
 const stable=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort(([p],[q])=>p<q?-1:p>q?1:0)):x);
@@ -9148,6 +9233,27 @@ function recentCats(){
   for(const e of state.expenses){if(e.rec||!e.category)continue;const u=e.u||0;if(u>(last.get(e.category)||-1))last.set(e.category,u)}
   return recMemo=[...last].filter(([c])=>state.cats.includes(c)).sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>x[0]);
 }
+
+// ---- Entrata: suggerimenti dalle entrate passate (descrizione + ultimo importo)
+const INC_ICONS=[[/stipend|busta|salar|paga/i,'💼'],[/tredic|quattord|premio|bonus/i,'🎁'],[/rimbors|730|resa/i,'↩️'],[/vend|vinted|ebay|subito/i,'🏷️'],[/affitt|pigion/i,'🏠'],[/interess|cedol|dividend/i,'📈'],[/regal/i,'🎀']];
+const incIcon=n=>(INC_ICONS.find(([r])=>r.test(n))||[,'💶'])[1];
+function incSuggest(){
+  const m=new Map();
+  for(const e of state.incomes){const n=(e.note||'').replace(/\s+/g,' ').trim();if(!n)continue;const k=n.toLowerCase(),x=m.get(k);
+    if(!x)m.set(k,{n,c:1,d:e.date,a:e.amount});else{x.c++;if(e.date>=x.d){x.d=e.date;x.a=e.amount;x.n=n}}}
+  const out=[...m.values()].sort((a,b)=>b.c-a.c||(b.d>a.d?1:-1)).slice(0,5).map(x=>({n:x.n,a:x.a}));
+  for(const n of['Stipendio','Tredicesima','Rimborso','Vendita'])if(out.length<4&&!out.some(x=>x.n.toLowerCase().startsWith(n.toLowerCase())))out.push({n,a:0});
+  return out;
+}
+function renderIncSug(){
+  const box=$('incSug');if(!box)return;const on=addKind==='inc';box.hidden=!on;if(!on)return;
+  const cur=$('aNote').value.trim().toLowerCase();
+  const h='<span class="rpLbl">Frequenti</span>'+incSuggest().map((x,i)=>`<button type="button" data-is="${i}" aria-pressed="${x.n.toLowerCase()===cur}"><span aria-hidden="true">${incIcon(x.n)}</span> ${esc(x.n)}${x.a?` <span class="muted num">${euro(x.a)}</span>`:''}</button>`).join('');
+  if(box._h!==h){box._h=h;box.innerHTML=h}
+}
+on('incSug','click',ev=>{const b=ev.target.closest('[data-is]');if(!b)return;const x=incSuggest()[+b.dataset.is];if(!x)return;
+  $('aNote').value=x.n;if(x.a)$('aAmount').value=numIn(x.a);$('aAmount').dispatchEvent(new Event('input',{bubbles:true}));renderIncSug();
+  if(!x.a)$('aAmount').focus()});
 function renderRecPick(isInc,cur){
   const rp=$('recPick');if(!rp)return;const rc=isInc?[]:recentCats();rp.hidden=rc.length<2;if(rp.hidden)return;
   const h='<span class="rpLbl">Recenti</span>'+rc.map(c=>{const ic=catIcon(c);return`<button type="button" data-rc="${esc(c)}" aria-pressed="${c===cur}">${/^\p{L}$/u.test(ic)?'':`<span aria-hidden="true">${esc(ic)}</span> `}${esc(hasGroups()?subName(c):c)}</button>`}).join('');
@@ -9279,6 +9385,243 @@ $('gStoryBars').addEventListener('click',ev=>{const b=ev.target.closest('[data-g
   show('mov');$('search').value='';$('fCat').value=b.dataset.gsCat;movLimit=MOV_PAGE;renderMoves();scrollTo(0,0)});
 
 // ---------- Piani: riepilogo dei budget del mese (barra, segno della previsione, frase) ----------
+// ---------- Mutui e prestiti: piano di ammortamento "alla francese" (rata costante) ----------
+// Ogni mese:  interessi = debito residuo × TAN / 12      (arrotondati al centesimo, metà per eccesso)
+//             quota capitale = rata − interessi
+//             debito residuo = debito residuo − quota capitale
+// Rata:       R = C·i / (1 − (1+i)^−n)   con i = TAN/12 e n = mesi rimanenti (se il tasso è 0: R = C/n)
+// Tutti i conti sono in CENTESIMI INTERI: niente errori di arrotondamento dei numeri con la virgola.
+// L'ultima rata chiude il debito al centesimo. Eventi facoltativi:
+//   {t:'tasso', k, tan}            dalla rata k il tasso cambia: la rata si ricalcola, la durata resta
+//   {t:'extra', k, amount, mode}   insieme alla rata k versi una somma in più, che va tutta a capitale:
+//                                  mode 'durata' = stessa rata, finisci prima · 'rata' = stessa fine, rata più bassa
+const toC=x=>Math.round((+x||0)*100), tanM=t=>Math.round((+t||0)*1000);   // euro → centesimi · tasso in millesimi di punto
+const divR=(a,b)=>Math.floor((2*a+b)/(2*b));                              // a/b arrotondato (metà per eccesso), interi ≥ 0
+function loanPmtC(C,tm,n){                                                // rata in centesimi
+  if(n<=0)return C;if(!tm)return divR(C,n);
+  if(n===1)return C+divR(C*tm,1200000);
+  const i=tm/1200000;return Math.round(C*i/(1-Math.pow(1+i,-n))*(1+1e-12));
+}
+function loanNper(C,tm,R){                                                // mesi necessari per chiudere C con rata R
+  if(C<=0)return 0;if(!tm)return Math.ceil(C/R);const i=tm/1200000,x=1-C*i/R;
+  if(x<=0)return Infinity;return Math.max(1,Math.ceil(-Math.log(x)/Math.log(1+i)-1e-9));
+}
+function loanPlan(L){
+  const P=toC(L.P),n0=Math.round(+L.n),ev=[...(L.ev||[])].sort((a,b)=>a.k-b.k||(a.t==='tasso'?-1:1));
+  if(!(P>0)||!(n0>0))return{rows:[],R:0,err:'Importo e durata devono essere maggiori di zero'};
+  let res=P,tm=tanM(L.tan),nTot=n0,R=loanPmtC(res,tm,nTot);
+  const R0=R,rows=[];
+  for(let k=1;res>0&&k<=1200;k++){
+    for(const e of ev)if(e.t==='tasso'&&e.k===k){tm=tanM(e.tan);R=loanPmtC(res,tm,nTot-k+1)}
+    const int=divR(res*tm,1200000);let cap=R-int,rata=R;
+    if(cap<=0&&k<nTot)return{rows,R:R0/100,err:'La rata non copre gli interessi'};
+    if(cap>=res||k>=nTot){cap=res;rata=cap+int}
+    res-=cap;let extra=0;
+    for(const e of ev)if(e.t==='extra'&&e.k===k&&res>0){
+      const a=Math.min(toC(e.amount),res);if(a<=0)continue;extra+=a;res-=a;
+      if(res>0){if(e.mode==='rata')R=loanPmtC(res,tm,nTot-k);else nTot=k+loanNper(res,tm,R)}
+    }
+    rows.push({k,rata:rata/100,int:int/100,cap:cap/100,extra:extra/100,res:res/100,tan:tm/1000});
+  }
+  return{rows,R:R0/100};
+}
+
+// date delle rate: la rata k cade nel mese (prima rata + k−1), nello stesso giorno (o l'ultimo del mese, se più corto)
+function loanDate(L,k){const[Y,M,D]=L.start.split('-').map(Number),d=new Date(Y,M-1+k-1,1),dim=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(D,dim));return d}
+const loanKOf=(L,ym)=>{const[Y,M]=L.start.split('-').map(Number),[y2,m2]=ym.split('-').map(Number);return(y2-Y)*12+(m2-M)+1};
+const loanYM=(L,k)=>{const d=loanDate(L,k);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+const DF_LM=new Intl.DateTimeFormat('it-IT',{month:'short',year:'numeric'});
+const lnMonth=d=>DF_LM.format(d);
+const yrsMonths=m=>{const y=Math.floor(m/12),r=m%12;return[y?y+(y===1?' anno':' anni'):'',r?r+(r===1?' mese':' mesi'):''].filter(Boolean).join(' e ')||'0 mesi'};
+const lnPct=t=>String(+(+t).toFixed(3)).replace('.',',')+'%';
+const loanMemo=new WeakMap();
+function loanInfo(L){
+  const t=todayStr(),key=JSON.stringify([L.P,L.tan,L.n,L.start,L.ev]),m=loanMemo.get(L);
+  if(m&&m.key===key&&m.t===t)return m.v;
+  const plan=loanPlan(L),rows=plan.rows;let paid=0;
+  for(const r of rows){if(isoDate(loanDate(L,r.k))<=t)paid=r.k;else break}
+  let intPaid=0,intTot=0;rows.forEach((r,i)=>{intTot+=r.int;if(i<paid)intPaid+=r.int});
+  const v={plan,rows,paid,res:paid?rows[paid-1].res:+L.P,intPaid:round2(intPaid),intTot:round2(intTot),
+    next:rows[paid]||null,last:rows[paid-1]||null,end:rows.length?loanDate(L,rows.length):null,left:rows.length-paid};
+  loanMemo.set(L,{key,t,v});return v;
+}
+// ---- riquadro in Piani
+const lnSim=new Map();   // simulazione aperta per ogni mutuo: {amt, ym, mode}
+function loanChart(L,I){
+  const N=I.rows.length;if(N<2)return'';
+  const W=600,H=120,x=k=>k/N*W,y=v=>4+(1-v/L.P)*(H-8),st=Math.max(1,Math.round(N/120));
+  const pts=[[0,L.P]];for(let k=st;k<=N;k+=st)pts.push([k,I.rows[k-1].res]);if(pts[pts.length-1][0]!==N)pts.push([N,0]);
+  const P1=pts.filter(([k])=>k<=I.paid),P2=pts.filter(([k])=>k>=I.paid);
+  if(I.paid&&(!P1.length||P1[P1.length-1][0]!==I.paid)){P1.push([I.paid,I.res]);P2.unshift([I.paid,I.res])}
+  const ln=a=>a.map(([k,v])=>x(k).toFixed(1)+','+y(v).toFixed(1)).join(' ');
+  return`<div class="lnFig"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+    ${P1.length>1?`<polygon points="0,${H} ${ln(P1)} ${x(I.paid).toFixed(1)},${H}" class="lnArea"/><polyline points="${ln(P1)}" class="lnDone"/>`:''}
+    <polyline points="${ln(P2)}" class="lnTodo"/>${I.paid&&I.left?`<line x1="${x(I.paid)}" x2="${x(I.paid)}" y1="0" y2="${H}" class="lnNow"/>`:''}</svg>
+    <div class="lnAx"><span>${esc(lnMonth(loanDate(L,1)))}</span>${I.paid&&I.left?`<span>oggi</span>`:''}<span>${esc(lnMonth(I.end))}</span></div>
+    <p class="lnLeg"><i class="d"></i> debito già restituito <i class="t"></i> debito che resta</p></div>`;
+}
+function loanSimHtml(L,I){
+  const sm=lnSim.get(L.id);if(!sm)return'';
+  const amt=parseNum(sm.amt);let out='';
+  const k=loanKOf(L,sm.ym);
+  if(!(amt>0))out='<p class="muted">Scrivi la somma che vorresti anticipare.</p>';
+  else if(!(k>I.paid&&k<=I.rows.length))out=`<p class="muted">Scegli un mese tra ${esc(lnMonth(loanDate(L,I.paid+1)))} e ${esc(lnMonth(I.end))}.</p>`;
+  else{
+    const P2=loanPlan({...L,ev:[...L.ev,{t:'extra',k,amount:amt,mode:sm.mode}]}),r2=P2.rows;
+    const int2=r2.reduce((a,r)=>a+r.int,0),save=round2(I.intTot-int2),endD=loanDate(L,r2.length),less=I.rows.length-r2.length;
+    const resAt=r2[k-1]?.res??0;
+    if(!resAt)out=`<p>Con ${euro(amt)} <b>chiudi il debito</b> a ${esc(lnMonth(loanDate(L,k)))} e risparmi <em class="pos">${euro(save)}</em> di interessi.</p>`;
+    else if(sm.mode==='durata')out=`<p>Finisci a <b>${esc(lnMonth(endD))}</b>: <em class="pos">${yrsMonths(less)} prima</em>.</p><p>Risparmi <em class="pos">${euro(save)}</em> di interessi · la rata resta ${euro(r2[k]?.rata??0)}.</p>`;
+    else out=`<p>La rata scende da ${euro(I.rows[k]?.rata??0)} a <b>${euro(r2[k]?.rata??0)}</b>; la fine resta ${esc(lnMonth(endD))}.</p><p>Risparmi <em class="pos">${euro(save)}</em> di interessi.</p>`;
+    if(amt>I.res)out+=`<p class="muted">L’anticipo è più del debito: conta solo ${euro(I.res)}.</p>`;
+    out+=`<button type="button" class="small" data-ln-simsave="${esc(L.id)}">Segna come versato</button>`;
+  }
+  return`<div class="lnSimBody"><div class="row lnSimIn"><label class="f">Somma €<input data-ln-sim="amt" data-id="${esc(L.id)}" inputmode="decimal" class="num" value="${esc(sm.amt)}" placeholder="es. 10000"></label>
+    <label class="f">Insieme alla rata di<input data-ln-sim="ym" data-id="${esc(L.id)}" type="month" value="${esc(sm.ym)}"></label></div>
+    <div class="seg" role="group" aria-label="Cosa vuoi ottenere"><button type="button" data-ln-mode="durata" data-id="${esc(L.id)}" class="${sm.mode==='durata'?'on':''}" aria-pressed="${sm.mode==='durata'}">Accorcia la durata</button><button type="button" data-ln-mode="rata" data-id="${esc(L.id)}" class="${sm.mode==='rata'?'on':''}" aria-pressed="${sm.mode==='rata'}">Abbassa la rata</button></div>
+    <div class="lnRes" aria-live="polite">${out}</div></div>`;
+}
+function loanHtml(L){
+  const I=loanInfo(L),done=!I.left,pc=Math.min(100,Math.max(0,(1-I.res/L.P)*100)),cur=I.next||I.last;
+  const evN=L.ev.length?` · ${L.ev.filter(e=>e.t==='extra').length?'anticipi':''}${L.ev.some(e=>e.t==='tasso')&&L.ev.some(e=>e.t==='extra')?' e ':''}${L.ev.some(e=>e.t==='tasso')?'cambi di tasso':''} inclusi`:'';
+  const curTan=cur?cur.tan:L.tan;
+  return`<div class="lnItem" data-ln="${esc(L.id)}">
+    <div class="lnTop"><div><b class="lnName">${esc(L.icon||'🏠')} ${esc(L.name)}</b><span class="muted">TAN ${lnPct(curTan)} · ${I.rows.length} rate${esc(evN)}</span></div>
+      <button type="button" class="ghost small" data-ln-edit="${esc(L.id)}">Modifica</button></div>
+    ${I.plan.err?`<p class="err">${esc(I.plan.err)}: controlla tasso e anticipi.</p>`:''}
+    ${done?`<p class="lnDoneMsg">🎉 Finito! Hai restituito tutto il ${esc(lnMonth(I.end))}.</p>`:`
+    <div class="lnBig num">${euro(I.res)}</div><span class="muted">ancora da restituire su ${euro(L.P)}</span>
+    <div class="bsTr lnBar"><i style="width:${pc.toFixed(1)}%;background:var(--accent)"></i></div>
+    <p class="muted lnPaid">Già restituito: ${Math.floor(pc)}% · ${I.paid?`pagate ${I.paid} rate su ${I.rows.length}`:`la prima rata è il ${esc(loanDate(L,1).toLocaleDateString('it-IT'))}`}</p>`}
+    ${cur?`<div class="lnSplit"><span class="muted">${I.next?'Prossima rata':'Ultima rata'} · ${esc(loanDate(L,cur.k).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'}))}</span>
+      <div class="lnEq num"><b>${euro(cur.rata)}</b> = <span class="lnC">${euro(cur.cap)} capitale</span> + <span class="lnI">${euro(cur.int)} interessi</span></div>
+      <div class="lnMix" aria-hidden="true"><i class="c" style="flex:${cur.cap}"></i><i class="i" style="flex:${cur.int}"></i></div>
+      <span class="muted lnHow">Gli interessi sono ${euro(I.next?I.res:(I.rows[cur.k-2]?.res??L.P))} × ${lnPct(cur.tan)} ÷ 12; il resto della rata abbassa il debito.</span></div>`:''}
+    ${done?'':`<div class="mtGrid lnGrid">
+      <div><span>Rata al mese</span><b class="num">${euro(cur?cur.rata:I.plan.R)}</b></div>
+      <div><span>Fine prevista</span><b>${esc(lnMonth(I.end))}</b></div>
+      <div><span>Mancano ${I.left} rate</span><b>${yrsMonths(I.left)}</b></div>
+      <div><span>Interessi pagati finora</span><b class="num">${euro(I.intPaid)}</b><small class="muted">su ${euro(I.intTot)} in tutto</small></div></div>`}
+    ${loanChart(L,I)}
+    <div class="row lnBtns"><button type="button" class="small" data-ln-plan="${esc(L.id)}">📋 Piano rata per rata</button>${done?'':`<button type="button" class="small" data-ln-simopen="${esc(L.id)}" aria-expanded="${lnSim.has(L.id)}">💶 E se anticipo una somma?</button>`}</div>
+    ${done?'':loanSimHtml(L,I)}
+  </div>`;
+}
+function renderLoans(){
+  const box=$('loanList');if(!box)return;
+  if(!state.loans.length){box.innerHTML=`<div class="empty">Segna mutui e prestiti: vedi quanto devi ancora, quanta parte di ogni rata è capitale e quanta interessi, e quanto risparmi anticipando una somma. <button type="button" class="small" id="lnFirst">＋ Aggiungi mutuo o prestito</button></div>`;return}
+  box.innerHTML=state.loans.map(L=>{try{return loanHtml(L)}catch(err){logError(err,'mutuo');return`<p class="err">Non riesco a calcolare «${esc(L.name)}»: apri Modifica e controlla i dati.</p>`}}).join('');
+}
+// ---- finestra Nuovo / Modifica
+let lnEditing=null,lnEvs=[];
+const lnTanParse=v=>{const x=Number(String(v||'').replace(/\s|%/g,'').replace(',','.'));return Number.isFinite(x)?x:NaN};
+function lnForm(){
+  const P=parseNum($('lnP').value),tan=lnTanParse($('lnTan').value),n=Math.round(Number(String($('lnN').value).replace(/\D/g,''))),start=$('lnStart').value;
+  return{P,tan,n,start,bank:parseNum($('lnBank').value)};
+}
+function lnEvHtml(){
+  $('lnEv').innerHTML=lnEvs.length?lnEvs.map((e,i)=>`<div class="lnEvRow">
+    <label class="f">${e.t==='extra'?'Anticipo con la rata di':'Dalla rata di'}<input type="month" data-lev="ym" data-i="${i}" value="${esc(e.ym||'')}"></label>
+    ${e.t==='extra'?`<label class="f">Somma €<input data-lev="amount" data-i="${i}" inputmode="decimal" class="num" value="${esc(e.amount?numIn(e.amount):'')}"></label>
+      <label class="f">Effetto<select data-lev="mode" data-i="${i}"><option value="durata"${e.mode!=='rata'?' selected':''}>Accorcia la durata</option><option value="rata"${e.mode==='rata'?' selected':''}>Abbassa la rata</option></select></label>`
+    :`<label class="f">Nuovo TAN %<input data-lev="tan" data-i="${i}" inputmode="decimal" class="num" value="${esc(e.tan!=null&&e.tan!==''?String(e.tan).replace('.',','):'')}"></label>`}
+    <button type="button" class="iconBtn" data-lev-del="${i}" aria-label="Togli">✕</button></div>`).join(''):'<p class="muted lnTip">Nessuno. Se hai versato una somma in più o se il tasso è cambiato (mutuo variabile), aggiungilo qui.</p>';
+}
+function lnEvToPlan(f){   // dalla finestra agli eventi del piano (mese → numero della rata)
+  const L={start:f.start},out=[];
+  for(const e of lnEvs){if(!/^\d{4}-\d{2}$/.test(e.ym||''))continue;const k=loanKOf(L,e.ym);if(!(k>=1&&k<=f.n))continue;
+    if(e.t==='extra'){const a=parseNum(e.amount);if(a>0)out.push({t:'extra',k,amount:a,mode:e.mode==='rata'?'rata':'durata'})}
+    else{const t=lnTanParse(e.tan);if(t>=0&&t<=30)out.push({t:'tasso',k,tan:t})}}
+  return out;
+}
+function lnPreview(){
+  const f=lnForm(),pv=$('lnPrev');$('lnNy').textContent=f.n>0?'= '+yrsMonths(f.n):'';
+  if(!(f.P>0&&f.tan>=0&&f.tan<=30&&f.n>=1&&f.n<=600&&DATE_RE.test(f.start))){pv.innerHTML='<span class="muted">Scrivi importo, tasso, durata e data della prima rata: qui vedi subito la rata.</span>';return}
+  const pl=loanPlan({...f,ev:lnEvToPlan(f)}),r=pl.rows,r1=r[0];if(!r1){pv.textContent=pl.err||'';return}
+  const it=r.reduce((a,x)=>a+x.int,0);
+  let h=`<div class="lnEq num"><span class="muted">Rata</span> <b>${euro(pl.R)}</b></div>
+    <p class="muted">Prima rata: <b>${euro(r1.int)}</b> di interessi (${euro(f.P)} × ${lnPct(f.tan)} ÷ 12) + <b>${euro(r1.cap)}</b> di capitale.<br>
+    Interessi in tutto ${euro(it)} · restituisci in tutto ${euro(f.P+it)} · ultima rata ${esc(lnMonth(loanDate(f,r.length)))}.</p>`;
+  if(f.bank>0){const d=round2(f.bank-pl.R);
+    h+=Math.abs(d)<=0.05?`<p class="pos">✓ Coincide con la rata della banca.</p>`
+      :`<p class="warnTxt">La banca chiede ${euro(f.bank)}: ${d>0?euro(d)+' in più':euro(-d)+' in meno'}. Controlla tasso, durata e data. ${Math.abs(d)<=15&&d>0?'Spesso la differenza sono spese di incasso o assicurazioni incluse nella rata.':''}</p>`}
+  if(pl.err)h+=`<p class="err">${esc(pl.err)}</p>`;
+  pv.innerHTML=h;
+}
+function openLoan(L){
+  lnEditing=L?L.id:null;$('loanTitle').textContent=L?'Modifica: '+L.name:'Nuovo mutuo o prestito';
+  $('lnName').value=L?.name||'';$('lnP').value=L?numIn(L.P):'';$('lnTan').value=L?String(L.tan).replace('.',','):'';$('lnN').value=L?String(L.n):'';
+  $('lnStart').value=L?.start||isoDate(new Date(new Date().getFullYear(),new Date().getMonth()+1,1));$('lnBank').value=L?.bank?numIn(L.bank):'';
+  lnEvs=L?L.ev.map(e=>({...e,ym:loanYM(L,e.k)})):[];
+  $('lnDel').hidden=!L;$('lnErr').hidden=true;lnEvHtml();lnPreview();$('loanDlg').showModal();
+  if(!L)setTimeout(()=>$('lnName').focus(),50);
+}
+function saveLoan(ev){
+  ev.preventDefault();const f=lnForm(),er=$('lnErr');
+  const bad=!(f.P>0)?'Scrivi l’importo finanziato (o il debito residuo).':!(f.tan>=0&&f.tan<=30)?'Il tasso deve essere tra 0 e 30 (es. 2,85).'
+    :!(f.n>=1&&f.n<=600)?'La durata è in mesi, da 1 a 600 (es. 25 anni = 300).':!DATE_RE.test(f.start)?'Scegli la data della prima rata.':'';
+  if(bad){er.textContent=bad;er.hidden=false;return}
+  const evs=lnEvToPlan(f),pl=loanPlan({...f,ev:evs});
+  if(pl.err){er.textContent=pl.err+': controlla i cambi di tasso.';er.hidden=false;return}
+  const data={name:$('lnName').value.replace(/\s+/g,' ').trim().slice(0,40)||'Mutuo',P:round2(f.P),tan:Math.round(f.tan*1000)/1000,n:f.n,start:f.start,bank:f.bank>0?round2(f.bank):0,ev:evs,u:now()};
+  const L=lnEditing&&state.loans.find(x=>x.id===lnEditing);
+  if(L)Object.assign(L,data);else state.loans.push({id:newId(),icon:/prestit|auto|finanz/i.test(data.name)?'🚗':'🏠',...data});
+  $('loanDlg').close();save();toast(L?'Mutuo aggiornato':'Mutuo aggiunto');
+}
+// ---- piano completo
+let lnPlanId=null;
+function openLoanPlan(id){
+  const L=state.loans.find(x=>x.id===id);if(!L)return;lnPlanId=id;const I=loanInfo(L),cy=new Date().getFullYear();
+  $('lnPlanTitle').textContent='Piano rata per rata · '+L.name;
+  $('lnPlanSub').textContent=`${euro(L.P)} al ${lnPct(L.tan)} per ${L.n} mesi. Ogni rata = quota capitale + interessi; gli interessi sono il debito residuo × TAN ÷ 12. Le rate già pagate sono segnate con ✓.`;
+  const by=new Map();for(const r of I.rows){const yy=loanDate(L,r.k).getFullYear();if(!by.has(yy))by.set(yy,[]);by.get(yy).push(r)}
+  let h='';
+  for(const[yy,rs]of by){const s=f=>round2(rs.reduce((a,r)=>a+r[f],0));
+    h+=`<details class="lnYear"${yy===cy?' open':''}><summary><b>${yy}</b><span class="num">${rs.length} rate · interessi ${euro(s('int'))} · capitale ${euro(round2(s('cap')+s('extra')))} · resta ${euro(rs[rs.length-1].res)}</span></summary>
+      <div class="tableWrap"><table class="lnTab"><thead><tr><th>N.</th><th>Data</th><th>Rata</th><th>Interessi</th><th>Capitale</th><th>Debito residuo</th></tr></thead><tbody>${
+      rs.map(r=>{const d=loanDate(L,r.k),ev=L.ev.filter(e=>e.k===r.k);
+        return`<tr class="${r.k<=I.paid?'paid':''}"><td>${r.k<=I.paid?'✓ ':''}${r.k}</td><td>${esc(d.toLocaleDateString('it-IT'))}${ev.some(e=>e.t==='tasso')?`<small>TAN ${lnPct(r.tan)}</small>`:''}</td>
+          <td class="num">${euro(r.rata)}</td><td class="num">${euro(r.int)}</td><td class="num">${euro(r.cap)}${r.extra?`<small>+ anticipo ${euro(r.extra)}</small>`:''}</td><td class="num">${euro(r.res)}</td></tr>`}).join('')}</tbody></table></div></details>`}
+  const tot=I.rows.reduce((a,r)=>a+r.rata+r.extra,0);
+  h+=`<p class="lnTot num">Totale: rate e anticipi ${euro(tot)} = capitale ${euro(L.P)} + interessi ${euro(I.intTot)}</p>`;
+  $('lnPlanBody').innerHTML=h;$('lnPlanDlg').showModal();
+}
+function loanCsv(){
+  const L=state.loans.find(x=>x.id===lnPlanId);if(!L)return;const I=loanInfo(L),n2=v=>String(v.toFixed(2)).replace('.',',');
+  const lines=['N.;Data;Rata;Interessi;Quota capitale;Anticipo;Debito residuo;TAN %'];
+  for(const r of I.rows)lines.push([r.k,loanDate(L,r.k).toLocaleDateString('it-IT'),n2(r.rata),n2(r.int),n2(r.cap),n2(r.extra),n2(r.res),String(r.tan).replace('.',',')].join(';'));
+  download(`Piano ${L.name.replace(/[\\/:*?"<>|]/g,'')}.csv`,'\ufeff'+lines.join('\r\n'),'text/csv');
+}
+(()=>{
+  on('lnNew','click',()=>openLoan(null));on('lnCancel','click',()=>$('loanDlg').close());on('loanForm','submit',saveLoan);
+  on('lnPlanX','click',()=>$('lnPlanDlg').close());on('lnPlanOk','click',()=>$('lnPlanDlg').close());on('lnCsv','click',loanCsv);
+  on('lnDel','click',()=>{const L=state.loans.find(x=>x.id===lnEditing);if(!L||!confirm(`Eliminare «${L.name}»?`))return;
+    const i=state.loans.indexOf(L);state.loans.splice(i,1);tombstone(L.id);$('loanDlg').close();save();
+    toast('Mutuo eliminato',{label:'Annulla',fn:()=>{if(state.loans.includes(L))return;L.u=now();state.loans.splice(i,0,L);save()}})});
+  for(const id of['lnP','lnTan','lnN','lnStart','lnBank'])$(id).addEventListener('input',lnPreview);
+  on('lnAddX','click',()=>{const f=lnForm(),n=new Date();lnEvs.push({t:'extra',ym:n.getFullYear()+'-'+pad(n.getMonth()+1),amount:'',mode:'durata'});lnEvHtml();lnPreview()});
+  on('lnAddT','click',()=>{const n=new Date();lnEvs.push({t:'tasso',ym:n.getFullYear()+'-'+pad(n.getMonth()+1),tan:''});lnEvHtml();lnPreview()});
+  $('lnEv').addEventListener('input',ev=>{const x=ev.target.closest('[data-lev]');if(!x)return;lnEvs[+x.dataset.i][x.dataset.lev]=x.value;lnPreview()});
+  $('lnEv').addEventListener('change',ev=>{const x=ev.target.closest('[data-lev]');if(!x)return;lnEvs[+x.dataset.i][x.dataset.lev]=x.value;lnPreview()});
+  $('lnEv').addEventListener('click',ev=>{const b=ev.target.closest('[data-lev-del]');if(!b)return;lnEvs.splice(+b.dataset.levDel,1);lnEvHtml();lnPreview()});
+  const box=$('loanList');
+  box.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
+    if(b.id==='lnFirst')return openLoan(null);
+    if(b.dataset.lnEdit)return openLoan(state.loans.find(x=>x.id===b.dataset.lnEdit));
+    if(b.dataset.lnPlan)return openLoanPlan(b.dataset.lnPlan);
+    if(b.dataset.lnSimopen){const id=b.dataset.lnSimopen;if(lnSim.has(id))lnSim.delete(id);else{const L=state.loans.find(x=>x.id===id),I=loanInfo(L);lnSim.set(id,{amt:'',ym:loanYM(L,Math.min(I.rows.length,I.paid+1)),mode:'durata'})}
+      renderLoans();if(lnSim.has(id))box.querySelector(`[data-ln-sim="amt"][data-id="${CSS.escape(id)}"]`)?.focus();return}
+    if(b.dataset.lnMode){const sm=lnSim.get(b.dataset.id);if(sm){sm.mode=b.dataset.lnMode;renderLoans()}return}
+    if(b.dataset.lnSimsave){const L=state.loans.find(x=>x.id===b.dataset.lnSimsave),sm=lnSim.get(L?.id);if(!L||!sm)return;const a=parseNum(sm.amt),k=loanKOf(L,sm.ym);
+      if(!(a>0&&k>=1&&k<=L.n))return;if(!confirm(`Segnare un anticipo di ${euro(a)} con la rata di ${lnMonth(loanDate(L,k))}? Il piano verrà ricalcolato.`))return;
+      L.ev.push({t:'extra',k,amount:a,mode:sm.mode});L.u=now();lnSim.delete(L.id);save();toast('Anticipo segnato: piano ricalcolato')}
+  });
+  // la simulazione si aggiorna mentre scrivi, senza perdere il punto in cui stai scrivendo
+  box.addEventListener('input',ev=>{const x=ev.target.closest('[data-ln-sim]');if(!x)return;const sm=lnSim.get(x.dataset.id);if(!sm)return;sm[x.dataset.lnSim]=x.value;
+    const L=state.loans.find(y=>y.id===x.dataset.id);if(!L)return;const tmp=document.createElement('div');tmp.innerHTML=loanSimHtml(L,loanInfo(L));
+    const res=x.closest('.lnSimBody')?.querySelector('.lnRes'),nr=tmp.querySelector('.lnRes');if(res&&nr)res.innerHTML=nr.innerHTML});
+})();
+
 function renderBudSum(){
   const box=$('bsList');if(!box)return;
   const nowD=new Date(),isCur=y===nowD.getFullYear()&&m===nowD.getMonth()+1;
