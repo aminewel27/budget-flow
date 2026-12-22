@@ -1,10 +1,9 @@
 {
-  "version": "2026.12.49",
-  "date": "18/12/2026",
+  "version": "2026.12.50",
+  "date": "22/12/2026",
   "notes": [
-    "Più veloce: la ricerca in Movimenti è circa 3 volte più rapida, anche subito dopo aver aggiunto una spesa",
-    "Home e Movimenti si aprono più in fretta: le parti fuori dallo schermo si disegnano solo quando ci arrivi",
-    "Impostazioni e Analisi si aprono più rapidamente; cambio mese più fluido",
-    "Aggiungere una spesa non ricalcola più tutto l'archivio per suggerire la categoria"
+    "Conti: nella Home un grafico mostra come è cambiato il totale sui conti negli ultimi 12 mesi",
+    "Avvisi: se un abbonamento o una spesa fissa costa di più del solito (es. telefono da 9,99 a 11,99 €), l'app te lo dice con quanto spendi in più l'anno",
+    "Correzioni minori e guida aggiornata"
   ]
 }

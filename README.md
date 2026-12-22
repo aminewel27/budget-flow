@@ -42,6 +42,7 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
+| **2026.12.50** | Grafico del totale sui conti, avviso per abbonamenti e spese fisse che costano di più |
 | **2026.12.49** | Ottimizzazione: ricerca, Home, Movimenti, Impostazioni e Analisi più veloci |
 | **2026.12.48** | Mutui: spese di incasso, inizio e fine, versamento di capitale con rata ricalcolata |
 | **2026.12.47** | Mutui e prestiti (rata = capitale + interessi, piano, anticipi), Entrata più semplice |
