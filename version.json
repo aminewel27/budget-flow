@@ -1,9 +1,8 @@
 {
-  "version": "2026.12.50",
+  "version": "2026.12.51",
   "date": "22/12/2026",
   "notes": [
-    "Conti: nella Home un grafico mostra come è cambiato il totale sui conti negli ultimi 12 mesi",
-    "Avvisi: se un abbonamento o una spesa fissa costa di più del solito (es. telefono da 9,99 a 11,99 €), l'app te lo dice con quanto spendi in più l'anno",
-    "Correzioni minori e guida aggiornata"
+    "Apertura istantanea: l'app si apre subito dalla copia salvata sul telefono, anche con poco segnale (prima aspettava la rete fino a 3 secondi)",
+    "Le versioni nuove si scaricano in sottofondo: «Aggiorna ora» le apre subito, altrimenti le trovi alla prossima apertura"
   ]
 }

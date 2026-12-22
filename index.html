@@ -2291,7 +2291,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.50';
+const APP_VERSION='2026.12.51';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -4868,7 +4868,10 @@ function renderUpdate(){
 }
 async function applyUpdate(){
   await flushSave();
-  try{const reg=await navigator.serviceWorker?.getRegistration();await reg?.update()}catch{}
+  let reg=null;try{reg=await navigator.serviceWorker?.getRegistration();await reg?.update()}catch{}
+  // l'app si apre dalla copia salvata: prima di ricaricare il service worker scarica la pagina nuova (al massimo 8 secondi)
+  try{const sw=reg?.active||navigator.serviceWorker?.controller;
+    if(sw){toast('Scarico la nuova versione…');await new Promise(res=>{const ch=new MessageChannel();ch.port1.onmessage=res;sw.postMessage('refresh-app',[ch.port2]);setTimeout(res,8000)})}}catch{}
   location.reload();
 }
 on('btnCheckUpd','click',()=>checkUpdate(true));

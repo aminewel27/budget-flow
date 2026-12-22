@@ -1,7 +1,8 @@
 // Budget Flow — funzionamento offline e aggiornamenti.
-// L'app viene sempre chiesta alla rete (ricontrollando se è cambiata), così ricevi subito le nuove versioni;
-// senza rete si usa la copia salvata. Il motore di lettura scontrini e i caratteri restano in cache.
-const APP = 'bf-app-v5', CDN = 'bf-cdn-v1';
+// L'app si apre subito dalla copia salvata sul dispositivo, senza aspettare la rete; intanto la versione nuova,
+// se c'è, si scarica in sottofondo (l'app mostra «Nuova versione disponibile · Aggiorna ora», o la usi alla prossima apertura).
+// Gli altri file si chiedono alla rete, con la copia salvata se manca il segnale. Il motore di lettura scontrini e i caratteri restano in cache.
+const APP = 'bf-app-v6', CDN = 'bf-cdn-v1';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -11,6 +12,24 @@ self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
     .then(keys => Promise.all(keys.filter(k => k !== APP && k !== CDN && k !== 'bf-share' && k !== 'bf-rem').map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
+});
+// la pagina si salva sempre senza "?…" (?do=add, ?do=share…), così c'è una sola copia da tenere aggiornata
+const appKey = url => url.origin + url.pathname;
+async function refreshPage(url) {
+  const res = await fetch(appKey(url), { cache: 'no-cache' });   // "no-cache": se non è cambiata la risposta è minima
+  if (res.ok) {
+    const c = await caches.open(APP), copy = res.clone();
+    await c.put(appKey(url), copy.clone());
+    if (/\/$/.test(url.pathname)) await c.put(url.origin + url.pathname + 'index.html', copy);
+    else await c.put(url.origin + url.pathname.replace(/index\.html$/, ''), copy);
+  }
+  return res;
+}
+// «Aggiorna ora»: scarica la pagina nuova prima di ricaricare
+self.addEventListener('message', e => {
+  if (e.data !== 'refresh-app') return;
+  const url = new URL(self.registration.scope);
+  e.waitUntil(refreshPage(url).then(() => e.ports[0] && e.ports[0].postMessage('ok'), () => e.ports[0] && e.ports[0].postMessage('err')));
 });
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
@@ -33,6 +52,14 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   if (url.origin === location.origin) {
     if (url.pathname.endsWith('/version.json')) return;            // sempre dalla rete
+    // la pagina dell'app: subito dalla copia salvata, aggiornata in sottofondo
+    if (req.mode === 'navigate' || /\/(index\.html)?$/.test(url.pathname)) {
+      const hit = caches.match(appKey(url), { ignoreSearch: true }).then(r => r || caches.match('index.html'));
+      const fresh = refreshPage(url);
+      e.waitUntil(fresh.catch(() => {}));
+      e.respondWith(hit.then(r => r || fresh));
+      return;
+    }
     // Con segnale debole la rete può non rispondere per molti secondi: dopo 3 s si apre la copia salvata
     // (la richiesta continua in sottofondo e aggiorna la copia per la prossima apertura)
     const net = fetch(req, { cache: 'no-cache' }).then(res => {  // "no-cache": ricontrolla sempre la versione
