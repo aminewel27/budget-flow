@@ -1155,6 +1155,7 @@ body.addOpen{overflow:hidden}
 .lnSplit>.muted{font-size:12.5px}.lnEq{font-size:15px;line-height:1.5}.lnEq b{font-size:18px}
 .lnC{color:var(--accent);font-weight:650}.lnI{color:var(--warn);font-weight:650}
 .lnMix{display:flex;height:8px;border-radius:8px;overflow:hidden;gap:2px}.lnMix .c{background:var(--accent)}.lnMix .i{background:var(--warn)}.lnMix .f{background:var(--muted)}.lnF{color:var(--muted);font-weight:650}
+.lnAdj{font-size:13.5px;background:var(--accent-soft);border-radius:10px;padding:8px 10px;margin:8px 0 0}
 .lnDates{font-size:12.5px}.lnChg{font-size:13.5px}.lnSpan{margin:2px 0 0;font-size:14px}
 .lnDur{display:flex;gap:8px}.lnDur input{flex:1;min-width:0}.lnDur select{flex:none;width:auto}
 .lnHow{font-size:12.5px}
@@ -2150,7 +2151,7 @@ body.addOpen{overflow:hidden}
     <p class="muted lnTip">Non ricordi i dati iniziali? Scrivi il <b>debito residuo di oggi</b>, i <b>mesi che mancano</b> e come inizio la prossima rata.</p>
     <h4 class="lnH">Versamenti di capitale e cambi di tasso</h4>
     <div id="lnEv" class="lnEv"></div>
-    <div class="row lnEvBtns"><button type="button" class="small" id="lnAddX">＋ Versamento di capitale</button><button type="button" class="small" id="lnAddT">＋ Cambio di tasso</button></div>
+    <div class="row lnEvBtns"><button type="button" class="small" id="lnAddX">＋ Versamento di capitale</button><button type="button" class="small" id="lnAddT">＋ Cambio di tasso</button><button type="button" class="small" id="lnAddS">＋ Debito residuo della banca</button></div>
     <p class="err" id="lnErr" hidden></p>
     <div class="sheetBtns"><button type="button" class="danger push" id="lnDel" hidden>Elimina</button><button type="button" id="lnCancel">Annulla</button><button class="primary" type="submit">Salva</button></div>
   </form>
@@ -2291,7 +2292,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.51';
+const APP_VERSION='2026.12.52';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -2468,8 +2469,9 @@ function normalize(src){
   const loans=list(s.loans,l=>+l.P>0&&+l.n>=1&&DATE_RE.test(l.start)
     ?{...l,id:uid(l.id),name:String(l.name||'').replace(/\s+/g,' ').trim().slice(0,40)||'Mutuo',icon:String(l.icon||'').slice(0,8),
       P:round2(+l.P),tan:lTan(l.tan),n:Math.min(600,Math.max(1,Math.round(+l.n))),start:l.start,fee:+l.fee>0?Math.min(100,round2(+l.fee)):0,bank:+l.bank>0?round2(+l.bank):0,
-      ev:(Array.isArray(l.ev)?l.ev:[]).filter(e=>e&&+e.k>=1&&(e.t==='extra'?+e.amount>0:e.t==='tasso'&&Number.isFinite(+e.tan))).slice(0,80)
-        .map(e=>e.t==='extra'?{t:'extra',k:Math.round(+e.k),amount:round2(+e.amount),mode:e.mode==='durata'?'durata':'rata'}:{t:'tasso',k:Math.round(+e.k),tan:lTan(e.tan)}),
+      ev:(Array.isArray(l.ev)?l.ev:[]).filter(e=>e&&+e.k>=1&&(e.t==='extra'?+e.amount>0:e.t==='tasso'?Number.isFinite(+e.tan):e.t==='saldo'&&e.res!==''&&e.res!=null&&Number.isFinite(+e.res)&&+e.res>=0)).slice(0,80)
+        .map(e=>e.t==='extra'?{t:'extra',k:Math.round(+e.k),amount:round2(+e.amount),mode:e.mode==='durata'?'durata':'rata'}
+          :e.t==='tasso'?{t:'tasso',k:Math.round(+e.k),tan:lTan(e.tan)}:{t:'saldo',k:Math.round(+e.k),res:round2(+e.res)}),
       u:num(l.u)}:null);
   const goals=list(s.goals,g=>String(g.name||'').trim()&&+g.target>0
     ?{...g,id:uid(g.id),name:String(g.name).trim().slice(0,40),target:round2(+g.target),deadline:YM_RE.test(g.deadline)?g.deadline:'',u:num(g.u)}:null);
@@ -9479,6 +9481,8 @@ $('gStoryBars').addEventListener('click',ev=>{const b=ev.target.closest('[data-g
 //   {t:'tasso', k, tan}            dalla rata k il tasso cambia: la rata si ricalcola, la durata resta
 //   {t:'extra', k, amount, mode}   insieme alla rata k versi una somma in più, che va tutta a capitale:
 //                                  mode 'durata' = stessa rata, finisci prima · 'rata' = stessa fine, rata più bassa
+//   {t:'saldo', k, res}            dopo la rata k il debito residuo è quello indicato dalla banca: si riparte da lì,
+//                                  con la rata ricalcolata allo stesso tasso e la stessa fine (corregge versamenti o dati non esatti)
 // ==== MOTORE MUTUO (ammortamento alla francese, tutto in centesimi interi) ====
 // rata = quota capitale + interessi (+ spese di incasso fisse, che NON abbassano il debito)
 // interessi del mese = debito residuo × TAN ÷ 12 · solo la quota capitale (e i versamenti) abbassano il debito
@@ -9508,7 +9512,12 @@ function loanPlan(L){
       const a=Math.min(toC(e.amount),res);if(a<=0)continue;extra+=a;res-=a;
       if(res>0){if(e.mode==='durata')nTot=k+loanNper(res,tm,R);else R=loanPmtC(res,tm,nTot-k)}   // di base: stessa fine, rata ricalcolata
     }
-    rows.push({k,rata:rata/100,int:int/100,cap:cap/100,fee:fee/100,tot:(rata+fee)/100,extra:extra/100,res:res/100,tan:tm/1000});
+    let adj=0;
+    for(const e of ev)if(e.t==='saldo'&&e.k===k){                       // debito residuo secondo la banca: si riparte da lì
+      const v=Math.max(0,toC(e.res));adj+=res-v;res=v;
+      if(res>0)R=loanPmtC(res,tm,Math.max(1,nTot-k));
+    }
+    rows.push({k,rata:rata/100,int:int/100,cap:cap/100,fee:fee/100,tot:(rata+fee)/100,extra:extra/100,res:res/100,tan:tm/1000,adj:adj/100});
   }
   return{rows,R:R0/100,fee:fee/100};
 }
@@ -9574,8 +9583,8 @@ function loanSimHtml(L,I){
 }
 function loanHtml(L){
   const I=loanInfo(L),done=!I.left,pc=Math.min(100,Math.max(0,(1-I.res/L.P)*100)),cur=I.next||I.last;
-  const nx=L.ev.filter(e=>e.t==='extra').length,nt=L.ev.filter(e=>e.t==='tasso').length;
-  const evN=[nx?nx+(nx===1?' versamento':' versamenti'):'',nt?nt+(nt===1?' cambio di tasso':' cambi di tasso'):''].filter(Boolean).join(', ');
+  const nx=L.ev.filter(e=>e.t==='extra').length,nt=L.ev.filter(e=>e.t==='tasso').length,ns=L.ev.some(e=>e.t==='saldo');
+  const evN=[nx?nx+(nx===1?' versamento':' versamenti'):'',nt?nt+(nt===1?' cambio di tasso':' cambi di tasso'):'',ns?'allineato alla banca':''].filter(Boolean).join(', ');
   const curTan=cur?cur.tan:L.tan;
   const chg=I.next&&I.rows.find(r=>r.k>I.next.k&&r.k<I.rows.length&&Math.abs(r.tot-I.next.tot)>0.005);   // prossimo cambio di rata (versamento o tasso)
   return`<div class="lnItem" data-ln="${esc(L.id)}">
@@ -9590,7 +9599,7 @@ function loanHtml(L){
     ${cur?`<div class="lnSplit"><span class="muted">${I.next?'Prossima rata':'Ultima rata'} · ${esc(DF_LL.format(loanDate(L,cur.k)))}</span>
       <div class="lnEq num">${lnSplitTxt(cur)}</div>
       <div class="lnMix" aria-hidden="true"><i class="c" style="flex:${cur.cap}"></i><i class="i" style="flex:${cur.int}"></i>${cur.fee?`<i class="f" style="flex:${Math.max(cur.fee,cur.tot/120)}"></i>`:''}</div>
-      ${chg?`<span class="lnChg">Da ${esc(lnMonth(loanDate(L,chg.k)))} la rata diventa <b class="num">${euro(chg.tot)}</b>${L.ev.some(e=>e.k===chg.k-1&&e.t==='extra')?' (dopo il versamento di capitale)':L.ev.some(e=>e.k===chg.k&&e.t==='tasso')?' (cambio di tasso)':''}.</span>`:''}
+      ${chg?`<span class="lnChg">Da ${esc(lnMonth(loanDate(L,chg.k)))} la rata diventa <b class="num">${euro(chg.tot)}</b>${L.ev.some(e=>e.k===chg.k-1&&e.t==='saldo')?' (con il debito indicato dalla banca)':L.ev.some(e=>e.k===chg.k-1&&e.t==='extra')?' (dopo il versamento di capitale)':L.ev.some(e=>e.k===chg.k&&e.t==='tasso')?' (cambio di tasso)':''}.</span>`:''}
       <span class="muted lnHow">Interessi = ${euro(I.next?I.res:(I.rows[cur.k-2]?.res??L.P))} × ${lnPct(cur.tan)} ÷ 12. Solo la quota capitale abbassa il debito${cur.fee?'; le spese vanno alla banca':''}.</span></div>`:''}
     ${done?'':`<div class="mtGrid lnGrid">
       <div><span>Rata al mese</span><b class="num">${euro(cur?cur.tot:I.plan.R+I.plan.fee)}</b>${cur?.fee?`<small class="muted">di cui ${euro(cur.fee)} spese</small>`:''}</div>
@@ -9598,7 +9607,7 @@ function loanHtml(L){
       <div><span>Mancano ${I.left} rate</span><b>${yrsMonths(I.left)}</b></div>
       <div><span>Interessi pagati finora</span><b class="num">${euro(I.intPaid)}</b><small class="muted">su ${euro(I.intTot)} in tutto${I.feeTot?` · spese ${euro(I.feePaid)} su ${euro(I.feeTot)}`:''}</small></div></div>`}
     ${loanChart(L,I)}
-    <div class="row lnBtns"><button type="button" class="small" data-ln-plan="${esc(L.id)}">📋 Piano rata per rata</button>${done?'':`<button type="button" class="small" data-ln-simopen="${esc(L.id)}" aria-expanded="${lnSim.has(L.id)}">💶 Versamento di capitale</button>`}</div>
+    <div class="row lnBtns"><button type="button" class="small" data-ln-plan="${esc(L.id)}">📋 Piano rata per rata</button>${done?'':`<button type="button" class="small" data-ln-simopen="${esc(L.id)}" aria-expanded="${lnSim.has(L.id)}">💶 Versamento di capitale</button><button type="button" class="small" data-ln-bank="${esc(L.id)}">🏦 Debito diverso dalla banca?</button>`}</div>
     ${done?'':loanSimHtml(L,I)}
   </div>`;
 }
@@ -9617,16 +9626,18 @@ function lnForm(){
 }
 function lnEvHtml(){
   $('lnEv').innerHTML=lnEvs.length?lnEvs.map((e,i)=>`<div class="lnEvRow">
-    <label class="f">${e.t==='extra'?'Versato con la rata di':'Dalla rata di'}<input type="month" data-lev="ym" data-i="${i}" value="${esc(e.ym||'')}"></label>
-    ${e.t==='extra'?`<label class="f">Capitale versato €<input data-lev="amount" data-i="${i}" inputmode="decimal" class="num" value="${esc(e.amount?numIn(e.amount):'')}"></label>
+    <label class="f">${e.t==='extra'?'Versato con la rata di':e.t==='saldo'?'Dopo la rata di':'Dalla rata di'}<input type="month" data-lev="ym" data-i="${i}" value="${esc(e.ym||'')}"></label>
+    ${e.t==='saldo'?`<label class="f">Debito residuo secondo la banca €<input data-lev="res" data-i="${i}" inputmode="decimal" class="num" placeholder="es. 85000,00" value="${esc(e.res===0?'0':e.res!=null&&e.res!==''?numIn(e.res):'')}"></label>`
+    :e.t==='extra'?`<label class="f">Capitale versato €<input data-lev="amount" data-i="${i}" inputmode="decimal" class="num" value="${esc(e.amount?numIn(e.amount):'')}"></label>
       <label class="f">Dopo<select data-lev="mode" data-i="${i}"><option value="rata"${e.mode!=='durata'?' selected':''}>Ricalcola la rata</option><option value="durata"${e.mode==='durata'?' selected':''}>Accorcia la durata</option></select></label>`
     :`<label class="f">Nuovo TAN %<input data-lev="tan" data-i="${i}" inputmode="decimal" class="num" value="${esc(e.tan!=null&&e.tan!==''?String(e.tan).replace('.',','):'')}"></label>`}
-    <button type="button" class="iconBtn" data-lev-del="${i}" aria-label="Togli">✕</button></div>`).join(''):'<p class="muted lnTip">Nessuno. Se hai versato del capitale in più o se il tasso è cambiato (mutuo variabile), aggiungilo qui.</p>';
+    <button type="button" class="iconBtn" data-lev-del="${i}" aria-label="Togli">✕</button></div>`).join(''):'<p class="muted lnTip">Nessuno. Se hai versato del capitale in più o se il tasso è cambiato (mutuo variabile), aggiungilo qui. Se il debito che resta non coincide con quello della banca, aggiungi «Debito residuo della banca».</p>';
 }
 function lnEvToPlan(f){   // dalla finestra agli eventi del piano (mese → numero della rata)
   const L={start:f.start},out=[];
   for(const e of lnEvs){if(!/^\d{4}-\d{2}$/.test(e.ym||''))continue;const k=loanKOf(L,e.ym);if(!(k>=1&&k<=f.n))continue;
     if(e.t==='extra'){const a=parseNum(e.amount);if(a>0)out.push({t:'extra',k,amount:a,mode:e.mode==='durata'?'durata':'rata'})}
+    else if(e.t==='saldo'){const v=parseNum(e.res);if(String(e.res??'').trim()!==''&&v>=0)out.push({t:'saldo',k,res:round2(v)})}
     else{const t=lnTanParse(e.tan);if(t>=0&&t<=30)out.push({t:'tasso',k,tan:t})}}
   return out;
 }
@@ -9641,9 +9652,16 @@ function lnPreview(){
     <p class="muted">Interessi della 1ª rata: ${euro(f.P)} × ${lnPct(f.tan)} ÷ 12 = ${euro(r1.int)}. Solo i ${euro(r1.cap)} di capitale abbassano il debito.</p>
     <p class="lnSpan"><b>Inizio</b> ${esc(lnDay(loanDate(f,1)))} · <b>Fine</b> ${esc(lnDay(loanDate(f,r.length)))} · ${r.length} rate</p>
     <p class="muted">In tutto: capitale ${euro(f.P)} + interessi ${euro(it)}${ft?` + spese ${euro(ft)}`:''} = ${euro(round2(f.P+it+ft))}${ex?` (di cui ${euro(ex)} versati a parte)`:''}.</p>`;
-  if(f.bank>0){const tot=round2(pl.R+pl.fee),d=round2(f.bank-tot);
-    h+=Math.abs(d)<=0.05?`<p class="pos">✓ Coincide con la rata della banca.</p>`
-      :`<p class="warnTxt">La banca chiede ${euro(f.bank)}: ${d>0?euro(d)+' in più':euro(-d)+' in meno'} del calcolo (${euro(tot)}). Controlla tasso, durata e spese di incasso.</p>`}
+  for(const x of r.filter(x=>x.adj)){const nx=r[x.k];
+    h+=`<p class="lnAdj">🏦 Dopo la rata di ${esc(lnMonth(loanDate(f,x.k)))} il calcolo dava ${euro(round2(x.res+x.adj))}, la banca indica <b>${euro(x.res)}</b> (${x.adj>0?euro(x.adj)+' in meno':euro(-x.adj)+' in più'}). Da lì la rata è ${nx?`<b>${euro(nx.rata)}</b>${nx.fee?` + ${euro(nx.fee)} di spese = <b>${euro(nx.tot)}</b>`:''}`:'finita'}.</p>`}
+  if(f.bank>0){
+    // la rata di adesso (dopo versamenti e cambi di tasso), con o senza le spese di incasso
+    const td=todayStr();let pk=loanKOf(f,td.slice(0,7));if(pk>=1&&isoDate(loanDate(f,pk))>td)pk--;
+    const cur=r[Math.max(0,Math.min(r.length-1,pk))],same=(a,b)=>Math.abs(a-b)<=0.05;
+    const hit=r.find(x=>same(x.tot,f.bank)),hitNoFee=f.fee>0&&r.find(x=>same(x.rata,f.bank));
+    h+=hit?`<p class="pos">✓ Coincide con la rata della banca${hit.k>1?` (dalla rata di ${esc(lnMonth(loanDate(f,hit.k)))})`:''}.</p>`
+      :hitNoFee?`<p class="pos">✓ Coincide con la rata della banca${hitNoFee.k>1?` (dalla rata di ${esc(lnMonth(loanDate(f,hitNoFee.k)))})`:''}: la banca la indica senza i ${euro(f.fee)} di spese di incasso, che si aggiungono (in tutto ${euro(hitNoFee.tot)}).</p>`
+      :`<p class="warnTxt">La banca chiede ${euro(f.bank)}, il calcolo dà ${euro(cur.tot)}${cur.fee?` (${euro(cur.rata)} + ${euro(cur.fee)} di spese)`:''}: ${f.bank>cur.tot?euro(round2(f.bank-cur.tot))+' in più':euro(round2(cur.tot-f.bank))+' in meno'}. Controlla tasso, durata, spese di incasso e versamenti (se la banca ha abbassato la rata, il versamento va su «Ricalcola la rata», non su «Accorcia la durata»), oppure aggiungi «Debito residuo della banca».</p>`}
   if(pl.err)h+=`<p class="err">${esc(pl.err)}</p>`;
   pv.innerHTML=h;
 }
@@ -9657,6 +9675,13 @@ function openLoan(L){
   lnEvs=L?L.ev.map(e=>({...e,ym:loanYM(L,e.k)})):[];
   $('lnDel').hidden=!L;$('lnErr').hidden=true;lnEvHtml();lnPreview();$('loanDlg').showModal();
   if(!L)setTimeout(()=>$('lnName').focus(),50);
+}
+// «Debito residuo della banca»: di base dopo l'ultima rata già pagata
+function lnAddSaldo(){
+  const f=lnForm(),td=todayStr();let ym=td.slice(0,7);
+  if(DATE_RE.test(f.start)){let k=loanKOf(f,ym);if(k>=1&&isoDate(loanDate(f,k))>td)k--;ym=loanYM(f,Math.max(1,k))}
+  lnEvs.push({t:'saldo',ym,res:''});lnEvHtml();lnPreview();
+  const ins=$('lnEv').querySelectorAll('[data-lev="res"]');const el=ins[ins.length-1];if(el){el.scrollIntoView({block:'center'});el.focus()}
 }
 function saveLoan(ev){
   ev.preventDefault();const f=lnForm(),er=$('lnErr');
@@ -9683,15 +9708,16 @@ function openLoanPlan(id){
       <div class="tableWrap"><table class="lnTab"><thead><tr><th>N.</th><th>Data</th><th>Capitale</th><th>Interessi</th>${F?'<th>Spese</th>':''}<th>Rata</th><th>Debito residuo</th></tr></thead><tbody>${
       rs.map(r=>{const d=loanDate(L,r.k),ev=L.ev.filter(e=>e.k===r.k);
         return`<tr class="${r.k<=I.paid?'paid':''}"><td>${r.k<=I.paid?'✓ ':''}${r.k}</td><td>${lnNum(d)}${ev.some(e=>e.t==='tasso')?`<small>TAN ${lnPct(r.tan)}</small>`:''}</td>
-          <td class="num">${euro(r.cap)}${r.extra?`<small>+ versati ${euro(r.extra)}</small>`:''}</td><td class="num">${euro(r.int)}</td>${F?`<td class="num">${euro(r.fee)}</td>`:''}<td class="num"><b>${euro(r.tot)}</b></td><td class="num">${euro(r.res)}</td></tr>`}).join('')}</tbody></table></div></details>`}
+          <td class="num">${euro(r.cap)}${r.extra?`<small>+ versati ${euro(r.extra)}</small>`:''}${r.adj?`<small>🏦 debito allineato alla banca (${r.adj>0?'−':'+'}${euro(Math.abs(r.adj))})</small>`:''}</td><td class="num">${euro(r.int)}</td>${F?`<td class="num">${euro(r.fee)}</td>`:''}<td class="num"><b>${euro(r.tot)}</b></td><td class="num">${euro(r.res)}</td></tr>`}).join('')}</tbody></table></div></details>`}
   const ex=sumC(I.rows,'extra'),paidTot=round2(sumC(I.rows,'tot')+ex);
   h+=`<p class="lnTot num">In tutto paghi ${euro(paidTot)} = capitale ${euro(L.P)} + interessi ${euro(I.intTot)}${F?` + spese ${euro(I.feeTot)}`:''}${ex?` (di cui ${euro(ex)} di versamenti)`:''}</p>`;
   $('lnPlanBody').innerHTML=h;$('lnPlanDlg').showModal();
 }
 function loanCsv(){
   const L=state.loans.find(x=>x.id===lnPlanId);if(!L)return;const I=loanInfo(L),n2=v=>String(v.toFixed(2)).replace('.',',');
-  const lines=['N.;Data;Quota capitale;Interessi;Spese;Rata totale;Capitale versato;Debito residuo;TAN %'];
-  for(const r of I.rows)lines.push([r.k,lnNum(loanDate(L,r.k)),n2(r.cap),n2(r.int),n2(r.fee),n2(r.tot),n2(r.extra),n2(r.res),String(r.tan).replace('.',',')].join(';'));
+  const A=I.rows.some(r=>r.adj);   // colonna «Correzione banca» solo se serve
+  const lines=['N.;Data;Quota capitale;Interessi;Spese;Rata totale;Capitale versato;Debito residuo;TAN %'+(A?';Correzione banca':'')];
+  for(const r of I.rows)lines.push([r.k,lnNum(loanDate(L,r.k)),n2(r.cap),n2(r.int),n2(r.fee),n2(r.tot),n2(r.extra),n2(r.res),String(r.tan).replace('.',','),...(A?[r.adj?n2(-r.adj):'']:[])].join(';'));
   download(`Piano ${L.name.replace(/[\\/:*?"<>|]/g,'')}.csv`,'\ufeff'+lines.join('\r\n'),'text/csv');
 }
 (()=>{
@@ -9706,6 +9732,7 @@ function loanCsv(){
   const ymNow=()=>{const n=new Date();return n.getFullYear()+'-'+pad(n.getMonth()+1)};
   on('lnAddX','click',()=>{lnEvs.push({t:'extra',ym:ymNow(),amount:'',mode:'rata'});lnEvHtml();lnPreview()});
   on('lnAddT','click',()=>{lnEvs.push({t:'tasso',ym:ymNow(),tan:''});lnEvHtml();lnPreview()});
+  on('lnAddS','click',()=>lnAddSaldo());
   const evSet=ev=>{const x=ev.target.closest('[data-lev]');if(!x)return;lnEvs[+x.dataset.i][x.dataset.lev]=x.value;lnPreview()};
   $('lnEv').addEventListener('input',evSet);$('lnEv').addEventListener('change',evSet);
   $('lnEv').addEventListener('click',ev=>{const b=ev.target.closest('[data-lev-del]');if(!b)return;lnEvs.splice(+b.dataset.levDel,1);lnEvHtml();lnPreview()});
@@ -9714,6 +9741,7 @@ function loanCsv(){
     if(b.id==='lnFirst')return openLoan(null);
     if(b.dataset.lnEdit)return openLoan(state.loans.find(x=>x.id===b.dataset.lnEdit));
     if(b.dataset.lnPlan)return openLoanPlan(b.dataset.lnPlan);
+    if(b.dataset.lnBank){openLoan(state.loans.find(x=>x.id===b.dataset.lnBank));return lnAddSaldo()}
     if(b.dataset.lnSimopen){const id=b.dataset.lnSimopen;if(lnSim.has(id))lnSim.delete(id);else{const L=state.loans.find(x=>x.id===id),I=loanInfo(L);lnSim.set(id,{amt:'',ym:loanYM(L,Math.min(I.rows.length,I.paid+1)),mode:'rata'})}
       renderLoans();if(lnSim.has(id))box.querySelector(`[data-ln-sim="amt"][data-id="${CSS.escape(id)}"]`)?.focus();return}
     if(b.dataset.lnMode){const sm=lnSim.get(b.dataset.id);if(sm){sm.mode=b.dataset.lnMode;renderLoans()}return}

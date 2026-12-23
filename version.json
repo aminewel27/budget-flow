@@ -1,8 +1,8 @@
 {
-  "version": "2026.12.51",
-  "date": "22/12/2026",
+  "version": "2026.12.52",
+  "date": "23/12/2026",
   "notes": [
-    "Apertura istantanea: l'app si apre subito dalla copia salvata sul telefono, anche con poco segnale (prima aspettava la rete fino a 3 secondi)",
-    "Le versioni nuove si scaricano in sottofondo: «Aggiorna ora» le apre subito, altrimenti le trovi alla prossima apertura"
+    "Mutui: nuovo «Debito residuo della banca». Se il debito che resta non coincide con quello della banca, scrivi la cifra della banca e il piano riparte da lì, con la rata ricalcolata",
+    "Il controllo della rata riconosce la rata indicata dalla banca anche senza le spese di incasso e dopo un versamento di capitale"
   ]
 }
