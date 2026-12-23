@@ -42,6 +42,7 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
+| **2026.12.53** | Mutui: controllo della rata della banca sulla rata attuale |
 | **2026.12.52** | Mutui: debito residuo allineato a quello della banca, controllo della rata più preciso |
 | **2026.12.51** | Apertura istantanea anche con poco segnale, aggiornamenti scaricati in sottofondo |
 | **2026.12.50** | Grafico del totale sui conti, avviso per abbonamenti e spese fisse che costano di più |

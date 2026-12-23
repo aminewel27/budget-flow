@@ -2292,7 +2292,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.52';
+const APP_VERSION='2026.12.53';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -9658,9 +9658,10 @@ function lnPreview(){
     // la rata di adesso (dopo versamenti e cambi di tasso), con o senza le spese di incasso
     const td=todayStr();let pk=loanKOf(f,td.slice(0,7));if(pk>=1&&isoDate(loanDate(f,pk))>td)pk--;
     const cur=r[Math.max(0,Math.min(r.length-1,pk))],same=(a,b)=>Math.abs(a-b)<=0.05;
-    const hit=r.find(x=>same(x.tot,f.bank)),hitNoFee=f.fee>0&&r.find(x=>same(x.rata,f.bank));
-    h+=hit?`<p class="pos">✓ Coincide con la rata della banca${hit.k>1?` (dalla rata di ${esc(lnMonth(loanDate(f,hit.k)))})`:''}.</p>`
-      :hitNoFee?`<p class="pos">✓ Coincide con la rata della banca${hitNoFee.k>1?` (dalla rata di ${esc(lnMonth(loanDate(f,hitNoFee.k)))})`:''}: la banca la indica senza i ${euro(f.fee)} di spese di incasso, che si aggiungono (in tutto ${euro(hitNoFee.tot)}).</p>`
+    const ord=[...r.slice(Math.max(0,Math.min(r.length-1,pk))),...r.slice(0,Math.max(0,Math.min(r.length-1,pk))).reverse()];   // prima la rata di adesso, poi le seguenti, poi le passate
+    const hit=ord.find(x=>same(x.tot,f.bank)),hitNoFee=f.fee>0&&!hit&&ord.find(x=>same(x.rata,f.bank));
+    h+=hit?`<p class="pos">✓ Coincide con la rata della banca${hit===cur?(cur.k>1?' (rata attuale)':''):hit.k>1?` (rata di ${esc(lnMonth(loanDate(f,hit.k)))})`:''}.</p>`
+      :hitNoFee?`<p class="pos">✓ Coincide con la rata della banca${hitNoFee===cur?(cur.k>1?' (rata attuale)':''):hitNoFee.k>1?` (rata di ${esc(lnMonth(loanDate(f,hitNoFee.k)))})`:''}: la banca la indica senza i ${euro(f.fee)} di spese di incasso, che si aggiungono (in tutto ${euro(hitNoFee.tot)}).</p>`
       :`<p class="warnTxt">La banca chiede ${euro(f.bank)}, il calcolo dà ${euro(cur.tot)}${cur.fee?` (${euro(cur.rata)} + ${euro(cur.fee)} di spese)`:''}: ${f.bank>cur.tot?euro(round2(f.bank-cur.tot))+' in più':euro(round2(cur.tot-f.bank))+' in meno'}. Controlla tasso, durata, spese di incasso e versamenti (se la banca ha abbassato la rata, il versamento va su «Ricalcola la rata», non su «Accorcia la durata»), oppure aggiungi «Debito residuo della banca».</p>`}
   if(pl.err)h+=`<p class="err">${esc(pl.err)}</p>`;
   pv.innerHTML=h;

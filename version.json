@@ -1,8 +1,7 @@
 {
-  "version": "2026.12.52",
+  "version": "2026.12.53",
   "date": "23/12/2026",
   "notes": [
-    "Mutui: nuovo «Debito residuo della banca». Se il debito che resta non coincide con quello della banca, scrivi la cifra della banca e il piano riparte da lì, con la rata ricalcolata",
-    "Il controllo della rata riconosce la rata indicata dalla banca anche senza le spese di incasso e dopo un versamento di capitale"
+    "Mutui: il controllo della rata della banca confronta prima la rata di adesso (prima poteva prendere una rata passata quasi uguale)"
   ]
 }
