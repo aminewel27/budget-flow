@@ -9,8 +9,11 @@ Così, quando pubblichi una nuova versione, la ricevono tutti da soli.
 
 PUBBLICARE UNA NUOVA VERSIONE (5 minuti)
 ----------------------------------------
-1. Prepara i file nuovi (di solito solo index.html, a volte anche sw.js o altri).
-2. In index.html, cerca APP_VERSION e scrivi il nuovo numero, es. '2027.01.1'.
+1. Prepara i file nuovi. Dalla versione 2026.12.56 il codice dell'app sta in app.js e index.html lo carica
+   con <script src="app.js?v=NUMERO">: così il telefono lo tiene già compilato e l'app si apre più in fretta.
+2. In app.js cerca APP_VERSION e scrivi il nuovo numero, es. '2027.01.1'; in index.html scrivi lo stesso
+   numero in app.js?v=… (pubblica SEMPRE index.html e app.js insieme).
+   Il file unico budget_flow.html (tutto in un file) funziona ancora da solo, anche aperto dal disco.
 3. In version.json scrivi LO STESSO numero in "version", la data e 1–3 novità in "notes".
 4. Su github.com apri il repository budget-flow → "Add file" → "Upload files",
    trascina i file modificati (sostituiscono i vecchi) → "Commit changes".
@@ -29,7 +32,7 @@ REGOLE PER CHI MODIFICA IL CODICE (o per chiedere modifiche a un assistente)
 - Non cambiare i nomi di salvataggio: KEY, SYNC_KEY, LOCAL_KEY, il database IndexedDB "budget_flow"
   e le descrizioni dei Gist ("Budget Flow · dati cifrati", "Budget Flow · cedolini cifrati").
 - Aggiungere campi nuovi ai dati è sicuro: le versioni precedenti li conservano senza toccarli.
-- Aumenta SCHEMA (in index.html) SOLO se cambi il significato di dati esistenti:
+- Aumenta SCHEMA (in app.js) SOLO se cambi il significato di dati esistenti:
   le versioni vecchie si fermano e chiedono di aggiornarsi, invece di rovinare i dati.
 - Se modifichi sw.js, cambia anche il nome della cache (es. 'bf-app-v3' → 'bf-app-v4').
 - Prima di pubblicare, prova la nuova versione su un dispositivo e scarica un backup completo.

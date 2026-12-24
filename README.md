@@ -32,8 +32,8 @@ Il repository contiene **solo il programma**. I dati restano sui tuoi dispositiv
 
 ## Aggiornare l'app
 
-1. Cambia il numero di versione in `index.html` (`APP_VERSION`) e in `version.json`.
-2. Carica i file modificati qui (Add file → Upload files → Commit changes).
+1. Cambia il numero di versione in `app.js` (`APP_VERSION`), in `index.html` (`app.js?v=…`) e in `version.json`.
+2. Carica i file modificati qui, sempre `index.html` e `app.js` insieme (Add file → Upload files → Commit changes).
 3. Dopo 1–2 minuti su ogni dispositivo compare **"Nuova versione disponibile → Aggiorna ora"**.
 
 Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIMI-AGGIORNAMENTI.txt)
@@ -42,6 +42,7 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
+| **2026.12.56** | Avvio più veloce: codice in app.js, già compilato dal telefono a ogni apertura |
 | **2026.12.55** | Analisi: medie anche in «Entrate e spese» e «Categorie mese per mese» |
 | **2026.12.54** | Analisi: media del risparmio mensile nel grafico «Quanto hai risparmiato» |
 | **2026.12.53** | Mutui: controllo della rata della banca sulla rata attuale |

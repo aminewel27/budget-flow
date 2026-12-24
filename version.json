@@ -1,8 +1,8 @@
 {
-  "version": "2026.12.55",
+  "version": "2026.12.56",
   "date": "24/12/2026",
   "notes": [
-    "Analisi: la media al mese anche in «Entrate e spese» (media entrate e media spese) e in «Categorie mese per mese» (media spese)",
-    "Le medie contano solo i mesi già finiti: il mese in corso non le falsa"
+    "Avvio più veloce: il codice dell'app ora è un file a parte che il telefono tiene già pronto, così a ogni apertura risparmia di ricompilarlo (circa il 13–18% in meno)",
+    "Aggiornamenti più sicuri: pagina e codice si salvano sempre insieme, della stessa versione"
   ]
 }

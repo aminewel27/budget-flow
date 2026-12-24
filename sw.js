@@ -1,12 +1,15 @@
 // Budget Flow — funzionamento offline e aggiornamenti.
 // L'app si apre subito dalla copia salvata sul dispositivo, senza aspettare la rete; intanto la versione nuova,
 // se c'è, si scarica in sottofondo (l'app mostra «Nuova versione disponibile · Aggiorna ora», o la usi alla prossima apertura).
+// Il codice dell'app (app.js?v=VERSIONE) si salva sempre insieme alla pagina della stessa versione: così il browser
+// lo tiene già compilato e, anche senza rete, pagina e codice sono sempre della stessa versione.
 // Gli altri file si chiedono alla rete, con la copia salvata se manca il segnale. Il motore di lettura scontrini e i caratteri restano in cache.
-const APP = 'bf-app-v6', CDN = 'bf-cdn-v1';
+const APP = 'bf-app-v7', CDN = 'bf-cdn-v1';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL.filter(f => f !== './' && f !== 'index.html')))
+    .then(() => refreshPage(new URL(self.registration.scope), true)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
@@ -15,14 +18,22 @@ self.addEventListener('activate', e => {
 });
 // la pagina si salva sempre senza "?…" (?do=add, ?do=share…), così c'è una sola copia da tenere aggiornata
 const appKey = url => url.origin + url.pathname;
-async function refreshPage(url) {
+const appJs = html => { const m = /<script src="(app\.js\?v=[^"]+)"/.exec(html); return m && m[1]; };
+async function refreshPage(url, strict) {
   const res = await fetch(appKey(url), { cache: 'no-cache' });   // "no-cache": se non è cambiata la risposta è minima
-  if (res.ok) {
-    const c = await caches.open(APP), copy = res.clone();
-    await c.put(appKey(url), copy.clone());
-    if (/\/$/.test(url.pathname)) await c.put(url.origin + url.pathname + 'index.html', copy);
-    else await c.put(url.origin + url.pathname.replace(/index\.html$/, ''), copy);
+  if (!res.ok) { if (strict) throw new Error('pagina non disponibile'); return res; }
+  const c = await caches.open(APP), html = await res.clone().text(), js = appJs(html);
+  if (js) {                                                       // prima il codice, poi la pagina che lo usa
+    const jsUrl = new URL(js, appKey(url)).href;
+    if (!(await c.match(jsUrl))) {
+      const jr = await fetch(jsUrl, { cache: 'no-cache' });
+      if (!jr.ok) { if (strict) throw new Error('codice non disponibile'); return res; }   // la pagina vecchia resta, coerente col suo codice
+      await c.put(jsUrl, jr);
+    }
+    for (const k of await c.keys()) if (/\/app\.js\?v=/.test(k.url) && k.url !== jsUrl) await c.delete(k);   // via le versioni vecchie
   }
+  const dir = url.origin + url.pathname.replace(/index\.html$/, ''), mk = () => new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+  await c.put(dir, mk()); await c.put(dir + 'index.html', mk());
   return res;
 }
 // «Aggiorna ora»: scarica la pagina nuova prima di ricaricare
@@ -52,6 +63,17 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   if (url.origin === location.origin) {
     if (url.pathname.endsWith('/version.json')) return;            // sempre dalla rete
+    // il codice dell'app: ogni versione ha il suo indirizzo, quindi la copia salvata è sempre quella giusta
+    if (/\/app\.js$/.test(url.pathname) && url.searchParams.has('v')) {
+      e.respondWith(caches.open(APP).then(async c => {
+        const hit = await c.match(req.url);
+        if (hit) return hit;
+        const res = await fetch(req.url, { cache: 'no-cache' });
+        if (res.ok) e.waitUntil(c.put(req.url, res.clone()));
+        return res;
+      }));
+      return;
+    }
     // la pagina dell'app: subito dalla copia salvata, aggiornata in sottofondo
     if (req.mode === 'navigate' || /\/(index\.html)?$/.test(url.pathname)) {
       const hit = caches.match(appKey(url), { ignoreSearch: true }).then(r => r || caches.match('index.html'));
