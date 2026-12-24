@@ -576,6 +576,8 @@ select.sugg{box-shadow:0 0 0 3px var(--accent-soft);transition:box-shadow .3s}
 .gch .grid.zero,.gch .base{stroke:var(--border-strong)}
 .gch text{fill:var(--muted);font-size:11px;font-family:inherit;font-variant-numeric:tabular-nums}
 .gch text.lbl{fill:var(--text);font-weight:600}
+.gch .avgLine{stroke:var(--text);stroke-width:1.5;stroke-dasharray:5 4;opacity:.75;pointer-events:none}
+.legend i.lgAvg{width:16px;height:0;border-radius:0;border-top:2px dashed var(--text);opacity:.75;vertical-align:3px}
 .gch .hit{fill:transparent;cursor:pointer}
 .gch .hit:hover,.gch .hit.on{fill:color-mix(in srgb,var(--text) 6%,transparent)}
 .gch .ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
@@ -1543,7 +1545,7 @@ body.addOpen{overflow:hidden}
     <div class="card">
       <h3>Quanto hai risparmiato</h3>
       <div id="gSave" class="gch"></div>
-      <div class="legend"><span><i style="background:var(--pos)"></i>Risparmio</span><span><i style="background:var(--neg)"></i>Speso più delle entrate</span></div>
+      <div class="legend"><span><i style="background:var(--pos)"></i>Risparmio</span><span><i style="background:var(--neg)"></i>Speso più delle entrate</span><span id="gSaveAvg" hidden><i class="lgAvg"></i><span></span></span></div>
     </div>
     <div class="card">
       <h3>Spesa media per giorno della settimana</h3>
@@ -2292,7 +2294,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.53';
+const APP_VERSION='2026.12.54';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -7638,7 +7640,7 @@ function gCum(P){
 // Barre mensili: un solo asse in euro
 function gBars(id,P,H,valsFn,cols,tipFn,opts={}){
   const W=gW(id),L=44,top=10,bottom=22,n=P.trend.length,vals=P.trend.map(([Y,M])=>valsFn(Y,M));
-  const all=vals.flat(),hi=gNice(Math.max(0,...all)),lo=Math.min(0,...all)<0?-gNice(-Math.min(...all)):0;
+  const av=opts.avg,all=av!=null?[...vals.flat(),av]:vals.flat(),hi=gNice(Math.max(0,...all)),lo=Math.min(0,...all)<0?-gNice(-Math.min(...all)):0;
   if(!all.some(v=>v)){gEmpty(id,opts.empty||'Nessun dato in questo periodo.');return}
   const ph=H-top-bottom,Yv=v=>top+ph*(hi-v)/(hi-lo),gw=(W-L)/n,k=vals[0].length,bw=Math.max(3,Math.min(26,(gw*.72-(k-1)*2)/k));
   let svg='';const ticks=lo<0?[lo,0,hi]:[0,hi/4,hi/2,hi*3/4,hi];
@@ -7650,6 +7652,7 @@ function gBars(id,P,H,valsFn,cols,tipFn,opts={}){
     if((n-1-i)%gStep(gw)===0)svg+=`<text x="${gF(L+i*gw+gw/2)}" y="${H-5}" text-anchor="middle"${ym(Y,M)===curK?' class="lbl"':''}>${gMon(Y,M)}</text>`;
     svg+=`<rect class="hit" data-goto="${ym(Y,M)}" x="${gF(L+i*gw)}" y="${top}" width="${gF(gw)}" height="${ph}"${tipFn(Y,M,vals[i])}/>`;
   });
+  if(av!=null){const yy=gF(Yv(av));svg+=`<line class="avgLine" x1="${L}" x2="${W}" y1="${yy}" y2="${yy}"/>`}   // linea della media, sopra le barre e sotto i tocchi
   $(id).innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc($(id).closest('.card')?.querySelector('h3,h4')?.textContent?.trim()||'Grafico')}">${svg}</svg>`;
 }
 function gIO(P){
@@ -7658,8 +7661,14 @@ function gIO(P){
     (Y,M,v)=>gTipAttr(`${MONTHS[M-1]} ${Y}`,[['var(--pos)','Entrate: '+euro(v[0])],['var(--accent)','Spese: '+euro(v[1])],...(v[0]?[['transparent','Rimasto: '+euro(v[0]-v[1])]]:[])]));
 }
 function gSave(P){
+  // media: solo i mesi già finiti con entrate inserite (il mese in corso e quelli futuri falserebbero il conto)
+  const curK=ym(),done=P.trend.filter(([Y,M])=>ym(Y,M)<curK&&gInc(Y,M)>0);
+  const avg=done.length?round2(done.reduce((a,[Y,M])=>a+gInc(Y,M)-totalMonth(Y,M),0)/done.length):null;
+  const box=$('gSaveAvg');box.hidden=avg==null;
+  if(avg!=null){const skip=P.trend.some(([Y,M])=>ym(Y,M)===curK);
+    box.lastElementChild.innerHTML=`Media <b class="num ${avg<0?'neg':''}">${euro(avg)}</b> al mese <span>(${done.length} ${done.length===1?'mese':'mesi'}${skip?', mese in corso escluso':''})</span>`}
   gBars('gSave',P,190,(Y,M)=>{const i=gInc(Y,M);return[i?round2(i-totalMonth(Y,M)):0]},v=>v[0]<0||v<0?'var(--neg)':'var(--pos)',
-    (Y,M,v)=>gTipAttr(`${MONTHS[M-1]} ${Y}`,[[v[0]<0?'var(--neg)':'var(--pos)',gInc(Y,M)?(v[0]<0?'Speso oltre le entrate: ':'Risparmiato: ')+euro(Math.abs(v[0])):'Nessuna entrata inserita']]),{empty:'Inserisci lo stipendio o le entrate per vedere il risparmio.'});
+    (Y,M,v)=>gTipAttr(`${MONTHS[M-1]} ${Y}`,[[v[0]<0?'var(--neg)':'var(--pos)',gInc(Y,M)?(v[0]<0?'Speso oltre le entrate: ':'Risparmiato: ')+euro(Math.abs(v[0])):'Nessuna entrata inserita']]),{empty:'Inserisci lo stipendio o le entrate per vedere il risparmio.',avg});
 }
 function gStack(P){
   const id='gStack',W=gW(id),H=240,L=44,top=10,bottom=22,n=P.trend.length;

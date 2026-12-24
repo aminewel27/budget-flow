@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.53",
-  "date": "23/12/2026",
+  "version": "2026.12.54",
+  "date": "24/12/2026",
   "notes": [
-    "Mutui: il controllo della rata della banca confronta prima la rata di adesso (prima poteva prendere una rata passata quasi uguale)"
+    "Analisi: nel grafico «Quanto hai risparmiato» c'è la media al mese, con una linea tratteggiata (contano solo i mesi già finiti con entrate inserite)"
   ]
 }
