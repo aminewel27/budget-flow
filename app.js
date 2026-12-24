@@ -24,7 +24,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.56';
+const APP_VERSION='2026.12.57';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -3830,6 +3830,47 @@ function priceUps(Y,M){
 // ---------- 7. Avvisi e consigli ----------
 const STREAMING=/netflix|spotify|disney|prime video|amazon prime|dazn|now tv|\bsky\b|apple|icloud|youtube|audible|infinity|paramount|tim vision|timvision|crunchyroll/i;
 let tipActs=new Map(),tipsAll=false;
+// ---- 3. Spese fuori dal solito: una singola spesa molto più alta di quelle con lo stesso nome (bollette, negozi)
+//      o la più grande di sempre in una categoria. Solo spese degli ultimi 10 giorni, già avvenute.
+const oddNrmC=new Map(),oddNrm=e=>{const k=e.note||'';let v=oddNrmC.get(k);if(v===undefined){if(oddNrmC.size>5000)oddNrmC.clear();v=nrm(k);oddNrmC.set(k,v)}return v};   // nome normalizzato: i nomi si ripetono, ognuno si calcola una volta sola
+function oddSpends(Y,M){
+  const today=todayStr(),from=isoDate(new Date(Y,M-1,new Date().getDate()-10)),key=`${hrGen}|${today}`;
+  if(oddSpends.memo?.key===key)return oddSpends.memo.v;
+  // prima le spese recenti, poi lo storico solo per i loro nomi e categorie (niente giro completo su tutto)
+  const recent=[];for(let k=0;k<=1;k++){const dd=new Date(Y,M-1-k,1);for(const e of expMonth(dd.getFullYear(),dd.getMonth()+1))if(e.date>=from&&e.date<=today&&e.amount>0)recent.push(e)}
+  const out=[];if(!recent.length){oddSpends.memo={key,v:out};return out}
+  const notes=new Set(recent.map(oddNrm).filter(n=>n.length>=3)),cats=new Set(recent.filter(e=>!e.rec&&!isFixedExp(e)).map(e=>e.category));
+  const byNote=new Map(),byCat=new Map();
+  for(let k=0;k<=12;k++){const dd=new Date(Y,M-1-k,1);for(const e of expMonth(dd.getFullYear(),dd.getMonth()+1)){
+    if(e.date>today||e.amount<=0)continue;
+    if(e.note){const n=oddNrm(e);if(notes.has(n))(byNote.get(n)||byNote.set(n,[]).get(n)).push(e)}
+    if(cats.has(e.category)&&!e.rec)(byCat.get(e.category)||byCat.set(e.category,[]).get(e.category)).push(e)}}
+  const seen=new Set();
+  for(const e of recent.sort((a,b)=>b.amount-a.amount)){
+    const n=oddNrm(e),prevN=n.length>=3?(byNote.get(n)||[]).filter(x=>x!==e&&x.date<e.date).sort((a,b)=>a.date<b.date?-1:1).slice(-6):[];
+    if(prevN.length>=3){const v=prevN.map(x=>x.amount),md=median(v),spread=median(v.map(x=>Math.abs(x-md)))/md;
+      // solo importi di solito stabili (bollette, abbonamenti, rate): per negozi come Amazon le cifre variano sempre
+      if(spread<=.15&&e.amount>=md*1.4&&e.amount-md>=15&&!seen.has(n)){seen.add(n);out.push({e,kind:'note',usual:round2(md),n:prevN.length});continue}}
+    const prevC=(byCat.get(e.category)||[]).filter(x=>x!==e&&x.date<e.date);
+    if(!e.rec&&!isFixedExp(e)&&prevC.length>=8){const md=median(prevC.map(x=>x.amount)),mx=Math.max(...prevC.map(x=>x.amount));
+      if(e.amount>mx&&e.amount>=md*3&&e.amount>=100&&!seen.has('c:'+e.category)){seen.add('c:'+e.category);out.push({e,kind:'cat',usual:round2(md),max:round2(mx)})}}
+  }
+  oddSpends.memo={key,v:out};return out;
+}
+// ---- 5. Budget che si adattano: se da 3 mesi un budget è sempre superato (o usato poco), propone una cifra realistica
+function budgetFixes(Y,M){
+  const months=[];for(let k=1;k<=3;k++){const dd=new Date(Y,M-1-k,1),py=dd.getFullYear(),pm=dd.getMonth()+1;if(expMonth(py,pm).length)months.push([py,pm])}
+  if(months.length<3)return[];
+  const spentIn=cs=>months.map(([py,pm])=>round2(expMonth(py,pm).reduce((a,e)=>cs.has(e.category)?a+e.amount:a,0)));
+  const out=[],check=(name,b,cs,apply,id)=>{
+    const v=spentIn(cs),md=median(v),mx=Math.max(...v);
+    if(v.every(x=>x>b)&&md>=b*1.1&&md-b>=15){const sugg=Math.ceil(md/10)*10;out.push({id,name,b,v,sugg,up:true,apply})}
+    else if(v.every(x=>x<b*.6)&&b-mx>=20){const sugg=Math.max(10,Math.ceil(mx*1.1/10)*10);if(sugg<b)out.push({id,name,b,v,sugg,up:false,apply})}
+  };
+  for(const g of state.groups)if(g.budget)check(g.name,g.budget,new Set(groupCats(g.id)),x=>{g.budget=x;g.u=now()},'g:'+g.id);
+  for(const[c,b]of Object.entries(state.budgets))if(b)check(c,b,new Set([c]),x=>{state.budgets[c]=x;stamp('budgets',c)},'c:'+c);
+  return out.sort((a,b)=>Math.abs(b.sugg-b.b)-Math.abs(a.sugg-a.b));
+}
 function buildTips(){
   const tips=[],t=new Date(),Y=t.getFullYear(),M=t.getMonth()+1,d=t.getDate(),dim=new Date(Y,M,0).getDate(),mon=MONTHS[M-1].toLowerCase(),cur=ym(Y,M);
   const add=x=>tips.push(x);
@@ -3851,7 +3892,22 @@ function buildTips(){
   // a2) mese "caro" in arrivo secondo la stagione (regali a dicembre, vacanze ad agosto…): nei primi giorni del mese per questo mese, negli ultimi 10 per il prossimo
   try{seasonTip(add,Y,M,d,dim)}catch(err){logError(err,'avviso stagione')}
   // a3) abbonamenti e spese fisse che costano di più (stesso importo per mesi, poi un rincaro)
-  try{for(const x of priceUps(Y,M).slice(0,2))add({id:`pu:${nrm(x.name)}:${x.now}`,kind:'alert',icon:'🔺',score:600+x.year,text:`<b>${esc(x.name)}</b> costa di più: da ${euro(x.old)} a <b>${euro(x.now)}</b> al mese, dal ${itDate(x.since)}. Sono <b>${euro(x.year)} in più l'anno</b>: se non te l'aspettavi, controlla l'offerta o cerca un'alternativa.`})}catch(err){logError(err,'avviso rincari')}
+  let pups=[];try{pups=priceUps(Y,M)}catch(err){logError(err,'rincari')}
+  try{for(const x of pups.slice(0,2))add({id:`pu:${nrm(x.name)}:${x.now}`,kind:'alert',icon:'🔺',score:600+x.year,text:`<b>${esc(x.name)}</b> costa di più: da ${euro(x.old)} a <b>${euro(x.now)}</b> al mese, dal ${itDate(x.since)}. Sono <b>${euro(x.year)} in più l'anno</b>: se non te l'aspettavi, controlla l'offerta o cerca un'alternativa.`})}catch(err){logError(err,'avviso rincari')}
+  // a4) spese fuori dal solito (la categoria non riceve anche l'avviso generico «più del solito»)
+  const oddCats=new Set();
+  try{const pu=new Set(pups.map(x=>nrm(x.name)));
+    for(const x of oddSpends(Y,M).filter(x=>!pu.has(nrm(x.e.note))).slice(0,2)){const e=x.e,nm=esc(e.note||e.category);oddCats.add(e.category);
+      add({id:`odd:${e.id}:${e.amount}`,kind:'alert',icon:'🧐',score:650,text:x.kind==='note'
+        ?`<b>${nm}</b> del ${itDate(e.date)}: <b>${euro(e.amount)}</b>, di solito ${euro(x.usual)} (${pct1((e.amount/x.usual-1)*100)} in più). Se non te lo aspettavi, controlla che sia giusto.`
+        :`Spesa insolita in <b>${esc(e.category)}</b>: ${nm} del ${itDate(e.date)}, <b>${euro(e.amount)}</b>. È la più alta dell'ultimo anno in questa categoria (di solito ${euro(x.usual)}, finora al massimo ${euro(x.max)}).`})}}catch(err){logError(err,'spese insolite')}
+  // a5) budget da aggiustare
+  try{for(const x of budgetFixes(Y,M).slice(0,2)){
+    const tid=`bfix:${x.id}:${x.b}`;tipActs.set(tid,()=>{x.apply(x.sugg);save();toast(`Budget ${x.name}: ${euro(x.sugg)} al mese`)});
+    const v=x.v.slice().reverse().map(euro).join(', ');   // dal mese più vecchio al più recente
+    add({id:tid,kind:'tip',icon:x.up?'📏':'✂️',score:x.up?450:120,act:`Porta a ${euro(x.sugg)}`,text:x.up
+      ?`Il budget <b>${esc(x.name)}</b> (${euro(x.b)}) è superato da 3 mesi (${v}). Un budget realistico è <b>${euro(x.sugg)}</b>: così l'avviso torna utile, e puoi provare ad abbassarlo piano piano.`
+      :`Il budget <b>${esc(x.name)}</b> (${euro(x.b)}) negli ultimi 3 mesi l'hai usato poco (${v}). Portalo a <b>${euro(x.sugg)}</b>: i ${euro(x.b-x.sugg)} in più al mese puoi metterli da parte.`})}}catch(err){logError(err,'budget da aggiustare')}
   // mesi completi precedenti con dati
   const prev=[];for(let k=1;k<=3;k++){const dd=new Date(Y,M-1-k,1),py=dd.getFullYear(),pm=dd.getMonth()+1;if(expMonth(py,pm).length)prev.push([py,pm])}
   if(prev.length>=2){
@@ -3862,7 +3918,7 @@ function buildTips(){
     if(d>=10){
       const td=todayStr(),curBy={};for(const e of expMonth(Y,M))if(e.date<=td&&!isFixedExp(e))curBy[e.category]=(curBy[e.category]||0)+e.amount;
       // il "solito" tiene conto della stagione: a dicembre spendere di più al ristorante è normale
-      Object.entries(curBy).map(([c,v])=>({c,proj:v/d*dim,avg:avgCat(c)*seasonFactor(new Set([c]),Y,M)})).filter(x=>x.avg>=30&&x.proj>=x.avg*1.4&&x.proj-x.avg>=30&&!state.budgets[x.c])
+      Object.entries(curBy).map(([c,v])=>({c,proj:v/d*dim,avg:avgCat(c)*seasonFactor(new Set([c]),Y,M)})).filter(x=>x.avg>=30&&x.proj>=x.avg*1.4&&x.proj-x.avg>=30&&!state.budgets[x.c]&&!oddCats.has(x.c))
         .sort((a,b)=>(b.proj-b.avg)-(a.proj-a.avg)).slice(0,2)
         .forEach(x=>add({id:`up:${x.c}:${cur}`,kind:'alert',icon:'📊',score:700,text:`<b>${esc(x.c)}</b>: questo mese stai spendendo più del solito, a fine mese circa ${euro(x.proj)} contro ${euro(x.avg)} di solito${x.avg!==avgCat(x.c)?` a ${mon}`:''}.`}));
     }
@@ -4023,6 +4079,39 @@ function monthSummary(Y,M){
   const downs=cats.concat(Object.keys(pby).filter(c=>!(c in by)).map(c=>({c,v:0,p:round2(pby[c])}))).filter(x=>x.p-x.v>=10).sort((a,b)=>(b.p-b.v)-(a.p-a.v)).slice(0,2);
   return{Y,M,key,isCur,spent,inc,saved:inc?round2(inc-spent):null,prevSpent,avg6,cats,over,biggest,noSpend,days,variable,fixed,avgDay,avgDayVar,goalIn,ups,downs,n:exps.length,pM,pY,budN};
 }
+// ---- 6. Il mese in parole: com'è andato rispetto alla tua media (risparmio, spese, categorie)
+function monthStory(S){
+  if(!S.n)return null;
+  const Y=S.Y,M=S.M,mon=MONTHS[M-1],past=[];
+  for(let k=1;k<=6;k++){const d=new Date(Y,M-1-k,1),py=d.getFullYear(),pm=d.getMonth()+1,sp=totalMonth(py,pm),inc=gInc(py,pm);if(sp||inc)past.push({py,pm,sp,inc})}
+  const withInc=past.filter(x=>x.inc>0),avgSave=withInc.length>=2?round2(withInc.reduce((a,x)=>a+x.inc-x.sp,0)/withInc.length):null;
+  const parts=[];let mood='';
+  if(S.saved!=null&&!S.isCur){
+    if(avgSave!=null){const d=round2(S.saved-avgSave);
+      mood=S.saved<0?'è stato un mese pesante':d>=Math.max(20,Math.abs(avgSave)*.1)?'è andato bene':d<=-Math.max(20,Math.abs(avgSave)*.1)?'è andato meno bene del solito':'è andato nella media';
+      parts.push(`${S.saved>=0?`hai risparmiato <b>${euro(S.saved)}</b>`:`hai speso <b>${euro(-S.saved)}</b> più delle entrate`}, ${Math.abs(d)<5?'come la tua media':`<b class="${d>0?'pos':'neg'}">${euro(Math.abs(d))} ${d>0?'sopra':'sotto'}</b> la tua media di ${euro(avgSave)} al mese`}`)}
+    else{mood=S.saved>=0?'è andato bene':'è stato un mese pesante';parts.push(S.saved>=0?`hai risparmiato <b>${euro(S.saved)}</b>`:`hai speso <b>${euro(-S.saved)}</b> più delle entrate`)}
+  }else if(S.avg6){
+    const ref=S.isCur?S.avg6*S.days/new Date(Y,M,0).getDate():S.avg6,d=S.spent-ref;
+    mood=S.isCur?(d<=-ref*.05?'sta andando bene':d>=ref*.1?'sta costando più del solito':'è nella media'):(d<=-ref*.05?'è andato bene':d>=ref*.1?'è costato più del solito':'è andato nella media');
+    parts.push(`${S.isCur?'finora hai speso':'hai speso'} <b>${euro(S.spent)}</b>, ${Math.abs(d)<ref*.03?'in linea con':`<b class="${d<0?'pos':'neg'}">${euro(Math.abs(d))} ${d<0?'meno':'più'}</b> del`} solito${S.isCur?' a questo punto del mese':''}`);
+  }else return null;
+  // categorie: rispetto alla media dei mesi prima (non solo al mese prima)
+  const N=past.length;
+  if(N>=2){const K=e=>bucketOf(e.category),avg={};
+    for(const x of past)for(const e of expMonth(x.py,x.pm))avg[K(e)]=(avg[K(e)]||0)+e.amount/N;
+    const f=S.isCur?S.days/new Date(Y,M,0).getDate():1;
+    const diffs=S.cats.map(c=>({c:c.c,d:round2(c.v-(avg[c.c]||0)*f)})).concat(Object.keys(avg).filter(c=>!S.cats.some(x=>x.c===c)).map(c=>({c,d:-round2(avg[c]*f)})));
+    const less=diffs.filter(x=>x.d<=-15).sort((a,b)=>a.d-b.d).slice(0,2),more=diffs.filter(x=>x.d>=15).sort((a,b)=>b.d-a.d).slice(0,2);
+    const L=a=>a.map(x=>`${esc(x.c)} (${x.d>0?'+':'−'}${euro(Math.abs(x.d))})`).join(' e ');
+    if(less.length)parts.push(`hai speso meno del solito in <span class="pos">${L(less)}</span>`);
+    if(more.length)parts.push(`di più in <span class="neg">${L(more)}</span>`);
+  }
+  if(S.over.length)parts.push(`${S.over.length===1?'un budget superato':S.over.length+' budget superati'} (${S.over.slice(0,2).map(x=>esc(x.c)).join(', ')})`);
+  else if(S.budN&&!S.isCur)parts.push('tutti i budget rispettati');
+  const txt=`<b>${mon}${S.isCur?' finora':''} ${mood}:</b> ${parts.join('; ')}.`;
+  return{html:txt,plain:txt.replace(/<[^>]+>/g,'')};
+}
 function summaryHtml(S){
   const dPct=(a,b)=>b?`${a>=b?'+':''}${((a-b)/b*100).toFixed(0)}%`:'';
   const cmp=(a,b,label)=>b?`<small class="${a>b?'neg':'pos'}">${dPct(a,b)} ${label}</small>`:'';
@@ -4034,8 +4123,8 @@ function summaryHtml(S){
   if(S.noSpend)notes.push(`${S.noSpend} ${S.noSpend===1?'giorno':'giorni'} senza spese variabili${S.isCur?' finora':''}.`);
   if(S.budN&&S.n)notes.push(`Budget rispettati${S.isCur?' finora':''}: <b class="${S.over.length?'neg':'pos'}">${S.budN-S.over.length} su ${S.budN}</b>.`);
   if(S.goalIn)notes.push(`Versati negli obiettivi di risparmio: <b class="pos">${euro(S.goalIn)}</b>.`);
-  const maxC=S.cats[0]?.v||1;
-  return`<div class="sumGrid">
+  const maxC=S.cats[0]?.v||1,story=monthStory(S);
+  return`${story?`<p class="sumStory">${story.html}</p>`:''}<div class="sumGrid">
     <div><span>${S.isCur?'Speso finora':'Speso'}</span><b class="num">${euro(S.spent)}</b>${cmp(S.spent,S.prevSpent,S.isCur?'sullo stesso periodo del mese prima':'sul mese prima')}</div>
     <div><span>Entrate</span><b class="num ${S.inc?'pos':''}">${S.inc?euro(S.inc):'—'}</b></div>
     <div><span>${S.isCur?'Rimasto finora':'Risparmiato'}</span><b class="num ${S.saved==null?'':S.saved<0?'neg':'pos'}">${S.saved==null?'—':euro(S.saved)}</b>${S.saved!=null&&S.inc?`<small class="muted">${pct1(S.saved/S.inc*100)} delle entrate</small>`:''}</div>
@@ -4090,7 +4179,8 @@ function renderSumReady(){
   $('sumReady').hidden=!show;if(!show)return;
   const S=monthSummary(pY,pM);
   $('sumReadyTitle').textContent=`Com'è andato ${MONTHS[pM-1].toLowerCase()}?`;
-  $('sumReadyInfo').textContent=`Speso ${euro(S.spent)}${S.saved!=null?` · ${S.saved>=0?'risparmiato':'oltre le entrate'} ${euro(Math.abs(S.saved))}`:''}. Guarda il riepilogo completo.`;
+  const st=monthStory(S);
+  $('sumReadyInfo').innerHTML=st?st.html:esc(`Speso ${euro(S.spent)}${S.saved!=null?` · ${S.saved>=0?'risparmiato':'oltre le entrate'} ${euro(Math.abs(S.saved))}`:''}. Guarda il riepilogo completo.`);
 }
 (()=>{
   const seen=()=>{local.sumSeen=ym(...prevMonthKey());writeJSON(LOCAL_KEY,local);$('sumReady').hidden=true};
@@ -7327,6 +7417,17 @@ function loanSimHtml(L,I){
     if(!resAt)out=`<p>Con ${euro(Math.min(amt,I.rows[k-1]?.res+I.rows[k-1]?.cap||amt))} <b>chiudi il debito</b> insieme alla rata di ${esc(lnMonth(loanDate(L,k)))}: risparmi <em class="pos">${euro(round2(save+feeSave))}</em> tra interessi e spese.</p>`;
     else if(sm.mode==='durata')out=`<p>La rata resta ${euro(nx.tot)} e finisci a <b>${esc(lnMonth(endD))}</b>: <em class="pos">${yrsMonths(less)} prima</em>.</p><p>Risparmi <em class="pos">${euro(save)}</em> di interessi${feeSave?` e ${euro(feeSave)} di spese`:''}.</p>`;
     else out=`<p>Da ${esc(lnMonth(loanDate(L,k+1)))} la rata scende da ${euro(old.tot)} a <b>${euro(nx.tot)}</b>:</p><p class="lnEq num">${lnSplitTxt(nx)}</p><p>Il debito scende a ${euro(resAt)}, la fine resta ${esc(lnMonth(endD))}. Risparmi <em class="pos">${euro(save)}</em> di interessi.</p>`;
+    if(resAt){   // 8. confronto tra le due scelte, con quanto rende ogni 1.000 € versati
+      const other=sm.mode==='durata'?'rata':'durata',r3=loanPlan({...L,ev:[...L.ev,{t:'extra',k,amount:amt,mode:other}]}).rows;
+      const A=sm.mode==='durata'?{r:r3}:{r:r2},B=sm.mode==='durata'?{r:r2}:{r:r3};   // A = ricalcola la rata, B = accorcia la durata
+      for(const x of[A,B]){x.save=round2(I.intTot-sumC(x.r,'int')+I.feeTot-sumC(x.r,'fee'));x.rata=x.r[k]?.tot??0;x.end=loanDate(L,x.r.length);x.less=I.rows.length-x.r.length}
+      const used=Math.min(amt,I.rows[k-1]?.res+I.rows[k-1]?.cap||amt),dSave=round2(B.save-A.save),dRata=round2(old.tot-A.rata);
+      out+=`<div class="tableWrap lnCmpW"><table class="lnCmp"><thead><tr><th></th><th${sm.mode!=='durata'?' class="on"':''}>Ricalcola la rata</th><th${sm.mode==='durata'?' class="on"':''}>Accorcia la durata</th></tr></thead><tbody>
+        <tr><th>Rata</th><td class="num">${euro(A.rata)}</td><td class="num">${euro(B.rata)}</td></tr>
+        <tr><th>Fine</th><td>${esc(lnMonth(A.end))}</td><td>${esc(lnMonth(B.end))}${B.less?`<small>${yrsMonths(B.less)} prima</small>`:''}</td></tr>
+        <tr><th>Risparmi</th><td class="num pos">${euro(A.save)}</td><td class="num pos">${euro(B.save)}</td></tr></tbody></table></div>
+        <p class="lnTip2">${dSave>0?`Accorciando la durata risparmi <b>${euro(dSave)}</b> in più tra interessi e spese; ricalcolando la rata hai <b>${euro(dRata)} al mese</b> in più da spendere o mettere da parte.`:`Le due scelte fanno risparmiare quasi lo stesso.`} Ogni 1.000 € versati ti fanno risparmiare circa <b>${euro(round2(B.save/used*1000))}</b> accorciando la durata o <b>${euro(round2(A.save/used*1000))}</b> ricalcolando la rata.</p>`;
+    }
     if(amt>I.res)out+=`<p class="muted">Il versamento è più del debito: conta solo quanto serve a chiuderlo.</p>`;
     out+=`<button type="button" class="small primary" data-ln-simsave="${esc(L.id)}">Registra il versamento</button>`;
   }

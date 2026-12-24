@@ -42,6 +42,7 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
+| **2026.12.57** | Spese fuori dal solito, budget che si adattano, il mese in una frase, confronto versamenti nel mutuo |
 | **2026.12.56** | Avvio più veloce: codice in app.js, già compilato dal telefono a ogni apertura |
 | **2026.12.55** | Analisi: medie anche in «Entrate e spese» e «Categorie mese per mese» |
 | **2026.12.54** | Analisi: media del risparmio mensile nel grafico «Quanto hai risparmiato» |

@@ -1,8 +1,9 @@
 {
-  "version": "2026.12.56",
+  "version": "2026.12.57",
   "date": "24/12/2026",
   "notes": [
-    "Avvio più veloce: il codice dell'app ora è un file a parte che il telefono tiene già pronto, così a ogni apertura risparmia di ricompilarlo (circa il 13–18% in meno)",
-    "Aggiornamenti più sicuri: pagina e codice si salvano sempre insieme, della stessa versione"
+    "Avvisi più intelligenti: spese fuori dal solito (es. una bolletta molto più alta del normale) e budget da aggiustare quando sono irrealistici, con un tocco",
+    "Riepilogo: il mese in una frase, rispetto alla tua media",
+    "Mutuo: confronto tra «ricalcola la rata» e «accorcia la durata» e quanto rende ogni 1.000 € versati"
   ]
 }

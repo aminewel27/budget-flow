@@ -1161,6 +1161,12 @@ body.addOpen{overflow:hidden}
 .lnSplit>.muted{font-size:12.5px}.lnEq{font-size:15px;line-height:1.5}.lnEq b{font-size:18px}
 .lnC{color:var(--accent);font-weight:650}.lnI{color:var(--warn);font-weight:650}
 .lnMix{display:flex;height:8px;border-radius:8px;overflow:hidden;gap:2px}.lnMix .c{background:var(--accent)}.lnMix .i{background:var(--warn)}.lnMix .f{background:var(--muted)}.lnF{color:var(--muted);font-weight:650}
+.sumStory{margin:0 0 14px;padding:12px 14px;border-radius:12px;background:var(--accent-soft);line-height:1.5}
+#sumReadyInfo b{font-weight:700}
+.lnCmp{width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;margin:0;font-size:14px}.lnCmp th,.lnCmp td{padding:7px 8px;text-align:left;border-bottom:1px solid var(--border);white-space:normal;position:static;background:none}.lnCmp tr>:first-child{width:24%}.lnCmp tbody tr:last-child>*{border-bottom:0}
+.lnCmp thead th{font-size:12.5px;color:var(--muted);font-weight:600}.lnCmp thead th.on{color:var(--text)}.lnCmp tbody th{color:var(--muted);font-weight:500}.lnCmp small{display:block;color:var(--muted);font-size:12px}
+.lnCmpW{margin:10px 0 6px;overflow:visible}
+.lnTip2{font-size:13.5px;line-height:1.5;margin:6px 0 10px}
 .lnAdj{font-size:13.5px;background:var(--accent-soft);border-radius:10px;padding:8px 10px;margin:8px 0 0}
 .lnDates{font-size:12.5px}.lnChg{font-size:13.5px}.lnSpan{margin:2px 0 0;font-size:14px}
 .lnDur{display:flex;gap:8px}.lnDur input{flex:1;min-width:0}.lnDur select{flex:none;width:auto}
@@ -2274,7 +2280,7 @@ body.addOpen{overflow:hidden}
 <input id="eCamPicker" type="file" accept="image/*" capture="environment" hidden>
 <input id="importFile" type="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=2026.12.56"></script>
+<script src="app.js?v=2026.12.57"></script>
 <script>/* se lo script non è arrivato (aggiornamento a metà senza rete) */if(typeof APP_VERSION==="undefined"){var b=document.getElementById("boot");if(b){b.hidden=false;b.innerHTML='<p style="max-width:22em;text-align:center;line-height:1.5">Aggiornamento non completato: collegati a internet e riapri l’app. I tuoi dati sono al sicuro sul telefono.</p><button type="button" onclick="location.reload()" style="margin-top:12px">Riprova</button>'}addEventListener("online",function(){location.reload()})}</script>
 </body>
 </html>
