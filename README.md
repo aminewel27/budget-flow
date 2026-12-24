@@ -42,6 +42,7 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
+| **2026.12.55** | Analisi: medie anche in «Entrate e spese» e «Categorie mese per mese» |
 | **2026.12.54** | Analisi: media del risparmio mensile nel grafico «Quanto hai risparmiato» |
 | **2026.12.53** | Mutui: controllo della rata della banca sulla rata attuale |
 | **2026.12.52** | Mutui: debito residuo allineato a quello della banca, controllo della rata più preciso |
