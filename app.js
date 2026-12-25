@@ -28,7 +28,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.59';
+const APP_VERSION='2026.12.60';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -52,6 +52,8 @@ const fmt=new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',useGrou
 // «a agosto» → «ad agosto»
 const aMon=x=>(/^[aeiou]/i.test(x)?'ad ':'a ')+x;
 const ilPct=p=>(/^(8|11)(?!\d)|^8\d(?!\d)|^8\d?,/.test(p)?"l'":/^0/.test(p)?'lo ':'il ')+p;
+// importi brevi nelle caselle strette del calendario: 1.250 € → «1,3k»
+const kEu=v=>Math.abs(v)>=1000?(v/1000).toFixed(1).replace('.',',').replace(/,0$/,'')+'k':Math.round(v)+'€';
 const SMOOTH=()=>matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth';
 const euroRaw=n=>fmt.format(Number(n)||0);          // per esportazioni: sempre con l'importo vero
 let privOn=false;                                   // modalità privata: importi nascosti sullo schermo
@@ -142,8 +144,10 @@ const catIcon=name=>{
 };
 const avatar=(name,color,cls='')=>`<span class="av ${cls}" style="--c:${color}" aria-hidden="true">${esc(catIcon(name))}</span>`;
 function catColor(name){const st=state?.catStyle?.[name];if(st?.c)return st.c;const ci=state?.cats?state.cats.indexOf(name):-1;
-  if(ci>=0){const L=HUES.length,k=ci%(L*3);return `hsl(${HUES[k%L]} ${k<L?62:k<2*L?55:70}% ${k<L?62:k<2*L?48:74}%)`}   // colori diversi per categorie diverse
-  let h=0;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;return `hsl(${HUES[h%HUES.length]} 62% 62%)`}
+  const lt=lightUi();   // tema chiaro: colori più scuri, ben visibili sul bianco (contrasto almeno 3:1)
+  if(ci>=0){const L=HUES.length,k=ci%(L*3);return `hsl(${HUES[k%L]} ${k<L?62:k<2*L?55:70}% ${lt?(k<L?40:k<2*L?33:47):(k<L?62:k<2*L?48:74)}%)`}   // colori diversi per categorie diverse
+  let h=0;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;return `hsl(${HUES[h%HUES.length]} 62% ${lt?40:62}%)`}
+function lightUi(){const t=document.documentElement.dataset.theme;return t?t==='light':!matchMedia('(prefers-color-scheme:dark)').matches}
 
 // ---------- Stato ----------
 /* Forma dei dati:
@@ -189,10 +193,10 @@ function normalize(src){
     ...(split&&typeof split==='object'&&String(split.person||'').trim()&&+split.total>0?{split:{person:String(split.person).trim().slice(0,30),total:round2(+split.total),paid:split.paid==='them'?'them':'me'}}:{})});
   // backup vecchi o scritti a mano: «2019-3-5», «05/03/2019», «2019-03-05T10:00», «12,50»
   const fixD=d=>{d=String(d??'').trim();let m;if(DATE_RE.test(d))return d;
-    if((m=d.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/)))return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
-    if((m=d.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/)))return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;return d};
-  const fixA=v=>typeof v==='string'?parseNum(v):v;
-  for(const k of['expenses','incomes'])if(Array.isArray(s[k])&&s[k].some(e=>e&&(typeof e.amount==='string'||!DATE_RE.test(e.date))))s[k]=s[k].map(e=>e&&typeof e==='object'?{...e,date:fixD(e.date),amount:fixA(e.amount)}:e);
+    if((m=d.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?:[T ].*)?$/)))return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+    if((m=d.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/)))return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;return d};
+  const fixA=v=>typeof v==='string'?parseNum(v):v==null?NaN:v;   // importo mancante: la riga si scarta, non diventa una spesa da 0 €
+  for(const k of['expenses','incomes'])if(Array.isArray(s[k])&&s[k].some(e=>e&&(typeof e.amount==='string'||e.amount==null||!DATE_RE.test(e.date))))s[k]=s[k].map(e=>e&&typeof e==='object'?{...e,date:fixD(e.date),amount:fixA(e.amount)}:e);
   if(s.salary&&typeof s.salary==='object'&&Object.keys(s.salary).some(k=>!YM_RE.test(k)||typeof s.salary[k]==='string'))s.salary=Object.fromEntries(Object.entries(s.salary).map(([k,v])=>[k.replace(/^(\d{4})-(\d)$/,'$1-0$2'),fixA(v)]));
   const expenses=list(s.expenses,({rec,receipt:rc,tag,acc,split,...e})=>DATE_RE.test(e.date)&&Number.isFinite(+e.amount)
     ?{...e,id:uid(e.id),date:e.date,amount:round2(+e.amount),category:String(e.category||'Altro').slice(0,80),note:String(e.note||'').slice(0,2000),u:num(e.u),
@@ -272,18 +276,35 @@ function persistLocal(){
   clearTimeout(saveTimer);saveTimer=setTimeout(flushSave,150);
   return true;
 }
+/* Salvataggio. Più schede aperte: ognuna segna in REV_KEY quando ha salvato; prima di scrivere, se un'altra scheda
+   ha salvato nel frattempo, si rilegge l'archivio e si UNISCE (mai sovrascrivere). Il lucchetto del browser
+   (navigator.locks) fa scrivere una scheda alla volta. Se il salvataggio fallisce si riprova, senza perdere nulla. */
+const REV_KEY=KEY+'_rev';let myRev=null,saving=false,saveFail=0;
+const readRev=()=>{try{return localStorage.getItem(REV_KEY)}catch{return null}};
+const withSaveLock=fn=>navigator.locks?.request?navigator.locks.request('bf-save-'+KEY,fn):fn();
 async function flushSave(){
   clearTimeout(saveTimer);
   if(!savePending)return;
-  savePending=false;
-  if(storageMode==='idb'){
-    try{await idb.kv.put('state',state);clearEmergency();try{if(localStorage.getItem(KEY)!==null)localStorage.removeItem(KEY)}catch{}bc?.postMessage('saved');return}
-    catch(err){logError(err,'salvataggio archivio');if(!flushSave.warned){flushSave.warned=1;toast('L\u2019archivio del browser non ha salvato: uso una copia di riserva. Fai un backup appena puoi.')}}
-    // l'archivio principale resta IndexedDB: al prossimo salvataggio si riprova; intanto c'è la copia di riserva
-  }
-  try{localStorage.setItem(KEY,JSON.stringify(state));bc?.postMessage('saved')}
-  catch(err){alert('Impossibile salvare: lo spazio del browser è esaurito. Libera spazio dalla scheda Impostazioni → Spazio e allegati, oppure esporta un backup.\n\nDettaglio: '+err.message)}
+  if(saving){clearTimeout(flushSave.t);flushSave.t=setTimeout(flushSave,120);return}   // uno alla volta
+  savePending=false;saving=true;
+  try{await withSaveLock(async()=>{
+    if(storageMode==='idb'){
+      try{
+        const rv=readRev();
+        if(rv&&myRev&&rv!==myRev){const o=await idb.kv.get('state');if(o&&typeof o==='object'){state=normalize(mergeStates(state,normalize(o)));idxValid=false;setTimeout(()=>{try{render()}catch{}},0)}}
+        await idb.kv.put('state',state);
+        myRev=Date.now().toString(36)+Math.random().toString(36).slice(2,6);try{localStorage.setItem(REV_KEY,myRev)}catch{}
+        clearEmergency();try{if(localStorage.getItem(KEY)!==null)localStorage.removeItem(KEY)}catch{}
+        saveFail=0;bc?.postMessage('saved');return;
+      }catch(err){logError(err,'salvataggio archivio');if(!flushSave.warned){flushSave.warned=1;toast('L\u2019archivio del browser non ha salvato: uso una copia di riserva. Fai un backup appena puoi.')}}
+      // l'archivio principale resta IndexedDB: al prossimo salvataggio si riprova; intanto c'è la copia di riserva
+    }
+    try{localStorage.setItem(KEY,JSON.stringify(state));bc?.postMessage('saved');if(storageMode==='idb'){savePending=true;retrySave()}}   // riprova anche IndexedDB più tardi
+    catch(err){savePending=true;retrySave();   // niente è andato perso: resta da salvare e si riprova
+      if(saveFail===1)alert('Impossibile salvare: lo spazio del browser è esaurito. Libera spazio dalla scheda Impostazioni → Spazio e allegati, oppure esporta un backup.\n\nRiprovo da solo: non chiudere l\u2019app finché non sparisce l\u2019avviso.\n\nDettaglio: '+err.message)}
+  })}finally{saving=false}
 }
+function retrySave(){saveFail++;clearTimeout(retrySave.t);retrySave.t=setTimeout(flushSave,Math.min(60000,2000*2**Math.min(saveFail,5)))}
 /* Salvataggio d'emergenza: se l'app viene chiusa, ricaricata o messa in background prima che il salvataggio
    (asincrono) sia finito, una copia viene scritta subito e in modo sincrono; alla riapertura si recupera. */
 const EMERG_KEY=KEY+'_pending';
@@ -292,6 +313,12 @@ function emergencySave(){
   try{localStorage.setItem(EMERG_KEY,JSON.stringify(state))}catch{}
   flushSave();
 }
+// Copia dei dati prima di una sostituzione (importazione, azzeramento): ripristinabile per 7 giorni
+async function keepPreReplace(){try{const snap={at:Date.now(),state:structuredClone(state)};if(storageMode==='idb')await idb.kv.put('preReplace',snap);else localStorage.setItem(KEY+'_pre',JSON.stringify(snap))}catch(err){logError(err,'copia prima di sostituire')}}
+async function getPreReplace(){try{const s=storageMode==='idb'?await idb.kv.get('preReplace'):JSON.parse(localStorage.getItem(KEY+'_pre')||'null');return s&&s.state&&Date.now()-s.at<7*864e5?s:null}catch{return null}}
+async function restorePreReplace(){const s=await getPreReplace();if(!s)return toast('Nessuna copia recente da ripristinare');
+  if(!confirm('Ripristinare i dati com\u2019erano il '+new Date(s.at).toLocaleString('it-IT')+'? Le modifiche fatte dopo andranno perse.'))return;
+  await keepPreReplace();replaceAll(s.state);persist();render();toast('Dati ripristinati')}
 function clearEmergency(){try{localStorage.removeItem(EMERG_KEY)}catch{}}
 function persist(){
   state.meta.lastChangeAt=new Date().toISOString();
@@ -305,7 +332,7 @@ function pruneTombs(){
   for(const[k,v]of Object.entries(state.tomb))if(v<limit)delete state.tomb[k];
 }
 async function loadState(){
-  let saved=null;
+  let saved=null;myRev=readRev();
   try{saved=await idb.kv.get('state')}
   catch(err){
     // archivio lento o bloccato: NON si ripiega sui dati di esempio (sembrerebbe che i tuoi dati siano spariti),
@@ -425,10 +452,13 @@ function fixedCats(){
   // primi mesi d'uso (meno di 2 mesi di storia): una categoria col nome da spesa fissa (mutuo, affitto…) pagata
   // una sola volta al mese conta già come fissa, con l'ultimo importo inserito
   const curC={};for(const e of expMonth(t.getFullYear(),t.getMonth()+1))if(!e.rec)(curC[e.category]=curC[e.category]||[]).push(e);
-  for(const cat of new Set([...Object.keys(per),...Object.keys(curC)])){
+  // solo se l'app si usa davvero da poco: con più storia, un pagamento isolato (bollo, assicurazione annuale) non è una spesa mensile
+  let first='9999';for(const e of state.expenses)if(e.date<first)first=e.date;
+  const young=first>=isoDate(new Date(t.getFullYear(),t.getMonth(),t.getDate()-60)),prevK=isoDate(new Date(t.getFullYear(),t.getMonth()-1,1));
+  if(young)for(const cat of new Set([...Object.keys(per),...Object.keys(curC)])){
     const ms=per[cat]||[],cl=curC[cat]||[];
     if(map.has(cat)||ms.length>=2||ms.some(l=>l.length>1)||cl.length>1||!FIXED_RX.test(cat+' '+(grpOf(cat)?.name||'')))continue;
-    const last=cl[0]||ms[0]?.[0];if(last&&last.amount>0)map.set(cat,{amount:round2(last.amount),day:+last.date.slice(8)});
+    const last=cl[0]||ms[0]?.[0];if(last&&last.amount>0&&last.date>=prevK)map.set(cat,{amount:round2(last.amount),day:+last.date.slice(8)});
   }
   const mid=new Date();mid.setHours(24,0,0,0);fixedMemo={day:today,until:+mid,map};return map;
 }
@@ -490,6 +520,7 @@ function show(id){
   curTab=id;document.body.dataset.tab=id;
   $('arrangeBtn').hidden=!canArrange(id);
   $('pageTitle').textContent=TAB_NAMES[id];
+  {const base=document.documentElement.dataset.appTitle||document.title;document.title=id==='dash'||!TAB_NAMES[id]?base:`${TAB_NAMES[id]} · ${base}`}   // il titolo dice in che scheda sei (lettori di schermo, cronologia)
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.id===id));
   const nid=NAV_OF[id]||id;
   document.querySelectorAll('.tabs button[data-tab]').forEach(b=>{b.classList.toggle('on',b.dataset.tab===nid);b.setAttribute('aria-current',b.dataset.tab===nid?'page':'false')});
@@ -545,8 +576,8 @@ function renderSelects(){
   const opts=catOptions();
   for(const id of['aCat','eCat','rCat']){
     const el=$(id), cur=el.value;
-    if(el._h!==opts){el.innerHTML=opts;el._h=opts}
-    if(cur&&cur!==NEW_CAT&&state.cats.includes(cur))el.value=cur;
+    if(el._h!==opts){el.innerHTML=(id==='rCat'?'<option value="">Scegli la categoria…</option>':'')+opts;el._h=opts}   // ricorrenti: nessuna categoria scelta a caso
+    if(cur&&cur!==NEW_CAT&&state.cats.includes(cur))el.value=cur;else if(id==='rCat')el.value='';
     el.dataset.prev=el.value;
   }
   const f=$('fCat'),cur=f.value;
@@ -828,22 +859,26 @@ function renderMoves(){
   else{const inG=fc.startsWith('g:')?new Set(groupCats(fc.slice(2))):null;
     exp=fc===ONLY_INC?[]:(global?state.expenses:expMonth()).filter(e=>(!fc||(inG?inG.has(e.category):e.category===fc))&&match(e));
     inc=fc&&fc!==ONLY_INC?[]:(global?state.incomes:incMonth()).filter(match)}
-  const arr=[...inc.map(e=>({e,inc:true})),...exp.map(e=>({e,inc:false}))].sort((a,b)=>byDateDesc(a.e,b.e));
+  // prima quello che è «in programma» (date future, dalla più vicina), poi i movimenti già fatti (dal più recente)
+  const tdM=todayStr(),arr=[...inc.map(e=>({e,inc:true})),...exp.map(e=>({e,inc:false}))].sort((a,b)=>{const fa=a.e.date>tdM,fb=b.e.date>tdM;return fa!==fb?(fa?-1:1):fa?byDateDesc(b.e,a.e):byDateDesc(a.e,b.e)});
+  const futN=arr.findIndex(x=>x.e.date<=tdM),nFut=futN<0?arr.length:futN,futExp=round2(arr.slice(0,nFut).reduce((a,x)=>x.inc?a:a+x.e.amount,0));
   movIds=arr.map(x=>x.e.id);
   $('movSummary').textContent=(ask?'Movimenti trovati: ':global?'Ricerca in tutto l’archivio: ':MONTHS[m-1]+' '+y+': ')
-    +arr.length+(arr.length===1?' movimento':' movimenti')+' · spese '+euro(sum(exp))+(inc.length?' · entrate '+euro(sum(inc)):'');
+    +arr.length+(arr.length===1?' movimento':' movimenti')+' · spese '+euro(sum(exp))+(futExp>0?` (di cui ${euro(futExp)} in programma)`:'')+(inc.length?' · entrate '+euro(sum(inc)):'');
   if(!arr.length){$('moves').innerHTML='<div class="empty">Nessun movimento trovato.</div>';return}
   const tagHead=q.startsWith('#')&&q.length>1?tagSummaryHtml(q,exp):'';
   const sub=new Map(),subI=new Map(),yNow=todayStr().slice(0,4);for(const{e,inc:i}of arr){const M=i?subI:sub;M.set(e.date,(M.get(e.date)||0)+e.amount)}
   let html='',curDay='';
-  for(const{e,inc:i}of arr.slice(0,movLimit)){
+  arr.slice(0,movLimit).forEach(({e,inc:i},ix)=>{
+    if(nFut&&ix===0)html+=`<h3 class="movSec">📅 In programma <small class="muted">${nFut} ${nFut===1?'movimento':'movimenti'}</small></h3>`;
+    if(nFut&&ix===nFut)html+='<h3 class="movSec">Già fatti</h3>';
     if(e.date!==curDay){
       curDay=e.date;
       const dd=new Date(curDay+'T12:00:00'),nice=curDay===todayStr()?'Oggi':(curDay.slice(0,4)===yNow?DF_MOVD:DF_DAY).format(dd);
       html+=`<div class="dayHead"><b>${esc(nice)}</b><span class="num">${subI.has(curDay)?`<span class="pos">+${euro(subI.get(curDay))}</span>`:''}${sub.has(curDay)?`<span class="muted">${euro(sub.get(curDay))}</span>`:''}</span></div>`;
     }
     html+=i?itemHtml(e,e.note||'Entrata','Entrata',true):itemHtml(e,e.note||e.category,e.note?e.category:'');
-  }
+  });
   // Si mostrano 150 voci alla volta: anche con anni di dati la pagina resta leggera
   if(arr.length>movLimit)html+=`<button class="more" data-more="1">Mostra altri ${Math.min(MOV_PAGE,arr.length-movLimit)} · ne restano ${arr.length-movLimit}</button>`;
   $('moves').innerHTML=tagHead+html;
@@ -941,7 +976,7 @@ function renderDati(){
   renderDiag();
   if(suspMemo&&suspMemo.k===state.meta.okIds.length&&idxValid)renderSuspects();   // già calcolato: subito
   else{clearTimeout(renderDati._s);renderDati._s=setTimeout(()=>{if(curTab==='dati')try{renderSuspects()}catch(err){logError(err,'importi sospetti')}},120)}   // altrimenti dopo, senza rallentare l'apertura
-  renderStorage();renderLook();renderDocs();renderAi();
+  renderStorage();renderPreRestore();renderLook();renderDocs();renderAi();
   $('dataInfo').textContent=`Spese: ${state.expenses.length} · Entrate: ${state.incomes.length} · Ricorrenti: ${state.recurring.length} · Cedolini: ${Object.keys(state.payslips).length}`;
 }
 function findSuspects(){
@@ -1165,6 +1200,8 @@ function openEdit(id){
   $('eSplitInfo').hidden=!e.split;if(e.split)$('eSplitInfo').textContent=`👥 Divisa con ${e.split.person}: totale ${euro(e.split.total)}, ${e.split.paid==='me'?'hai pagato tu':'ha pagato '+e.split.person}. Qui c'è solo la tua parte; il resto è in “Chi deve a chi”.`;
   if(!inc){
     if(!state.cats.includes(e.category)){state.cats.push(e.category);renderSelects()}
+    renderSelects();$('eCat').querySelector('option[data-orphan]')?.remove();
+    if(e.category&&![...$('eCat').options].some(o=>o.value===e.category)){const o=new Option(e.category,e.category);o.dataset.orphan=1;$('eCat').prepend(o)}   // categoria non (più) in elenco: resta visibile e non si perde salvando
     $('eCat').value=e.category;$('eCat').dataset.prev=e.category;
   }
   $('modal').showModal();
@@ -1184,8 +1221,10 @@ function saveExpense(){
   Object.assign(e,{date,amount,note:$('eNote').value.trim(),u:now()});
   const tg=$('eTag').value.replace(/\s+/g,' ').trim().slice(0,30);if(tg)e.tag=tg;else delete e.tag;
   if(!$('eAcc').hidden){if($('eAcc').value)e.acc=$('eAcc').value;else delete e.acc}
+  // spesa divisa pagata da te: la parte dell'altra persona segue il conto e la data della spesa
+  if(e.split?.paid==='me')for(const d of state.debts)if(d.exp===e.id&&!d.settled&&(d.acc!==e.acc||d.date!==e.date)){if(e.acc)d.acc=e.acc;else delete d.acc;d.date=e.date;d.u=now()}
   idxValid=false;
-  if(kind==='expenses')e.category=$('eCat').value;
+  if(kind==='expenses'&&$('eCat').value&&$('eCat').value!==NEW_CAT)e.category=$('eCat').value;   // un campo vuoto non cancella mai la categoria
   closeModal();save();toast(kind==='incomes'?'Entrata aggiornata':'Spesa aggiornata',{label:'Annulla',fn:()=>{const x=state[kind].find(v=>v.id===before.id);if(!x)return;for(const k of Object.keys(x))if(!(k in before))delete x[k];Object.assign(x,before,{u:now()});for(const b of debtsBefore){const d=state.debts.find(v=>v.id===b.id);if(d)Object.assign(d,b,{u:now()})}idxValid=false;save();toast('Modifica annullata')}});
 }
 function duplicateExpense(){
@@ -1230,6 +1269,7 @@ function saveRec(){
   if(!YM_RE.test(start))return invalid($('rStart'),'Indica il mese di partenza');
   if(end&&(!YM_RE.test(end)||end<start))return invalid($('rEnd'),'Il mese finale deve essere dopo quello iniziale');
   if(start<'2000-01')return invalid($('rStart'),'Mese di partenza non valido');
+  if(!state.cats.includes($('rCat').value))return invalid($('rCat'),'Scegli la categoria');
   const data={day,amount,category:$('rCat').value,note:$('rNote').value.trim(),start,end,u:now()};
   if(editingRec){const r=state.recurring.find(x=>x.id===editingRec);if(r){Object.assign(r,data);
     const pre=`r_${r.id}_`,out=state.expenses.filter(e=>e.id.startsWith(pre)&&(e.id.slice(pre.length)<start||(end&&e.id.slice(pre.length)>end)));
@@ -1376,9 +1416,9 @@ function parseReceiptText(text){
   return{total,date,merchant,text};
 }
 const CAT_HINTS=[
-  ['Cibo - Supermercato',/\b(lidl|coop|conad|esselunga|carrefour|eurospin|despar|aldi|penny|iper|tigre|famila|crai|sigma|bennet|pam|panorama|todis|supermercat|market)/i],
-  ['Cibo - Caffè/Bar',/\b(bar|caff[eè]|pasticceria|autogrill|gelateria|cornetteria|panificio)/i],
-  ['Trasporti - Carburante',/\b(eni|enilive|q8|tamoil|esso|shell|agip|benzina|gasolio|diesel|carburant)/i],
+  ['Cibo - Supermercato',/\b(lidl|coop|conad|esselunga|carrefour|eurospin|despar|aldi|penny|iper|tigre\b|famila|crai\b|sigma\b|bennet|pam\b|panorama|todis|supermercat|market)/i],
+  ['Cibo - Caffè/Bar',/\b(bar\b|caff[eè]|pasticceria|autogrill|gelateria|cornetteria|panificio)/i],
+  ['Trasporti - Carburante',/\b(eni\b|enilive|q8\b|tamoil|esso\b|shell\b|agip|benzina|gasolio|diesel|carburant)/i],
   ['Trasporti - Pedaggio',/\b(autostrade|pedaggio|telepass|casello)/i],
   ['Alloggio - Hotel',/\b(hotel|albergo|b&b|pernottament)/i],
   ['Casa - Elettrodomestici',/\b(mediaworld|unieuro|euronics|expert|trony|comet)/i],
@@ -1386,6 +1426,9 @@ const CAT_HINTS=[
 ];
 // Categoria: prima quella usata in passato per lo stesso negozio, poi parole chiave
 function guessCategory(merchant,text=''){
+  // il nome di una categoria scritto nella frase vince («bolletta gas» → Gas, non Luce)
+  {const ws=new Set(nrm(merchant).split(' ').filter(x=>x.length>=3));
+    if(ws.size){const hit=state.cats.filter(c=>nrm(subName(c)).split(' ').some(x=>x.length>=3&&ws.has(x)));if(hit.length===1)return hit[0]}}
   const w=merchant.toLowerCase().split(/\s+/)[0]||'';
   if(w.length>=3){
     const counts={};
@@ -1569,8 +1612,12 @@ $('importFile').addEventListener('change',async()=>{
     if(!data||typeof data!=='object'||!Array.isArray(data.expenses))throw new Error('struttura non valida: manca "expenses"');
     if((data.schema||1)>SCHEMA)throw new Error('il backup è stato creato da una versione più recente dell\u2019app: aggiorna prima l\u2019app');
   }catch(err){alert('File non valido: '+err.message+'\nI dati esistenti non sono stati modificati.');return}
-  if(!confirm(`Sostituire i dati attuali (${state.expenses.length} spese) con quelli del file (${data.expenses.length} spese)?`+(sync?'\nLa sostituzione verrà applicata anche agli altri dispositivi sincronizzati.':'')))return;
+  // righe che non si possono leggere (data o importo non validi): si dice PRIMA di sostituire
+  let ok=0,bad=0,sample='';try{const n=normalize(structuredClone(data));ok=n.expenses.length+n.incomes.length;bad=Math.max(0,data.expenses.length+(Array.isArray(data.incomes)?data.incomes.length:0)-ok);
+    if(bad){const ids=new Set([...n.expenses,...n.incomes].map(x=>x.id)),b=[...data.expenses,...(data.incomes||[])].find(x=>!x||!ids.has(x.id));sample=b?JSON.stringify(b).slice(0,90):''}}catch{}
+  if(!confirm(`Sostituire i dati attuali (${state.expenses.length} spese) con quelli del file (${data.expenses.length} spese)?`+(bad?`\n\n⚠ ${bad} righe del file non sono leggibili (data o importo non validi) e NON verranno importate.${sample?'\nEsempio: '+sample:''}`:'')+(sync?'\nLa sostituzione verrà applicata anche agli altri dispositivi sincronizzati.':'')+'\n\nI dati attuali restano salvati per 7 giorni: puoi tornare indietro.'))return;
   const old=state;
+  await keepPreReplace();
   replaceAll(data);
   if(!persist()){state=old;return}
   await migratePdfs();runRecurring();render();
@@ -1938,10 +1985,10 @@ async function exportExcel(){
 
     // ---------- 2c. Budget ----------
     const BU=new XSheet('Budget','F59E0B');sheets.push(BU);
-    const cmK=todayStr().slice(0,7), last12=[...Array(12)].map((_,i)=>{const t=new Date(),d=new Date(t.getFullYear(),t.getMonth()-i,1);return isoDate(d).slice(0,7)});
+    const cmK=todayStr().slice(0,7), last12=[...Array(12)].map((_,i)=>{const t=new Date(),d=new Date(t.getFullYear(),t.getMonth()-i-1,1);return isoDate(d).slice(0,7)});   // 12 mesi completi, come nei grafici (il mese in corso è a metà)
     [28,15,17,12,19,16].forEach((w,c)=>BU.width(c,w));
     BU.set(0,0,'Budget mensili per categoria',XS.title);
-    BU.set(0,1,`Speso nel mese in corso (${MONTHS[+cmK.slice(5)-1]} ${cmK.slice(0,4)}) e negli ultimi 12 mesi.`,XS.muted);
+    BU.set(0,1,`Speso nel mese in corso (${MONTHS[+cmK.slice(5)-1]} ${cmK.slice(0,4)}) e media dei 12 mesi completi precedenti.`,XS.muted);
     ['Categoria','Budget mensile','Speso questo mese','% usato','Media ultimi 12 mesi','Mesi oltre budget'].forEach((h,c)=>BU.set(c,3,h,XS.head));
     const bcats=[...state.cats].sort((a,b2)=>(state.budgets[b2]?1:0)-(state.budgets[a]?1:0)||a.localeCompare(b2,'it'));
     bcats.forEach((c,i)=>{
@@ -1977,12 +2024,12 @@ async function exportExcel(){
     const rh=['Descrizione','Categoria','Importo','Giorno','Dal mese','Fino al mese','Costo annuo'];
     [28,26,13,8,11,13,14].forEach((w,c)=>RC.width(c,w));
     rh.forEach((h,c)=>RC.set(c,0,h,XS.head));
-    const recs=[...state.recurring].sort((a,b2)=>a.day-b2.day);
-    recs.forEach((r,i)=>{const rr=i+2;RC.set(0,i+1,r.note||r.category).set(1,i+1,r.category).set(2,i+1,r.amount,XS.money).set(3,i+1,r.day,XS.int)
-      .set(4,i+1,itYm(r.start)).set(5,i+1,r.end?itYm(r.end):'—').set(6,i+1,round2(r.amount*12),XS.money,`C${rr}*12`)});
+    const recs=[...state.recurring].sort((a,b2)=>a.day-b2.day),act=r=>r.start<=cmK&&(!r.end||r.end>=cmK);   // solo le regole attive questo mese contano nei totali
+    recs.forEach((r,i)=>{const rr=i+2;RC.set(0,i+1,(r.note||r.category)+(act(r)?'':r.start>cmK?' (non ancora iniziata)':' (terminata)')).set(1,i+1,r.category).set(2,i+1,r.amount,XS.money).set(3,i+1,r.day,XS.int)
+      .set(4,i+1,itYm(r.start)).set(5,i+1,r.end?itYm(r.end):'—').set(6,i+1,act(r)?round2(r.amount*12):0,XS.money,act(r)?`C${rr}*12`:undefined)});
     RC.tables.push({name:'TabRicorrenti',ref:`A1:G${Math.max(2,recs.length+1)}`,columns:rh});
     RC.freeze={r:1};
-    RC.set(8,0,recs.length?`Totale ricorrenti al mese: ${euroRaw(sumBy(recs,()=>true))}`:'Nessuna spesa ricorrente impostata.',XS.muted);
+    RC.set(8,0,recs.length?`Totale ricorrenti attive al mese: ${euroRaw(sumBy(recs.filter(act),()=>true))}`:'Nessuna spesa ricorrente impostata.',XS.muted);
 
     // ---------- 3b2. Macrocategorie ----------
     if(state.groups.length){
@@ -2106,13 +2153,13 @@ async function exportExcel(){
   finally{xlsBusy=false;btns.forEach(b=>b.disabled=false)}
 }
 
-function resetAll(){
-  if(!confirm('Cancellare TUTTI i dati e ripartire dai dati di esempio?\nSe non hai un backup recente, scaricalo prima.'))return;
-  replaceAll({expenses:demoExpenses()});save();toast('Dati di esempio ripristinati');
+async function resetAll(){
+  if(!confirm('Cancellare TUTTI i dati e ripartire dai dati di esempio?\nSe non hai un backup recente, scaricalo prima.'+(sync?'\nVerranno cancellati anche sugli altri dispositivi sincronizzati.':'')+'\n\nPer 7 giorni potrai annullare da «Ripristina i dati di prima».'))return;
+  await keepPreReplace();replaceAll({expenses:demoExpenses()});save();toast('Dati di esempio ripristinati');
 }
-function wipeAll(){
-  if(!confirm('Cancellare TUTTI i dati e partire da zero?\nSe non hai un backup recente, scaricalo prima.'+(sync?'\nVerranno cancellati anche sugli altri dispositivi sincronizzati.':'')))return;
-  replaceAll({});save();toast('Archivio svuotato');
+async function wipeAll(){
+  if(!confirm('Cancellare TUTTI i dati e partire da zero?\nSe non hai un backup recente, scaricalo prima.'+(sync?'\nVerranno cancellati anche sugli altri dispositivi sincronizzati.':'')+'\n\nPer 7 giorni potrai annullare da «Ripristina i dati di prima».'))return;
+  await keepPreReplace();replaceAll({});save();toast('Archivio svuotato');
 }
 
 /* ================================================================
@@ -2195,23 +2242,29 @@ const pdfNames=files=>new Set(Object.keys(files).map(f=>f.replace(/\.\d+$/,'')).
 
 // --- Unione di due stati ---
 function mergeStates(a,b){
-  const maxMap=(x,z)=>{const r={...x};for(const[k,v]of Object.entries(z))r[k]=Math.max(r[k]||0,v);return r};
+  // solo chiavi proprie (una categoria chiamata «constructor» o «valueOf» non deve pescare dal prototipo)
+  const own=(o,k)=>o!=null&&Object.prototype.hasOwnProperty.call(o,k),get=(o,k)=>own(o,k)?o[k]:undefined;
+  const maxMap=(x,z)=>{const r=Object.create(null);for(const[k,v]of Object.entries(x))r[k]=v;for(const[k,v]of Object.entries(z))r[k]=Math.max(r[k]||0,v);return r};
   const tomb=maxMap(a.tomb,b.tomb), stamps=maxMap(a.stamps,b.stamps);
+  // a parità di orario vince sempre la stessa versione, su ogni dispositivo: così i dispositivi convergono
+  const tie=(x,y)=>{const sx=JSON.stringify(x),sy=JSON.stringify(y);return sx>sy?x:y};
   const list=(la,lb)=>{
     const mp=new Map(la.map(x=>[x.id,x]));
-    for(const x of lb){const c=mp.get(x.id);if(!c||x.u>c.u)mp.set(x.id,x)}
+    for(const x of lb){const c=mp.get(x.id);if(!c||x.u>c.u)mp.set(x.id,x);else if(x.u===c.u&&x!==c&&!(x.amount===c.amount&&x.date===c.date&&x.note===c.note&&x.category===c.category&&x.name===c.name))mp.set(x.id,tie(x,c))}
     return[...mp.values()].filter(x=>!(tomb[x.id]>=x.u));
   };
   const map=name=>{
     const r={};
     for(const k of new Set([...Object.keys(a[name]),...Object.keys(b[name])])){
-      const sa=a.stamps[name+':'+k]||0, sb=b.stamps[name+':'+k]||0;
-      const v=sb>sa?b[name][k]:sa>sb?a[name][k]:(a[name][k]??b[name][k]);
+      if(k==='__proto__')continue;
+      const sa=get(a.stamps,name+':'+k)||0, sb=get(b.stamps,name+':'+k)||0,va=get(a[name],k),vb=get(b[name],k);
+      const v=sb>sa?vb:sa>sb?va:va===undefined?vb:vb===undefined?va:tie(va,vb);
       if(v!==undefined)r[k]=v;
     }
     return r;
   };
-  const extra={};for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(!KNOWN_KEYS.includes(k))extra[k]=k in a?a[k]:b[k];
+  const extra={};for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(!KNOWN_KEYS.includes(k)&&k!=='__proto__')extra[k]=own(a,k)?a[k]:b[k];
+  {let mx=0;for(const o of[a,b])for(const l of[o.expenses,o.incomes])for(const x of l||[])if(x.u>mx)mx=x.u;for(const v of Object.values(stamps))if(v>mx)mx=v;if(mx>clock&&mx<Date.now()+864e5)clock=mx}   // orologio logico: le prossime modifiche sono sempre «dopo» quelle già viste, anche se l'ora di questo dispositivo è indietro
   return relinkGroups(dedupeGroups({...extra,loans:list(a.loans,b.loans),expenses:list(a.expenses,b.expenses),incomes:list(a.incomes,b.incomes),recurring:list(a.recurring,b.recurring),goals:list(a.goals,b.goals),goalMoves:list(a.goalMoves,b.goalMoves),groups:list(a.groups,b.groups),accounts:list(a.accounts,b.accounts),transfers:list(a.transfers,b.transfers),debts:list(a.debts,b.debts),docs:list(a.docs,b.docs),catGroup:map('catGroup'),
     cats:[...new Set([...a.cats,...b.cats])].filter(c=>!(tomb['cat:'+c]>(stamps['cats:'+c]||0))),salary:map('salary'),budgets:map('budgets'),payslips:map('payslips'),
     prefs:map('prefs'),catStyle:map('catStyle'),
@@ -2487,6 +2540,8 @@ on('btnDup','click',duplicateExpense);
 on('btnRec','click',makeRecurring);
 on('btnCancel','click',closeModal);
 for(const id of['aCat','eCat','rCat'])on(id,'change',()=>handleCatSelect($(id)));
+on('btnPreRestore','click',restorePreReplace);
+async function renderPreRestore(){const b=$('btnPreRestore');if(!b)return;const p=await getPreReplace();b.hidden=!p;if(p)b.textContent='↩ Ripristina i dati del '+new Date(p.at).toLocaleDateString('it-IT')}
 ['aAmount','aNote'].forEach(id=>on(id,'keydown',ev=>{if(ev.key==='Enter')addQuick()}));
 ['eAmount','eNote','eDate'].forEach(id=>on(id,'keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();saveExpense()}}));
 
@@ -2544,9 +2599,11 @@ on('modal','click',ev=>{if(ev.target===$('modal'))closeModal()});
 // Altre schede, ritorno sull'app, connessione
 // Un'altra scheda ha salvato: ricarica i dati (se qui non ci sono modifiche in attesa)
 if(bc)bc.onmessage=async()=>{
-  if(!savePending){loadState().then(()=>{applyTheme();render()});return}
-  // anche questa scheda ha modifiche da salvare: si uniscono le due versioni (vince la modifica più recente di ogni voce)
-  try{const o=await idb.kv.get('state');if(o&&typeof o==='object'){state=normalize(mergeStates(state,normalize(o)));idxValid=false;savePending=true;render()}}catch(err){logError(err,'unione schede')}
+  // un'altra scheda ha salvato: si uniscono le due versioni (vince la modifica più recente di ogni voce), mai sostituire
+  try{const rv=readRev(),o=await idb.kv.get('state');if(!o||typeof o!=='object')return;
+    const had=savePending||saving;state=normalize(mergeStates(state,normalize(o)));idxValid=false;
+    if(had){savePending=true;persistLocal()}else myRev=rv;   // modifiche nostre ancora da scrivere: il prossimo salvataggio le include
+    applyTheme();render()}catch(err){logError(err,'unione schede')}
 };
 document.addEventListener('visibilitychange',()=>{document.body.classList.toggle('bgHide',privOn&&document.visibilityState==='hidden');if(document.visibilityState==='hidden')emergencySave()});
 window.addEventListener('pagehide',emergencySave);
@@ -2681,9 +2738,9 @@ function renderCalTab(){
     const ems=[...new Set(items.map(e=>catIcon(e.category)))].slice(0,4).join('');
     const up=upcomingOn(date), wd=(first+d-1)%7;
     const cls=['d',date===sel?'sel':'',date===today?'today':'',wd>=5?'we':''].filter(Boolean).join(' ');
-    const tint=tot?`style="background:color-mix(in srgb,var(--accent) ${(5+tot/max*25).toFixed(0)}%,var(--surface-2))"`:'';
+    const tint=tot?`style="background:color-mix(in srgb,var(--accent) ${(5+tot/max*20).toFixed(0)}%,var(--surface-2))"`:'';
     html+=`<div class="${cls}" ${tint} data-date="${date}" role="button" tabindex="0" aria-pressed="${date===sel}" aria-label="${d} ${MONTHS[m-1]}${tot?', spese '+euro(tot):''}${inc?', entrate '+euro(inc):''}">
-      <span class="n">${d}</span>${tot?`<span class="sp num"><span class="full">${euro(tot)}</span><span class="short">${privOn?'•••':Math.round(tot)+'€'}</span></span>`:''}${inc?`<span class="in num"><span class="full">+${euro(inc)}</span><span class="short">+${privOn?'•••':Math.round(inc)}</span></span>`:''}
+      <span class="n">${d}</span>${tot?`<span class="sp num"><span class="full">${euro(tot)}</span><span class="short">${privOn?'•••':kEu(tot)}</span></span>`:''}${inc?`<span class="in num"><span class="full">+${euro(inc)}</span><span class="short">+${privOn?'•••':kEu(inc)}</span></span>`:''}
       ${up.map(r=>`<span class="up" title="Ricorrente in arrivo">↻ ${esc(r.note||r.category)} ${euro(r.amount)}</span>`).join('')}
       ${ems?`<span class="ems" aria-hidden="true">${esc(ems)}</span>`:''}</div>`;
   }
@@ -2888,7 +2945,7 @@ function renderLogo(){
   const title=pref('title')||'Budget Flow',sub=pref('subtitle')||'Le tue finanze, semplici';
   for(const el of document.querySelectorAll('.appTitle'))el.textContent=title;
   for(const el of document.querySelectorAll('.appSub'))el.textContent=sub;
-  document.title=title+(profiles.list.length>1?' · '+PROFILE.name:'');
+  document.title=title+(profiles.list.length>1?' · '+PROFILE.name:'');document.documentElement.dataset.appTitle=document.title;
   // icona nella scheda del browser
   const[c1,c2]=gradColors(),id='lg'+(++logoN);
   const fav=img?pref('logoImg'):'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="48" height="48" rx="12" fill="url(#${id})"/>${(LOGOS[k]||LOGOS.happy).svg}</svg>`);
@@ -3043,6 +3100,7 @@ function applyTheme(){
   const H=document.documentElement, t=lpref('theme');
   if(t==='auto')delete H.dataset.theme;else H.dataset.theme=t==='black'?'dark':t;
   if(t==='black')H.dataset.black='1';else delete H.dataset.black;
+  {const lt=lightUi();if(applyTheme.lt!==undefined&&applyTheme.lt!==lt)idxValid=false;applyTheme.lt=lt}   // tema cambiato: i grafici si ridisegnano coi colori giusti
   H.dataset.hero=pref('hero');H.dataset.radius=pref('radius');H.dataset.density=lpref('density');H.dataset.motion=lpref('motion');
   H.dataset.font=pref('font');H.dataset.bg=pref('bg');H.dataset.card=pref('card');H.dataset.nav=lpref('nav');
   if(pref('font')==='rounded'&&!document.getElementById('fontRounded')){const l=document.createElement('link');l.id='fontRounded';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap';document.head.append(l)}
@@ -3873,8 +3931,10 @@ function priceUps(Y,M){
   for(const arr of by.values()){
     if(arr.length<4)continue;arr.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
     const last=arr[arr.length-1];if(last.date<recent)continue;
-    let monthly=true;for(let i=1;i<arr.length;i++)if(mi(arr[i].date)-mi(arr[i-1].date)!==1){monthly=false;break}   // una volta al mese, senza buchi
-    if(!monthly)continue;
+    // circa una volta al mese negli ultimi addebiti: si tollera un mese saltato o un addebito che scivola al 30 del mese prima
+    const tl=arr.slice(-8),dd=(a,b)=>(new Date(b.date)-new Date(a.date))/864e5;let monthly=true;
+    for(let i=1;i<tl.length;i++){const g=dd(tl[i-1],tl[i]);if(g<18||g>66){monthly=false;break}}
+    if(!monthly)continue;arr.splice(0,arr.length-tl.length);
     let j=arr.length-1;while(j>0&&Math.abs(arr[j-1].amount-last.amount)<.005)j--;     // da quando costa così
     if(j===0||arr.length-j>3)continue;                                                  // mai cambiato, o rincaro già vecchio
     const before=arr.slice(Math.max(0,j-6),j),old=before[before.length-1].amount;
@@ -3885,7 +3945,7 @@ function priceUps(Y,M){
   return out.sort((a,b)=>b.year-a.year);
 }
 // ---------- 7. Avvisi e consigli ----------
-const STREAMING=/netflix|spotify|disney|prime video|amazon prime|dazn|now tv|\bsky\b|apple|icloud|youtube|audible|infinity|paramount|tim vision|timvision|crunchyroll/i;
+const STREAMING=/netflix|spotify|disney|prime video|amazon prime|dazn|now tv|\bsky\b|apple\.com|apple (?:tv|music|one|arcade)|icloud|youtube|audible|infinity|paramount|tim vision|timvision|crunchyroll/i;
 let tipActs=new Map(),tipsAll=false;
 // ---- 3. Spese fuori dal solito: una singola spesa molto più alta di quelle con lo stesso nome (bollette, negozi)
 //      o la più grande di sempre in una categoria. Solo spese degli ultimi 10 giorni, già avvenute.
@@ -3924,7 +3984,11 @@ function budgetFixes(Y,M){
   const out=[],check=(name,b,cs,apply,id)=>{
     const v=spentIn(cs),md=median(v),mx=Math.max(...v);
     if(v.every(x=>x>b)&&md>=b*1.1&&md-b>=15){const sugg=Math.ceil(md/10)*10;out.push({id,name,b,v,sugg,up:true,apply})}
-    else if(v.every(x=>x<b*.6)&&b-mx>=20){const sugg=Math.max(10,Math.ceil(mx*1.1/10)*10);if(sugg<b)out.push({id,name,b,v,sugg,up:false,apply})}
+    else if(v.every(x=>x<b*.6)&&b-mx>=20){
+      // le bollette cambiano con la stagione: non si consiglia di abbassare se nell'ultimo anno un mese è arrivato vicino al budget
+      let yMx=0;for(let k=1;k<=12;k++){const dd=new Date(Y,M-1-k,1),py=dd.getFullYear(),pm=dd.getMonth()+1;yMx=Math.max(yMx,expMonth(py,pm).reduce((a,e)=>cs.has(e.category)?a+e.amount:a,0))}
+      if(yMx>=b*.9)return;
+      const sugg=Math.max(10,Math.ceil(Math.max(mx*1.1,yMx)/10)*10);if(sugg<b)out.push({id,name,b,v,sugg,up:false,apply})}
   };
   for(const g of state.groups)if(g.budget)check(g.name,g.budget,new Set(groupCats(g.id)),x=>{g.budget=x;g.u=now()},'g:'+g.id);
   for(const[c,b]of Object.entries(state.budgets))if(b)check(c,b,new Set([c]),x=>{state.budgets[c]=x;stamp('budgets',c)},'c:'+c);
@@ -3937,15 +4001,16 @@ function buildTips(){
   if(!hasGroups()&&!local.orgAsked){tipActs.set('org',openOrg);add({id:'org',kind:'tip',icon:'🗂️',score:2000,act:'Vedi la proposta',text:`<b>Novità: macrocategorie.</b> Organizza le spese in Mutuo, Spesa, Trasporto, Bollette, Cena fuori, Salute… con sottocategorie e un budget per ognuna.`})}
   // a) budget già superati o che verranno superati (macrocategorie e categorie)
   for(const g of state.groups){
-    if(!g.budget)continue;const f=groupForecast(g);if(!f)continue;
+    if(!g.budget)continue;const f=groupForecast(g);if(!f)continue;if(!f.over&&f.overDay&&(/bollett|utenz|mutuo|affitt|assicur/i.test(g.name)||(f.spent<=0&&d<=5)))continue;
     if(f.over)add({id:`over:g:${g.id}:${cur}`,kind:'alert',icon:'⚠️',score:1100,text:`Hai già superato il budget <b>${esc(g.name)}</b>: finora ${euro(f.spent)} su ${euro(f.b)}${f.planned>0?` (più ${euro(f.planned)} già programmati)`:''}.`});
     else if(f.overDay){const perDay=Math.max(0,(f.b-f.spent-f.fixedLeft)/Math.max(1,f.daysLeft));
       add({id:`fc:g:${g.id}:${cur}`,kind:'alert',icon:'📈',score:950,text:`Rischi di superare il budget <b>${esc(g.name)}</b> verso il <b>${f.overDay} ${mon}</b>: finora hai speso ${euro(f.spent)} su ${euro(f.b)} e, ${f.hist?(f.season>1.05?`con quanto spendi di solito ${aMon(mon)}`:'con quanto spendi di solito'):'a questo ritmo'}, a fine mese arriveresti a circa <b>${Math.round(f.proj)} €</b>. `+(f.once?`Di solito è un solo pagamento da circa <b>${euro(f.monthly)}</b> al mese: se l’importo è cambiato, aggiorna il budget.`:perDay>=1?`Per restarci dentro: circa <b>${euro(perDay)} al giorno</b> fino a fine mese.`:(f.b-f.spent-f.fixedLeft>.005?`Ti restano solo <b>${euro(f.b-f.spent-f.fixedLeft)}</b> fino a fine mese.`:`Le spese già in programma (${euro(f.fixedLeft)}) occupano già tutto il budget.`))})}
   }
   // categorie «a bolletta» (al massimo un pagamento al mese): la previsione giorno per giorno non ha senso
-  const fewPay=c=>{let n=0;for(let k=1;k<=3;k++){const dd=new Date(Y,M-1-k,1);for(const e of expMonth(dd.getFullYear(),dd.getMonth()+1))if(e.category===c)n++}return n>0&&n<=3};
+  const BILL_RX=/bollett|luce|gas\b|acqua|utenz|energia|telefon|internet|condomin|assicur|mutuo|affitt|rata/i;
+  const fewPay=c=>{if(BILL_RX.test(c+' '+(grpOf(c)?.name||'')))return true;let n=0;for(let k=1;k<=3;k++){const dd=new Date(Y,M-1-k,1);for(const e of expMonth(dd.getFullYear(),dd.getMonth()+1))if(e.category===c)n++}return n>0&&n<=3};
   for(const c of Object.keys(state.budgets)){
-    const f=catForecast(c);if(!f)continue;if(!f.over&&f.overDay&&fewPay(c))continue;
+    const f=catForecast(c);if(!f)continue;if(!f.over&&f.overDay&&(fewPay(c)||(f.spent<=0&&d<=5)))continue;   // nei primi giorni, senza ancora spese, nessuna previsione
     if(f.over)add({id:`over:${c}:${cur}`,kind:'alert',icon:'⚠️',score:1000,text:`Hai già superato il budget <b>${esc(c)}</b>: finora ${euro(f.spent)} su ${euro(f.b)}${f.planned>0?` (più ${euro(f.planned)} già programmati)`:''}.`});
     else if(f.overDay){const perDay=Math.max(0,(f.b-f.spent-f.fixedLeft)/Math.max(1,f.daysLeft));
       add({id:`fc:${c}:${cur}`,kind:'alert',icon:'📈',score:900,text:`Rischi di superare il budget <b>${esc(c)}</b> verso il <b>${f.overDay} ${mon}</b>: finora hai speso ${euro(f.spent)} su ${euro(f.b)} e, ${f.hist?(f.season>1.05?`con quanto spendi di solito ${aMon(mon)}`:'con quanto spendi di solito'):'a questo ritmo'}, a fine mese arriveresti a circa <b>${Math.round(f.proj)} €</b>. `+(f.once?`Di solito è un solo pagamento da circa <b>${euro(f.monthly)}</b> al mese: se l’importo è cambiato, aggiorna il budget.`:perDay>=1?`Per restarci dentro: circa <b>${euro(perDay)} al giorno</b> fino a fine mese.`:(f.b-f.spent-f.fixedLeft>.005?`Ti restano solo <b>${euro(f.b-f.spent-f.fixedLeft)}</b> fino a fine mese.`:`Le spese già in programma (${euro(f.fixedLeft)}) occupano già tutto il budget.`))})}
@@ -4008,11 +4073,13 @@ function buildTips(){
       add({id:`subs:${list.map(x=>nrm(x.name)).sort().join(',')}`,kind:'tip',icon:'📺',score:tot*12*.3,text:`Hai <b>${list.length} abbonamenti</b> per <b>${euro(tot)} al mese</b> (${euro(tot*12)} l'anno): ${list.map(x=>esc(x.name)).join(', ')}. Li usi davvero tutti?`})}
     // e) giorno della settimana in cui si spende di più
     // per ogni giorno della settimana si toglie il giorno più caro: un acquisto una tantum (un divano di sabato) non fa una abitudine
-    const since=isoDate(new Date(Y,M-1,d-90)),dayT=new Map(),per=[[],[],[],[],[],[],[]];
-    const td=todayStr();for(let k=0;k<=4;k++){const dd=new Date(Y,M-1-k,1);for(const e of expMonth(dd.getFullYear(),dd.getMonth()+1))if(e.date>=since&&e.date<td&&!isFixedExp(e)&&!e.rec)dayT.set(e.date,(dayT.get(e.date)||0)+e.amount)}
+    const since=isoDate(new Date(Y,M-1,d-90)),dayT=new Map(),per=[[],[],[],[],[],[],[]],wdNeed=needSet();   // la spesa al supermercato si fa per forza un giorno: non è un'abitudine da correggere
+    const td=todayStr();for(let k=0;k<=4;k++){const dd=new Date(Y,M-1-k,1);for(const e of expMonth(dd.getFullYear(),dd.getMonth()+1))if(e.date>=since&&e.date<td&&!isFixedExp(e)&&!e.rec&&!wdNeed.has(e.category))dayT.set(e.date,(dayT.get(e.date)||0)+e.amount)}
     for(let i=1;i<=90;i++){const dt=new Date(Y,M-1,d-i);per[dt.getDay()].push(dayT.get(isoDate(dt))||0)}
     const avgW=per.map(a=>{if(a.length<3)return 0;const t=a.slice().sort((x,y)=>x-y).slice(0,-1);return t.reduce((x,y)=>x+y,0)/t.length}),mx=avgW.indexOf(Math.max(...avgW)),others=avgW.filter((_,i)=>i!==mx),oAvg=others.reduce((a,b)=>a+b,0)/6;
-    if(oAvg>0&&avgW[mx]>=oAvg*1.8&&avgW[mx]-oAvg>=10){const dn=['la domenica','il lunedì','il martedì','il mercoledì','il giovedì','il venerdì','il sabato'][mx];
+    // lo stesso giorno deve essere il più caro in almeno 2 dei 3 mesi: altrimenti è solo rumore
+    const wins=[0,30,60].filter(o=>{const w=[0,0,0,0,0,0,0];for(let i=1+o;i<=30+o;i++){const dt=new Date(Y,M-1,d-i);w[dt.getDay()]+=dayT.get(isoDate(dt))||0}return w.indexOf(Math.max(...w))===mx}).length;
+    if(wins>=2&&oAvg>0&&avgW[mx]>=oAvg*1.8&&avgW[mx]-oAvg>=10){const dn=['la domenica','il lunedì','il martedì','il mercoledì','il giovedì','il venerdì','il sabato'][mx];
       add({id:`wd:${mx}`,kind:'tip',icon:'📅',score:(avgW[mx]-oAvg)*52*.2,text:`${cap(dn)} spendi in media <b>${euro(avgW[mx])}</b>, ${(avgW[mx]/oAvg).toFixed(1).replace('.',',')} volte gli altri giorni. Vale la pena programmare prima cosa ti serve.`})}
     // f) quanto si risparmia
     const inc=prev.reduce((a,[py,pm])=>a+gInc(py,pm),0),sp=prev.reduce((a,[py,pm])=>a+totalMonth(py,pm),0);
@@ -4162,22 +4229,24 @@ function yearlySpends(){
   const key=`${hrGen}|${todayStr()}`;if(yearlySpends.memo?.key===key)return yearlySpends.memo.v;
   const t=new Date(),Y=t.getFullYear(),M=t.getMonth()+1,td=todayStr(),by=new Map();
   for(let k=0;k<=36;k++){const dd=new Date(Y,M-1-k,1);for(const e of expMonth(dd.getFullYear(),dd.getMonth()+1)){
-    if(!e.note)continue;const n=oddNrm(e);if(n.length<3)continue;(by.get(n)||by.set(n,[]).get(n)).push(e)}}
+    if(!e.note)continue;const n=oddNrm(e).replace(/\b(19|20)\d{2}\b/g,'').replace(/\s+/g,' ').trim();if(n.length<3)continue;(by.get(n)||by.set(n,[]).get(n)).push(e)}}   // «RC auto 2025» e «RC auto 2026» sono la stessa spesa
   const out=[];
   for(const[n,arr]of by){
     // tutte le volte che compare quel nome devono essere grosse, non ricorrenti e con importi simili (±35%)
     if(arr.some(e=>e.rec||e.amount<80))continue;
     const past=arr.filter(e=>e.date<=td).sort((a,b)=>a.date<b.date?-1:1);if(past.length<2)continue;
     if(past.some(e=>e.category!==past[0].category))continue;
-    const lo=Math.min(...past.map(e=>e.amount)),hi=Math.max(...past.map(e=>e.amount));if(hi>lo*(past.length>2?1.35:1.15))continue;   // con solo due volte serve un importo quasi uguale
+    const lo=Math.min(...past.map(e=>e.amount)),hi=Math.max(...past.map(e=>e.amount));if(hi>lo*1.35)continue;   // importi simili (le assicurazioni rincarano anche del 15-20% l'anno)
     const months=past.map(e=>{const[y,m]=e.date.split('-').map(Number);return y*12+m-1});
     // una sola volta per anno solare e a circa 12 mesi di distanza (±1)
     let ok=true;for(let i=1;i<months.length;i++){const g=months[i]-months[i-1];if(g<11||g>13){ok=false;break}}if(!ok)continue;
     const last=past[past.length-1],[ly,lm]=last.date.split('-').map(Number),nextM=ly*12+lm-1+12,curM=Y*12+M-1,inM=nextM-curM;
     if(inM<1||inM>8)continue;
     if(arr.some(e=>e.date>td))continue;   // già programmata
-    let planned=false;for(let k=1;k<=inM+1&&!planned;k++){const dd=new Date(Y,M-1+k,1);planned=expMonth(dd.getFullYear(),dd.getMonth()+1).some(e=>e.note&&oddNrm(e)===n)}if(planned)continue;
-    const amts=past.slice(-3).map(e=>e.amount),amt=round2(Math.max(...amts)),per=Math.ceil(amt/inM);
+    let planned=false;for(let k=1;k<=inM+1&&!planned;k++){const dd=new Date(Y,M-1+k,1);planned=expMonth(dd.getFullYear(),dd.getMonth()+1).some(e=>e.note&&oddNrm(e).replace(/\b(19|20)\d{2}\b/g,'').replace(/\s+/g,' ').trim()===n)}if(planned)continue;
+    // importo atteso: l'ultimo, più il rincaro medio se gli importi salgono di anno in anno
+    const amts=past.slice(-3).map(e=>e.amount);let gr=amts.length>=2&&amts[amts.length-1]>amts[0]?Math.min(1.25,(amts[amts.length-1]/amts[0])**(1/(amts.length-1))):1;if(gr<1.05)gr=1;   // piccoli ritocchi non sono una tendenza
+    const amt=round2(Math.max(...amts,amts[amts.length-1]*gr)),per=Math.ceil(amt/inM);
     out.push({name:last.note,cat:last.category,amt,inM,per,when:MONTHS[(nextM%12)].toLowerCase()+' '+Math.floor(nextM/12),n:past.length});
   }
   out.sort((a,b)=>a.inM-b.inM||b.amt-a.amt);
@@ -4187,7 +4256,7 @@ function yearlySpends(){
 function newSubs(){
   const key=`${hrGen}|${todayStr()}`;if(newSubs.memo?.key===key)return newSubs.memo.v;
   const t=new Date(),Y=t.getFullYear(),M=t.getMonth()+1,td=todayStr(),from=isoDate(new Date(Y,M-1,t.getDate()-35)),first=new Map();
-  const isSub=e=>STREAMING.test(e.note||'')||/abbonam|stream/i.test(e.category);
+  const isSub=e=>(STREAMING.test(e.note||'')&&e.amount<=40||/abbonam|stream/i.test(e.category))&&!/annual|annuo|\banno\b|year/i.test(e.note||'');   // un iPhone non è un abbonamento; un piano annuale non si moltiplica per 12
   for(let k=0;k<=13;k++){const dd=new Date(Y,M-1-k,1);for(const e of expMonth(dd.getFullYear(),dd.getMonth()+1)){
     if(e.date>td||!isSub(e))continue;const n=oddNrm(e)||nrm(e.category),f=first.get(n);if(!f||e.date<f.date)first.set(n,e)}}
   const out=[];for(const[n,e]of first)if(e.date>=from&&!state.recurring.some(r=>nrm(r.note||r.category)===n))out.push(e);
@@ -4235,7 +4304,13 @@ function monthStory(S){
       parts.push(`${S.saved>=0?`hai risparmiato <b>${euro(S.saved)}</b>`:`hai speso <b>${euro(-S.saved)}</b> più delle entrate`}, ${Math.abs(d)<5?'come la tua media':`<b class="${d>0?'pos':'neg'}">${euro(Math.abs(d))} ${d>0?'sopra':'sotto'}</b> la tua media di ${euro(avgSave)} al mese`}`)}
     else{mood=S.saved>=0?'è andato bene':'è stato un mese pesante';parts.push(S.saved>=0?`hai risparmiato <b>${euro(S.saved)}</b>`:`hai speso <b>${euro(-S.saved)}</b> più delle entrate`)}
   }else if(S.avg6){
-    const ref=S.isCur?S.avg6*S.days/new Date(Y,M,0).getDate():S.avg6,d=S.spent-ref;
+    // mese in corso: le spese fisse (affitto, rate, bollette) arrivano in un giorno preciso; si confrontano solo le variabili, in proporzione ai giorni passati
+    let ref=S.avg6;
+    if(S.isCur&&past.length){const td=todayStr(),fx=e=>isFixedExp(e)||e.rec;let varNow=0;for(const e of expMonth(Y,M))if(e.date<=td&&!fx(e))varNow+=e.amount;
+      let varAvg=0;for(const x of past)for(const e of expMonth(x.py,x.pm))if(!fx(e))varAvg+=e.amount/past.length;
+      ref=(S.spent-varNow)+varAvg*S.days/new Date(Y,M,0).getDate()}
+    else if(S.isCur)ref=S.avg6*S.days/new Date(Y,M,0).getDate();
+    const d=S.spent-ref;
     mood=S.isCur?(d<=-ref*.05?'sta andando bene':d>=ref*.1?'sta costando più del solito':'è nella media'):(d<=-ref*.05?'è andato bene':d>=ref*.1?'è costato più del solito':'è andato nella media');
     parts.push(`${S.isCur?'finora hai speso':'hai speso'} <b>${euro(S.spent)}</b>, ${Math.abs(d)<ref*.03?'in linea con':`<b class="${d<0?'pos':'neg'}">${euro(Math.abs(d))} ${d<0?'meno':'più'}</b> del`} solito${S.isCur?' a questo punto del mese':''}`);
   }else return null;
@@ -4244,7 +4319,9 @@ function monthStory(S){
   if(N>=2){const K=e=>bucketOf(e.category),avg={};
     // solo spese variabili: rate, affitto e bollette arrivano in un giorno preciso e falserebbero il confronto a metà mese
     const td=todayStr(),cur={};for(const e of expMonth(Y,M))if(!isFixedExp(e)&&!e.rec&&(!S.isCur||e.date<=td))cur[K(e)]=(cur[K(e)]||0)+e.amount;
-    for(const x of past)for(const e of expMonth(x.py,x.pm))if(!isFixedExp(e)&&!e.rec)avg[K(e)]=(avg[K(e)]||0)+e.amount/N;
+    // mediana dei mesi (non la media): una spesa una tantum (la vacanza di agosto) non fa sembrare «risparmio» tutti i mesi dopo
+    const perM={};past.forEach((x,i)=>{for(const e of expMonth(x.py,x.pm))if(!isFixedExp(e)&&!e.rec){const k=K(e);(perM[k]??=Array(N).fill(0))[i]+=e.amount}});
+    for(const[k,a]of Object.entries(perM))avg[k]=median(a);
     const f=S.isCur?S.days/new Date(Y,M,0).getDate():1;
     const diffs=[...new Set([...Object.keys(cur),...Object.keys(avg)])].map(c=>({c,d:round2((cur[c]||0)-(avg[c]||0)*f)}));
     const lessA=diffs.filter(x=>x.d<=-15).sort((a,b)=>a.d-b.d),moreA=diffs.filter(x=>x.d>=15).sort((a,b)=>b.d-a.d);
@@ -4364,18 +4441,23 @@ function dailyAllowance(){
   const budTot=round2(gB.reduce((a,g)=>a+g.budget,0)+Object.entries(state.budgets).reduce((a,[c,v])=>inG.has(c)?a:a+v,0));
   if(!base&&budTot){base=budTot;src='budget';exps=exps.filter(e=>budCats.has(e.category))}
   if(!base)return null;
-  const spentBefore=round2(exps.reduce((a,e)=>e.date<today?a+e.amount:a,0));
-  const spentToday=round2(exps.reduce((a,e)=>e.date===today?a+e.amount:a,0));
+  // rate, affitto e ricorrenti che scadono oggi non sono «spese di oggi»: si tolgono dal mese, non dalla cifra del giorno
+  const fixToday=e=>e.date===today&&(e.rec||isFixedExp(e));
+  const spentBefore=round2(exps.reduce((a,e)=>e.date<today||fixToday(e)?a+e.amount:a,0));
+  const spentToday=round2(exps.reduce((a,e)=>e.date===today&&!fixToday(e)?a+e.amount:a,0));
   const planned=round2(exps.reduce((a,e)=>e.date>today?a+e.amount:a,0));
   const upcoming=round2(recLeft(r=>src==='entrate'||budCats.has(r.category))
     // spese fisse inserite a mano (es. mutuo) che questo mese non sono ancora arrivate
     +[...fixedCats()].reduce((a,[c,f])=>(src==='entrate'||budCats.has(c))&&!expMonth(Y,M).some(e=>e.category===c)&&!state.recurring.some(r=>r.category===c&&r.start<=cur&&(!r.end||r.end>=cur))?a+f.amount:a,0));
   let goals=0;
+  // obiettivi: la quota del mese (o quanto ci hai già versato, se di più); i versamenti negli obiettivi senza scadenza
+  // sono soldi già messi da parte. Versare in un obiettivo non fa mai salire la cifra «puoi spendere».
   if(src==='entrate')for(const g of state.goals){
-    if(!g.deadline)continue;const{rest}=goalInfo(g);if(rest<=0)continue;
-    const[dy,dm]=g.deadline.split('-').map(Number),n=(dy-Y)*12+(dm-M)+1;if(n<1)continue;
     const thisMonth=state.goalMoves.reduce((a,mv)=>mv.goal===g.id&&mv.date.startsWith(cur)?a+mv.amount:a,0);
-    goals+=Math.max(0,Math.ceil((rest+thisMonth)/n)-thisMonth);
+    const{rest}=goalInfo(g);
+    if(!g.deadline||rest<=0){goals+=Math.max(0,thisMonth);continue}
+    const[dy,dm]=g.deadline.split('-').map(Number),n=(dy-Y)*12+(dm-M)+1;if(n<1){goals+=Math.max(0,thisMonth);continue}
+    goals+=Math.max(Math.ceil((rest+thisMonth)/n),thisMonth);
   }
   goals=round2(goals);
   const avail=round2(base-spentBefore-planned-upcoming-goals),daysLeft=dim-d+1;
@@ -4414,12 +4496,12 @@ function renderToday(){
 // ---------- Domande in italiano ----------
 const MESI_IT=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
 const NUM_IT={un:1,uno:1,una:1,due:2,tre:3,quattro:4,cinque:5,sei:6,sette:7,otto:8,nove:9,dieci:10,undici:11,dodici:12};
-const ASK_STOP=new Set(('quanto quanti quante ho hai abbiamo ha speso spesa spese spendo spendere spend in al alla allo ai agli alle nel nella nei negli nelle per di del della dei degli delle da dal dalla dai dall nell dell all sull coll quell il lo la i gli le un una uno e ed o a ad tra fra con su sul sulla mio mia miei mie cosa dove quale quali qual che chi volte volta totale media mediamente piu meno quest questo questa questi anno anni mese mesi settimana settimane giorno giorni oggi ieri ultimo ultimi ultima ultime scorso scorsa sempre fino come mi ci ne c tutto tutti tutte soldi euro mostra mostrami elenca elenco dimmi vorrei sapere categoria categorie entrate entrata guadagnato guadagni incassato incassi ricevuto risparmiato risparmio risparmi cara caro care cari alta alto alte massima massimo grande grandi maggiore numero fatto fatte avuto sono stato stata movimenti movimento pagato pagati pagate corrente andato andata andati andate stato stati comprato comprata comprati acquistato acquistati preso presi uscito usciti mangiato bevuto fare fatti '+MESI_IT.join(' ')+' '+Object.keys(NUM_IT).join(' ')).split(' '));
+const ASK_STOP=new Set(('costa costano costato costati costata mi ci quanto quanti quante ho hai abbiamo ha speso spesa spese spendo spendere spend in al alla allo ai agli alle nel nella nei negli nelle per di del della dei degli delle da dal dalla dai dall nell dell all sull coll quell il lo la i gli le un una uno e ed o a ad tra fra con su sul sulla mio mia miei mie cosa dove quale quali qual che chi volte volta totale media mediamente piu meno quest questo questa questi anno anni mese mesi settimana settimane giorno giorni oggi ieri ultimo ultimi ultima ultime scorso scorsa sempre fino come mi ci ne c tutto tutti tutte soldi euro mostra mostrami elenca elenco dimmi vorrei sapere categoria categorie entrate entrata guadagnato guadagni incassato incassi ricevuto risparmiato risparmio risparmi cara caro care cari alta alto alte massima massimo grande grandi maggiore numero fatto fatte avuto sono stato stata movimenti movimento pagato pagati pagate corrente andato andata andati andate stato stati comprato comprata comprati acquistato acquistati preso presi uscito usciti mangiato bevuto fare fatti '+MESI_IT.join(' ')+' '+Object.keys(NUM_IT).join(' ')).split(' '));
 function parseAsk(raw){
-  const q=nrm(raw);if(!q)return null;
+  const q=nrm(raw).replace(/\bnatale\b/g,'dicembre');if(!q)return null;   // «regali a natale» = dicembre
   const W=q.split(' '),T=new Date(),today=todayStr(),Y0=T.getFullYear(),M0=T.getMonth()+1;
   const has=re=>re.test(q);
-  let from='',to=today,plabel='',structured=has(/\b(quanto|quanti|quante|quale|qual|dove|media|mediamente|totale|risparmiat|guadagnat|incassat|piu car|piu alt|massim)/);
+  let perMonth=false,from='',to=today,plabel='',structured=has(/\b(quanto|quanti|quante|quale|qual|dove|media|mediamente|totale|risparmiat|guadagnat|incassat|piu car|piu alt|massim)/);
   const dISO=dt=>isoDate(dt);
   const monthRange=(Y,M)=>[`${Y}-${pad(M)}-01`,dISO(new Date(Y,M,0))];
   const per=(f,t,l)=>{from=f;to=t;plabel=l;structured=true};
@@ -4433,7 +4515,7 @@ function parseAsk(raw){
     const lastOcc=M=>M>M0?Y0-1:Y0;
     if(ms.length>=2){const Ya=yr?+yr:lastOcc(ms[0]),Yb=yr?+yr:(ms[1]>=ms[0]?Ya:Ya+1);per(monthRange(Ya,ms[0])[0],monthRange(Yb,ms[1])[1],`da ${MESI_IT[ms[0]-1]} a ${MESI_IT[ms[1]-1]} ${Yb}`)}
     else if(ms.length===1&&has(/\b(da|dal|dall) /)&&has(new RegExp('\\bda[l]? '+MESI_IT[ms[0]-1]))){const Ya=yr?+yr:lastOcc(ms[0]);per(monthRange(Ya,ms[0])[0],today,`da ${MESI_IT[ms[0]-1]} ${Ya} a oggi`)}
-    else if(ms.length===1){const Ya=yr?+yr:lastOcc(ms[0]);const[a,b]=monthRange(Ya,ms[0]);per(a,b,`a ${MESI_IT[ms[0]-1]} ${Ya}`)}
+    else if(ms.length===1){const Ya=yr?+yr:lastOcc(ms[0]);const[a,b]=monthRange(Ya,ms[0]);per(a,b,`${aMon(MESI_IT[ms[0]-1])} ${Ya}`)}
     else if(yr)per(`${yr}-01-01`,`${yr}-12-31`,+yr===Y0?'quest\u2019anno':'nel '+yr);
     else if(mt=q.match(/\bultim[ioae] ?(\d+|un|uno|una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|undici|dodici)? ?(giorni|giorno|settimane|settimana|mesi|mese|anni|anno)\b/)){
       const n=mt[1]?(+mt[1]||NUM_IT[mt[1]]||1):1,u=mt[2],dt=new Date(T);
@@ -4446,17 +4528,18 @@ function parseAsk(raw){
     else if(has(/\b(settimana scorsa|scorsa settimana)\b/)){const dt=new Date(T);dt.setDate(dt.getDate()-((dt.getDay()+6)%7)-7);const e=new Date(dt);e.setDate(e.getDate()+6);per(dISO(dt),dISO(e),'la settimana scorsa')}
     else if(has(/\b(questa settimana|settimana)\b/)){const dt=new Date(T);dt.setDate(dt.getDate()-((dt.getDay()+6)%7));per(dISO(dt),today,'questa settimana')}
     else if(has(/\b(mese scorso|scorso mese)\b/)){const d=new Date(Y0,M0-2,1);const[a,b]=monthRange(d.getFullYear(),d.getMonth()+1);per(a,b,`${aMon(MESI_IT[d.getMonth()])} ${d.getFullYear()}`)}
+    else if(has(/\b(al|ogni|a) mese\b/)){const dt=new Date(Y0,M0-13,1),e=new Date(Y0,M0-1,0);per(dISO(dt),dISO(e),'negli ultimi 12 mesi');perMonth=true}   // «quanto mi costa al mese»: media dei 12 mesi completi
     else if(has(/\b(questo mese|mese corrente|mese)\b/))per(`${Y0}-${pad(M0)}-01`,today,'questo mese');
     else if(has(/\b(anno scorso|scorso anno)\b/))per(`${Y0-1}-01-01`,`${Y0-1}-12-31`,'l\u2019anno scorso');
     else if(has(/\b(quest anno|questo anno|anno)\b/))per(`${Y0}-01-01`,today,'quest\u2019anno');
     else if(has(/\b(sempre|da sempre|in tutto)\b/))structured=true;
   }
   const kind=has(/\brisparmi/)?'save':has(/\b(entrat|guadagn|incass|ricevut|stipend)/)?'inc':'exp';
-  const op=has(/\bquante volte|\bquanti |\bquante (spese|volte)|\bnumero\b/)?'count':has(/\b(media|mediamente|in media)\b/)?'avg':has(/\b(piu car|piu alt|massim|piu grand|spesa maggiore|piu costos)/)?'max':has(/\b(dove|in cosa|per cosa|categori|di piu)\b/)?'top':'sum';
+  const op=perMonth?'avg':has(/\bquante volte|\bquanti |\bquante (spese|volte)|\bnumero\b/)?'count':has(/\b(media|mediamente|in media)\b/)?'avg':has(/\b(piu car|piu alt|massim|piu grand|spesa maggiore|piu costos)/)?'max':has(/\b(dove|in cosa|per cosa|categori|di piu)\b/)?'top':'sum';
   // Categorie: per nome (anche al singolare/plurale) o per parole chiave note (benzina → Carburante)
   const content=W.filter(w=>w.length>=3&&!ASK_STOP.has(w)&&!/^\d+$/.test(w));
   const cats=new Set(),used=new Set();
-  const stem=w=>w.slice(0,Math.max(4,w.length-2));
+  const stem=w=>w.slice(0,Math.max(5,w.length-2));   // «bollette» non deve prendere anche «Bollo»
   for(const c of state.cats){const toks=nrm(c).split(' ').filter(t=>t.length>=3);
     for(const w of content)if(toks.some(t=>t===w||(w.length>=4&&t.length>=4&&(t.startsWith(stem(w))||w.startsWith(stem(t))))))if(cats.add(c))used.add(w)}
   // parole chiave (benzina → Carburante), ma solo se non sono nomi presenti nelle note (es. "Amazon" resta testo da cercare)
@@ -4678,7 +4761,12 @@ const SMART_HINTS=[
   [/\b(tim|telecom|vodafone|windtre|wind|iliad|fastweb|ho mobile|kena|very mobile|postemobile|tiscali|eolo)\b/i,/telefon|internet|cellular|bollett/i],
   [/\b(italgas|metano)\b/i,/^gas$|bollett|utenz/i],[/\b(acquedotto|gruppo cap|smat|abbanoa|publiacqua)\b/i,/^acqua$|bollett|utenz/i],[/\b(condominio|amministratore)\b/i,/condomin|bollett/i],
   [/\b(enel|hera|a2a|iren|acea|edison|plenitude|sorgenia|engie|illumia|bolletta|tari)\b/i,/^luce$|bollett|utenz|gas/i],
-  [/\b(amazon|zalando|shein|ikea|decathlon|h&m|zara|primark|ovs|leroy merlin|brico|ebay|aliexpress|temu)/i,/shopping|acquist|abbigl|vestit|extra|casa/i],
+  [/\b(ikea|leroy merlin|brico|maisons du monde|jysk|mondo convenienza|divano|mobili)/i,/casa|arred|mobil/i],
+  [/\bdecathlon/i,/sport|palestr|abbigl/i],
+  [/\bspesa\b/i,/supermerc|aliment|spesa/i],
+  [/\b(cena|pranzo|pizza|aperitivo|apericena)\b/i,/ristor|pizz|cena|pranz|fuori/i],
+  [/\bluce\b/i,/^luce$|elettric|bollett|utenz/i],
+  [/\b(amazon|zalando|shein|h&m|zara|primark|ovs|ebay|aliexpress|temu)/i,/shopping|acquist|abbigl|vestit|extra|casa/i],
   [/\b(mediaworld|unieuro|euronics|expert|trony|comet)\b/i,/elettr|tecnolog|casa/i],
   [/\b(affitto|canone locazione|locazione)/i,/affitt/i],
   [/\bmutuo/i,/mutuo/i],
@@ -4694,8 +4782,23 @@ let learnIdx=null,learnArr=null,learnN=0,learnStale=false,learnT=0,nrmCache=new 
 let srchCache=new WeakMap();
 // cache per movimento, valida finché il movimento non cambia (ogni modifica aggiorna e.u): dopo un'aggiunta non si ricalcolano gli altri 10.000
 const searchText=e=>{const c=srchCache.get(e);if(c&&c.u===e.u)return c.v;let v;{v=`${e.date} ${itDate(e.date)} ${(e.category||'').toLowerCase()} ${e.note.toLowerCase()} ${numIn(e.amount)}${e.tag?' #'+e.tag.toLowerCase():''}${e.split?' '+e.split.person.toLowerCase():''}`;srchCache.set(e,{u:e.u,v})}return v};
-let warmT=0;function warmSearch(){if(warmT)return;const go=()=>{for(const e of state.expenses)searchText(e);for(const e of state.incomes)searchText(e);ensureIdx();for(const e of state.expenses)nrmNote(e);askNotes??=state.expenses.map(e=>nrmNote(e)).join(' | ');warmT=0};
-  warmT=1;(window.requestIdleCallback||setTimeout)(go,{timeout:2000})}
+/* Preparazione della ricerca a pezzetti, solo quando il telefono è libero: con archivi grandi non blocca più i tocchi
+   (prima: tutto in un colpo, oltre mezzo secondo con 30 anni di dati su un telefono lento) */
+let warmT=0;function warmSearch(){if(warmT)return;warmT=1;
+  const idle=window.requestIdleCallback||(f=>setTimeout(()=>f({timeRemaining:()=>8,didTimeout:false}),30));
+  const E=state.expenses,I=state.incomes;let i=0,phase=0;
+  const step=dl=>{
+    if(state.expenses!==E){warmT=0;return}   // dati sostituiti nel frattempo: si ricomincia alla prossima apertura
+    while(dl.timeRemaining()>2||dl.didTimeout){
+      if(phase===0){const end=Math.min(E.length,i+400);for(;i<end;i++){searchText(E[i]);nrmNote(E[i])}if(i>=E.length){phase=1;i=0}}
+      else if(phase===1){for(const e of I)searchText(e);phase=2}
+      else if(phase===2){ensureIdx();phase=3}
+      else{askNotes??=E.map(e=>nrmNote(e)).join(' | ');warmT=0;return}
+      if(dl.didTimeout)break;
+    }
+    idle(step,{timeout:2000});
+  };
+  idle(step,{timeout:2000})}
 const nrmNote=e=>{const c=nrmCache.get(e);if(c&&c.u===e.u)return c.v;const v=nrm(e.note+' '+(e.category||''));nrmCache.set(e,{u:e.u,v});return v};
 function learnLater(){if(learnT)return;learnT=1;(window.requestIdleCallback||setTimeout)(()=>{learnT=0;if(learnStale&&learnIdx){learnIdx=null;learnCats()}},{timeout:1500})}
 const learnAdd=(idx,e)=>{if(!e.note)return;for(const w of new Set(words(e.note))){let mp=idx.get(w);if(!mp)idx.set(w,mp={});mp[e.category]=(mp[e.category]||0)+1}};
@@ -4723,14 +4826,17 @@ function suggestCat(text){
   for(const[re,cn]of SMART_HINTS)if(re.test(text)){for(const alt of cn.source.split('|')){const r2=new RegExp(alt,'i'),c=state.cats.find(x=>r2.test(x));if(c)return c}}
   return'';
 }
-let catTouched=false,suggT=0;
+let catTouched=false,suggT=0;const suggMem={};
 $('aCat').addEventListener('change',()=>{catTouched=true});
 $('aNote').addEventListener('input',()=>{clearTimeout(suggT);suggT=setTimeout(()=>{
   if(catTouched||addKind!=='exp')return;
   const c=suggestCat($('aNote').value);
-  if(c&&c!==$('aCat').value){$('aCat').value=c;$('aCat').dataset.prev=c;$('aCat').classList.add('sugg');setTimeout(()=>$('aCat').classList.remove('sugg'),1200)}
+  if(!c&&suggMem.from&&$('aCat').value===suggMem.to&&state.cats.includes(suggMem.from)){$('aCat').value=suggMem.from;$('aCat').dataset.prev=suggMem.from;suggMem.from=suggMem.to=null;try{renderCatPick();updAddBtn()}catch{}return}   // «Bar…biere»: il suggerimento sbagliato non resta
+  if(c&&c!==$('aCat').value){if(!suggMem.from)suggMem.from=$('aCat').value;suggMem.to=c;$('aCat').value=c;$('aCat').dataset.prev=c;$('aCat').classList.add('sugg');setTimeout(()=>$('aCat').classList.remove('sugg'),1200)}
 },250)});
-$('btnAdd').addEventListener('click',()=>setTimeout(()=>{if(!$('aNote').value)catTouched=false},0));
+$('btnAdd').addEventListener('click',()=>setTimeout(()=>{if(!$('aNote').value){catTouched=false;suggMem.from=suggMem.to=null}},0));
+$('rNote').addEventListener('input',()=>{if($('rCat').value&&$('rCat').dataset.touched)return;const c=guessCategory($('rNote').value)||suggestCat($('rNote').value);if(c)$('rCat').value=c});
+$('rCat').addEventListener('change',()=>{$('rCat').dataset.touched=1});
 
 // ---------- Importazione dalla banca ----------
 async function unzipText(buf,want){
@@ -5340,7 +5446,9 @@ function doImport(){
     if(t.upd){const e=state.expenses.find(x=>x.id===t.upd);if(e){updPrev.push({...e});e.amount=t.amount;if(t.note)e.note=t.note;e.u=now();nu++;continue}}
     let id=t.id;while(have.has(id))id=t.id+'_'+Math.random().toString(36).slice(2,6);have.add(id);
     if(t.kind==='exp'){const o={id,date:t.date,amount:t.amount,category:state.cats.includes(t.cat)?t.cat:(state.cats.includes('Altro')?'Altro':state.cats[0]),note:t.note,u:now(),src};if(t.tag)o.tag=t.tag;state.expenses.push(o);added.push(id);ne++}
-    else if(t.sal&&(t.replace||!state.salary[t.date.slice(0,7)])){const k=t.date.slice(0,7);if(!(k in salPrev))salPrev[k]=state.salary[k]||0;state.salary[k]=t.amount;stamp('salary',k);ns++}
+    // due stipendi nello stesso mese (es. tredicesima): il secondo si somma, non cancella il primo
+    else if(t.sal&&(t.date.slice(0,7) in salPrev)){const k=t.date.slice(0,7);state.salary[k]=round2((state.salary[k]||0)+t.amount);stamp('salary',k);ns++}
+    else if(t.sal&&(t.replace||!state.salary[t.date.slice(0,7)])){const k=t.date.slice(0,7);salPrev[k]=state.salary[k]||0;state.salary[k]=t.amount;stamp('salary',k);ns++}
     else if(!t.sal){state.incomes.push({id,date:t.date,amount:t.amount,note:t.note,u:now(),src});added.push(id);ni++}
   }
   // budget del file
@@ -5556,7 +5664,20 @@ let gWk=null;   // ultima misura valida: evita di forzare l'impaginazione a ogni
 function gMeasure(){const k=innerWidth+'|'+document.documentElement.clientWidth+'|'+document.body.classList.contains('arrange');if(gWk&&gWk.k===k){gWc=new Map(gWk.m);return}
   gWc=new Map();let real=true;for(const id of ['gStoryFig','gCum','gIO','gSave','gStack','gWeek']){const el=$(id);if(!el)continue;const cw=el.clientWidth;if(!cw)real=false;gWc.set(id,Math.max(260,Math.round(cw||(el.parentNode&&el.parentNode.clientWidth-40)||640)))}
   if(real)gWk={k,m:new Map(gWc)}}
-const gEmpty=(id,t)=>{$(id).innerHTML=`<div class="empty">${t}</div>`};
+const gEmpty=(id,t)=>{$(id).innerHTML=`<div class="empty">${t}</div>`;gTable(id,null)};
+/* I numeri di ogni grafico anche in tabella, sotto il grafico: si leggono da tastiera e con il lettore di schermo.
+   rows: [[etichetta, mese YYYY-MM o null, ...valori]] — un mese diventa un pulsante che apre quel mese nella Home */
+function gTable(id,head,rows){
+  const ch=$(id);if(!ch)return;let d=ch.nextElementSibling?.classList.contains('gData')?ch.nextElementSibling:null;
+  if(!head){if(d)d.hidden=true;return}
+  if(!d){d=document.createElement('details');d.className='gData';d.innerHTML='<summary>Vedi i numeri in tabella</summary><div class="tableWrap"></div>';ch.after(d)}
+  d.hidden=false;const tid=id+'Tbl';ch.querySelector('svg')?.setAttribute('aria-describedby',tid);
+  const cell=v=>typeof v==='number'?`<td class="num">${euro(v)}</td>`:`<td>${esc(String(v??''))}</td>`;
+  const html=`<table id="${tid}" class="num"><thead><tr>${head.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(([lb,k,...v])=>`<tr><th scope="row">${k?`<button type="button" class="linkBtn" data-gmonth="${k}">${esc(lb)}</button>`:esc(lb)}</th>${v.map(cell).join('')}</tr>`).join('')}</tbody></table>`;
+  if(d.open)d.lastElementChild.innerHTML=html;else{d.dataset.pending=1;d._html=html}
+}
+document.addEventListener('toggle',ev=>{const d=ev.target;if(d.classList?.contains('gData')&&d.open&&d._html){d.lastElementChild.innerHTML=d._html;d._html=null}},true);
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-gmonth]');if(b){setSel(b.dataset.gmonth+'-01');show('dash')}});
 function gDonut(P,cats,spent){
   const ent=Object.entries(cats).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]);
   if(!ent.length){gEmpty('gDonut','Nessuna spesa in questo periodo.');$('gDonutLeg').innerHTML='';return}
@@ -5628,6 +5749,7 @@ function gAvgLeg(id,items){
     +`<span class="gAvgN">${it.every(a=>a.n===n)?`media di ${n} ${n===1?'mese':'mesi'}`:it.map(a=>`${a.label.replace(/^Media /,'')} su ${a.n} ${a.n===1?'mese':'mesi'}`).join(', ')}${skip?', mese in corso escluso':''}</span>`;
 }
 function gBars(id,P,H,valsFn,cols,tipFn,opts={}){
+  try{if(opts.names)gTable(id,['Mese',...opts.names],P.trend.map(([Y,M])=>[`${MONTHS[M-1]} ${Y}`,ym(Y,M),...valsFn(Y,M)]))}catch(err){logError(err,'tabella grafico')}
   const W=gW(id),L=44,top=10,bottom=22,n=P.trend.length,vals=P.trend.map(([Y,M])=>valsFn(Y,M));
   const avs=(opts.avg||[]).filter(a=>a&&a.v!=null),all=[...vals.flat(),...avs.map(a=>a.v)],hi=gNice(Math.max(0,...all)),lo=Math.min(0,...all)<0?-gNice(-Math.min(...all)):0;
   if(!all.some(v=>v)){gEmpty(id,opts.empty||'Nessun dato in questo periodo.');return}
@@ -5649,13 +5771,13 @@ function gIO(P){
   const ai=gAvgOf(P,gInc),ae=gAvgOf(P,(Y,M)=>totalMonth(Y,M));
   gAvgLeg('gIOAvg',[ai&&{...ai,label:'Media entrate',cls:'inc'},ae&&{...ae,label:'Media spese',cls:'exp'}]);
   gBars('gIO',P,220,(Y,M)=>[gInc(Y,M),totalMonth(Y,M)],['var(--pos)','var(--accent)'],
-    (Y,M,v)=>gTipAttr(`${MONTHS[M-1]} ${Y}`,[['var(--pos)','Entrate: '+euro(v[0])],['var(--accent)','Spese: '+euro(v[1])],...(v[0]?[['transparent','Rimasto: '+euro(v[0]-v[1])]]:[])]),{avg:[ai&&{...ai,cls:'inc'},ae&&{...ae,cls:'exp'}]});
+    (Y,M,v)=>gTipAttr(`${MONTHS[M-1]} ${Y}`,[['var(--pos)','Entrate: '+euro(v[0])],['var(--accent)','Spese: '+euro(v[1])],...(v[0]?[['transparent','Rimasto: '+euro(v[0]-v[1])]]:[])]),{avg:[ai&&{...ai,cls:'inc'},ae&&{...ae,cls:'exp'}],names:['Entrate','Spese']});
 }
 function gSave(P){
   const sa=gAvgOf(P,(Y,M)=>gInc(Y,M)-totalMonth(Y,M),(Y,M)=>gInc(Y,M)>0);   // solo i mesi con entrate
   gAvgLeg('gSaveAvg',[sa&&{...sa,label:'Media',cls:''}]);
   gBars('gSave',P,190,(Y,M)=>{const i=gInc(Y,M);return[i?round2(i-totalMonth(Y,M)):0]},v=>v[0]<0||v<0?'var(--neg)':'var(--pos)',
-    (Y,M,v)=>gTipAttr(`${MONTHS[M-1]} ${Y}`,[[v[0]<0?'var(--neg)':'var(--pos)',gInc(Y,M)?(v[0]<0?'Speso oltre le entrate: ':'Risparmiato: ')+euro(Math.abs(v[0])):'Nessuna entrata inserita']]),{empty:'Inserisci lo stipendio o le entrate per vedere il risparmio.',avg:[sa]});
+    (Y,M,v)=>gTipAttr(`${MONTHS[M-1]} ${Y}`,[[v[0]<0?'var(--neg)':'var(--pos)',gInc(Y,M)?(v[0]<0?'Speso oltre le entrate: ':'Risparmiato: ')+euro(Math.abs(v[0])):'Nessuna entrata inserita']]),{empty:'Inserisci lo stipendio o le entrate per vedere il risparmio.',avg:[sa],names:['Risparmio']});
 }
 function gStack(P){
   const id='gStack',W=gW(id),H=240,L=44,top=10,bottom=22,n=P.trend.length;
@@ -5665,6 +5787,7 @@ function gStack(P){
   const keys=[...topC,...(Object.keys(tot).length>5?['__altre']:[])],col=c=>c==='__altre'?'var(--faint)':bucketColor(c),nm=c=>c==='__altre'?'Altre':c;
   const data=P.trend.map(([Y,M])=>{const o={};for(const e of expMonth(Y,M)){const k=bk(e.category),c=topC.includes(k)?k:'__altre';o[c]=(o[c]||0)+e.amount}return o});
   const sa=gAvgOf(P,(Y,M)=>totalMonth(Y,M));gAvgLeg('gStackAvg',[sa&&{...sa,label:'Media spese',cls:''}]);
+  gTable(id,['Mese',...keys.map(nm)],P.trend.map(([Y,M],i)=>[`${MONTHS[M-1]} ${Y}`,ym(Y,M),...keys.map(k=>round2(data[i][k]||0))]));
   const hi=gNice(Math.max(sa?sa.v:0,...data.map(o=>Object.values(o).reduce((a,b)=>a+b,0)))),ph=H-top-bottom,Yv=v=>top+ph*(1-v/hi),gw=(W-L)/n,bw=Math.max(6,Math.min(34,gw*.6));
   let svg='';for(let i=0;i<=4;i++){const v=hi*i/4,yy=gF(Yv(v));svg+=`<line class="grid${i?'':' zero'}" x1="${L}" x2="${W}" y1="${yy}" y2="${yy}"/><text x="${L-6}" y="${yy+4}" text-anchor="end">${gK(v)}</text>`}
   const curK=gPer==='m'?ym():'';
@@ -5686,6 +5809,7 @@ function gWeek(P){
   if(!avg.some(v=>v)){gEmpty(id,'Nessuna spesa variabile in questo periodo.');return}
   const hi=gNice(Math.max(...avg)),ph=H-top-bottom,Yv=v=>top+ph*(1-v/hi),gw=(W-L)/7,bw=Math.min(40,gw*.6),mx=avg.indexOf(Math.max(...avg));
   const DN=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'],DL=['lunedì','martedì','mercoledì','giovedì','venerdì','sabato','domenica'];
+  gTable(id,['Giorno','Spesa media'],avg.map((v,i)=>[cap(DL[i]),null,v]));
   let svg='';for(let i=0;i<=4;i++){const v=hi*i/4,yy=gF(Yv(v));svg+=`<line class="grid${i?'':' zero'}" x1="${L}" x2="${W}" y1="${yy}" y2="${yy}"/><text x="${L-6}" y="${yy+4}" text-anchor="end">${gK(v)}</text>`}
   avg.forEach((v,i)=>{const x=L+i*gw+(gw-bw)/2;
     svg+=`<path fill="var(--accent)" opacity="${i===mx?1:.55}" d="${gBar(x,Yv(0),bw,Yv(0)-Yv(v))}"/><text x="${gF(L+i*gw+gw/2)}" y="${H-5}" text-anchor="middle"${i===mx?' class="lbl"':''}>${DN[i]}</text>`;
@@ -6570,10 +6694,14 @@ function parseQuick(raw){
   if(!src)return null;
   const tk=src.split(' '),low=tk.map(t=>t.toLowerCase().replace(/[.,;:!?]+$/,'').replace(/[àá]/g,'a').replace(/[èé]/g,'e').replace(/[ìí]/g,'i').replace(/[òó]/g,'o').replace(/[ùú]/g,'u'));
   const used=new Set(),T=new Date();let date='';
-  const numAt=i=>{const w=low[i];if(w==null)return null;if(/^\d+(?:[.,]\d{1,2})?$/.test(w))return{v:parseNum(w),d:true};const n=wordNum(w);return n!=null?{v:n,d:false}:null};
+  const numAt=i=>{const w=low[i];if(w==null)return null;if(/^\d+(?:[.,]\d{1,2})?$/.test(w)||/^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(w))return{v:parseNum(w),d:true,dec:/[.,]\d{1,2}$/.test(w)};const n=wordNum(w);return n!=null?{v:n,d:false}:null};
   // data
   for(let i=0;i<low.length;i++){const w=low[i];
     if(w==='oggi'){date=todayStr();used.add(i)}
+    // «il 15»: giorno del mese in corso (o del mese scorso, se il 15 deve ancora venire)
+    else if(w==='il'&&/^\d{1,2}$/.test(low[i+1]||'')&&+low[i+1]>=1&&+low[i+1]<=31&&!/^(euro|eur|euri)$/.test(low[i+2]||'')&&!MESI_IT.includes(low[i+2]||'')){
+      let dd=new Date(T.getFullYear(),T.getMonth(),+low[i+1]);if(dd>T)dd=new Date(T.getFullYear(),T.getMonth()-1,+low[i+1]);
+      if(dd.getDate()===+low[i+1]){date=isoDate(dd);used.add(i);used.add(i+1)}}
     else if(w==='ieri'){date=isoDate(new Date(T.getFullYear(),T.getMonth(),T.getDate()-1));used.add(i);if(low[i-1]==="l'altro"||low[i-1]==='altro'){date=isoDate(new Date(T.getFullYear(),T.getMonth(),T.getDate()-2));used.add(i-1);if(low[i-2]==='l')used.add(i-2)}}
     else if(w==='altroieri'||w==="l'altroieri"||w==='avantieri'){date=isoDate(new Date(T.getFullYear(),T.getMonth(),T.getDate()-2));used.add(i)}
     else if(WEEK_IT.includes(w)){const back=(T.getDay()-WEEK_IT.indexOf(w)+7)%7;date=isoDate(new Date(T.getFullYear(),T.getMonth(),T.getDate()-back));used.add(i);if(['lunedi','martedi','mercoledi','giovedi','venerdi','sabato','domenica'].includes(w)&&['scorso','scorsa'].includes(low[i+1]))used.add(i+1)}
@@ -6595,7 +6723,7 @@ function parseQuick(raw){
     else if(/^cent/.test(low[j]||'')&&!euroMk){v=v/100;take.push(j)}
     if(!euroMk&&!n.d&&/^(un|una|uno)$/.test(low[i]))continue;  // "una pizza": non è un importo
     if(n.d&&/^\d{1,2}$/.test(low[i])&&low[i-1]==='il'&&!euroMk)continue;
-    cands.push({v:round2(v),take,score:(euroMk?2:0)+(n.d?1:0)});
+    cands.push({v:round2(v),take,score:(euroMk?2:0)+(n.d?1:0)+(n.dec?.5:0)});   // «2 caffè 2,40»: vince l'importo con i decimali
   }
   cands.sort((a,b)=>b.score-a.score);
   const best=cands[0];if(best)best.take.forEach(k=>used.add(k));
@@ -6628,6 +6756,7 @@ function applyQuick(text,force){
   const parts=[euro(q.amount),q.kind==='inc'?'entrata':q.cat||'',q.note,q.date&&q.date!==todayStr()?itDate(q.date):''].filter(Boolean);
   $('aQuickHint').textContent='✓ Ho capito: '+parts.join(' · ')+' — controlla e premi Aggiungi';$('aQuickHint').hidden=false;
   clearTimeout(applyQuick.t);applyQuick.t=setTimeout(()=>{$('aQuickHint').hidden=true},6000);
+  try{sizeAmt();renderCatPick();updAddBtn();renderFreq?.()}catch{}   // riquadri, pulsante e importo mostrano subito quello che ho capito
   return true;
 }
 // Dettatura con il microfono (dove il browser la offre: Chrome su Android e computer, Safari)
@@ -7250,7 +7379,8 @@ function renderStrip(){
     if(!fut){if(r<1.1)quiet++;else heavy++}
     const hh=fut?12:Math.max(5,Math.round(Math.min(v/mx,1)*46));
     const lbl=DF.format(new Date(ds+'T12:00:00'))+(fut?': giorno futuro':v?`: spese extra ${euro(v)}`:': nessuna spesa extra');
-    h+=`<button type="button" class="${lv}${fut?' fut':''}${ds===td?' t':''}" data-strip="${ds}" title="${esc(lbl)}" aria-label="${esc(lbl)}"><i style="height:${hh}px"></i></button>`;
+    const stop=ds===(td.slice(0,7)===`${y}-${pad(m)}`?td:`${y}-${pad(m)}-01`);
+    h+=`<button type="button" tabindex="${stop?0:-1}" class="${lv}${fut?' fut':''}${ds===td?' t':''}" data-strip="${ds}" title="${esc(lbl)}" aria-label="${esc(lbl)}"><i style="height:${hh}px"></i></button>`;
   }
   if(box._h!==h){box._h=h;box.innerHTML=h}
   box.setAttribute('aria-label',`Spese extra giorno per giorno: ${quiet} giorni tranquilli, ${heavy} giorni sopra il solito. Tocca un giorno per aprirlo nel calendario.`);
@@ -7258,6 +7388,10 @@ function renderStrip(){
   $('mAxT').textContent=cur?'oggi '+tday:'';$('mAxE').textContent=dim;
 }
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-strip]');if(!b)return;setSel(b.dataset.strip);show('cal')});
+// striscia dei giorni: una sola fermata col tasto Tab, poi frecce (Inizio/Fine per il primo e l'ultimo giorno)
+on('mStrip','keydown',ev=>{const bs=[...$('mStrip').querySelectorAll('button')],i=bs.indexOf(document.activeElement);if(i<0)return;
+  const j={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:bs.length-1}[ev.key];if(j==null)return;ev.preventDefault();const t=bs[Math.max(0,Math.min(bs.length-1,j))];
+  bs.forEach(b=>b.tabIndex=b===t?0:-1);t.focus()});
 
 // ---------- Pannello "Aggiungi" (si apre con il + al centro del menu) ----------
 // L'aggiunta rapida è la stessa di prima (scontrino, bolletta, voce, ricorrenze…): cambia solo dove compare.
@@ -7281,7 +7415,7 @@ function openAdd(date,noFocus){
   if(!catTouched&&!$('aNote').value.trim()&&addKind!=='inc'){const fx=/mutuo|affitt|rata|finanz|prestit|bollett|abbonam|assicur|acqua|luce|gas\b/i,full=c=>c+' '+(grpOf(c)?.name||''),c=recentCats()[0]||state.cats.find(c=>/supermerc|aliment|spesa/i.test(full(c))&&!fx.test(full(c)))||state.cats.find(c=>!fx.test(full(c)))||state.cats[0];
     if(c&&$('aCat').value!==c){$('aCat').value=c;$('aCat').dataset.prev=c;try{renderCatPick()}catch{}}}
   updAddBtn();
-  const sh=$('addSheet');sh.hidden=false;document.body.classList.add('addOpen');
+  const sh=$('addSheet');sh.hidden=false;document.body.classList.add('addOpen');sheetInert(true);
   if(!history.state?.sheet)try{history.pushState({sheet:1},'',location.hash)}catch{}   // Indietro chiude il pannello
   if(renderFreq.dirty)try{renderFreq()}catch{}
   requestAnimationFrame(()=>requestAnimationFrame(()=>sh.classList.add('open')));
@@ -7289,10 +7423,18 @@ function openAdd(date,noFocus){
   if(!noFocus)setTimeout(()=>$('aAmount').focus({preventScroll:true}),60);
 }
 window.addEventListener('popstate',()=>{if(addIsOpen()&&!history.state?.sheet)closeAdd()});
+// tabelle che scorrono di lato: raggiungibili da tastiera e con un nome per i lettori di schermo
+function a11yTables(root=document){for(const w of root.querySelectorAll('.tableWrap:not([role])')){const t=w.querySelector('table');
+  const nm=w.closest('details')?.previousElementSibling?.closest('.card,section')?.querySelector('h2,h3')?.textContent||w.closest('.card,section')?.querySelector('h2,h3')?.textContent||'Tabella';
+  w.setAttribute('role','region');w.tabIndex=0;w.setAttribute('aria-label',nm.trim()+' (tabella: scorri di lato)')}}
+new MutationObserver(()=>{clearTimeout(a11yTables.t);a11yTables.t=setTimeout(()=>a11yTables(),200)}).observe(document.body,{childList:true,subtree:true});
+// pannello aperto: quello che c'è dietro non si raggiunge (né col tasto Tab né coi lettori di schermo); restano attivi avvisi e finestre
+function sheetInert(on){for(const el of document.body.children){if(el.id==='addSheet'||el.tagName==='DIALOG'||el.tagName==='SCRIPT'||el.id==='toast'||el.hasAttribute('aria-live')||el.querySelector?.('dialog[open]'))continue;
+  if(on){if(!el.inert){el.inert=true;el.dataset.sheetInert=1}}else if(el.dataset.sheetInert){el.inert=false;delete el.dataset.sheetInert}}}
 function closeAdd(quiet){
   const sh=$('addSheet');if(sh.hidden)return;openAdd.closedAt=Date.now();
   if(history.state?.sheet){if(quiet)history.replaceState(null,'',location.hash);else{sh.dataset.closing=1;history.back()}}
-  sh.classList.remove('open');document.body.classList.remove('addOpen');
+  sh.classList.remove('open');document.body.classList.remove('addOpen');sheetInert(false);
   const done=()=>{if(!sh.classList.contains('open'))sh.hidden=true};
   if(quiet||matchMedia('(prefers-reduced-motion:reduce)').matches)done();else setTimeout(done,230);
   if(!quiet&&addRet?.isConnected&&addRet.focus)try{addRet.focus({preventScroll:true})}catch{}
@@ -7784,9 +7926,10 @@ function renderBudSum(){
   const box=$('bsList');if(!box)return;
   const nowD=new Date(),isCur=y===nowD.getFullYear()&&m===nowD.getMonth()+1;
   $('bsTitle').textContent='Budget di '+MONTHS[m-1].toLowerCase()+(y!==nowD.getFullYear()?' '+y:'');
-  const items=hasGroups()
-    ?sortedGroups().filter(g=>g.budget>0).map(g=>({nm:g.name,ic:groupIcon(g),col:groupColor(g),b:g.budget,v:groupSpent(g),f:groupForecast(g)}))
-    :Object.entries(state.budgets).filter(([c,b])=>b>0&&state.cats.includes(c)).map(([c,b])=>({nm:c,ic:catIcon(c),col:catColor(c),b,v:catMonth(c),f:catForecast(c)}));
+  // macrocategorie con budget, più i budget di categoria che non stanno in una di esse (altrimenti un budget superato sparirebbe)
+  const gB=hasGroups()?sortedGroups().filter(g=>g.budget>0):[],inG=new Set(gB.flatMap(g=>groupCats(g.id)));
+  const items=[...gB.map(g=>({nm:g.name,ic:groupIcon(g),col:groupColor(g),b:g.budget,v:groupSpent(g),f:groupForecast(g)})),
+    ...Object.entries(state.budgets).filter(([c,b])=>b>0&&state.cats.includes(c)&&!inG.has(c)).map(([c,b])=>({nm:c,ic:catIcon(c),col:catColor(c),b,v:catMonth(c),f:catForecast(c)}))];
   if(!items.length){box.innerHTML=`<div class="empty">Non hai ancora budget mensili. <button class="small" id="bsFirst">Imposta un budget</button></div>`;return}
   box.innerHTML=items.map(x=>{
     const p=x.v/x.b,f=isCur?x.f:null,proj=f?.proj??null,over=x.v>x.b,risk=!over&&!!f?.overDay;

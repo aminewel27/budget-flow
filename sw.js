@@ -23,6 +23,8 @@ async function refreshPage(url, strict) {
   const res = await fetch(appKey(url), { cache: 'no-cache' });   // "no-cache": se non è cambiata la risposta è minima
   if (!res.ok) { if (strict) throw new Error('pagina non disponibile'); return res; }
   const c = await caches.open(APP), html = await res.clone().text(), js = appJs(html);
+  // solo la pagina vera dell'app: una pagina di accesso al Wi-Fi o un errore del server non deve mai prendere il suo posto
+  if (!(js || html.includes('APP_VERSION=')) || res.redirected || !/text\/html/.test(res.headers.get('content-type') || '')) { if (strict) throw new Error('pagina non valida'); return res; }
   if (js) {                                                       // prima il codice, poi la pagina che lo usa
     const jsUrl = new URL(js, appKey(url)).href;
     if (!(await c.match(jsUrl))) {

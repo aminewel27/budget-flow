@@ -1,14 +1,14 @@
 {
-  "version": "2026.12.59",
+  "version": "2026.12.60",
   "date": "25/12/2026",
   "notes": [
-    "Dati più al sicuro: un salvataggio non riuscito non fa più perdere le modifiche successive; due schede aperte uniscono le modifiche invece di sovrascriverle",
-    "Le spese di esempio si riconoscono con certezza: un archivio vero non viene mai cancellato per errore",
-    "Backup vecchi: date come «5/3/2019» e importi come «12,50» ora vengono recuperati; date impossibili scartate",
-    "Tasto Indietro del telefono: chiude il pannello «Aggiungi» e dalle schede torna alla Home",
-    "Avvisi più precisi: bollette stagionali non più segnalate come anomale, niente budget suggeriti per tasse o spese una tantum, niente allarmi per un solo pagamento grande",
-    "Grafici più leggibili: colori diversi per ogni categoria, confronto anni leggibile sul telefono, legenda della torta con i nomi",
-    "Accessibilità: tastiera, contrasto, «Salta al contenuto», avvisi che restano visibili mentre li usi",
-    "Codice QR scaricato con controllo di integrità; il PIN spiegato meglio"
+    "Dati ancora più al sicuro: due schede aperte non perdono mai le modifiche, un salvataggio non riuscito viene ritentato da solo",
+    "Importare un backup o svuotare tutto si può annullare per 7 giorni con «Ripristina i dati di prima»; l'app avvisa prima se alcune righe del backup non sono leggibili",
+    "Corretto: modificando una spesa con una categoria non più in elenco, la categoria non si cancella più",
+    "Aggiunta più comoda sul telefono: tastierino sempre tutto visibile, categorie in una riga che scorre",
+    "Frasi veloci più furbe: «1.250 euro», «2 caffè 2,40», «il 15», «bolletta gas»; Movimenti con le spese future in alto («In programma»)",
+    "Avvisi più giusti: niente falsi abbonamenti (un iPhone non lo è), niente consigli di abbassare il budget bollette prima dell'inverno, niente previsioni assurde a inizio mese",
+    "Domande in italiano capite meglio: «quanto costa Netflix», «regali a Natale», «quanto mi costa la palestra al mese»",
+    "Accessibilità: tabelle dei numeri sotto i grafici, testo grande senza tagli, colori dei grafici ben visibili nel tema chiaro, tastiera e lettori di schermo"
   ]
 }
