@@ -28,7 +28,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.63';
+const APP_VERSION='2026.12.64';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -185,6 +185,9 @@ const PREF_OK={accent2:v=>v===''||HEX_RE.test(v),bg:v=>['plain','tint','dots','g
 const LOCAL_DEF={theme:'auto',scale:'1',density:'comfort',motion:'on',nav:'labels',start:'dash',keys:'off'};
 const pref=k=>state?.prefs?.[k]||PREF_DEF[k];
 const lpref=k=>local[k]||LOCAL_DEF[k];
+/* Nome di categoria accettabile nei dati: al massimo 80 caratteri, non vuoto o fatto di soli spazi, non «__proto__»
+   (si usa in normalize e in adoptCats, così una categoria riadottata ha sempre lo stesso nome che avrà dopo la ricarica) */
+function cleanCat(c){const s=String(c??'').slice(0,80);return s.trim()&&s!=='__proto__'?s:'Altro'}
 function normalize(src){
   const s=src&&typeof src==='object'?{...src}:{};
   const num=v=>Number.isFinite(+v)?+v:0;
@@ -206,7 +209,7 @@ function normalize(src){
   for(const k of['expenses','incomes'])if(Array.isArray(s[k])&&s[k].some(e=>e&&(typeof e.amount==='string'||e.amount==null||!DATE_RE.test(e.date))))s[k]=s[k].map(e=>e&&typeof e==='object'?{...e,date:fixD(e.date),amount:fixA(e.amount)}:e);
   if(s.salary&&typeof s.salary==='object'&&Object.keys(s.salary).some(k=>!YM_RE.test(k)||typeof s.salary[k]==='string'))s.salary=Object.fromEntries(Object.entries(s.salary).map(([k,v])=>[k.replace(/^(\d{4})-(\d)$/,'$1-0$2'),fixA(v)]));
   const expenses=list(s.expenses,({rec,receipt:rc,tag,acc,split,...e})=>DATE_RE.test(e.date)&&Number.isFinite(+e.amount)
-    ?{...e,id:uid(e.id),date:fixDay(e.date),amount:round2(+e.amount),category:String(e.category||'Altro').slice(0,80),note:String(e.note||'').slice(0,2000),u:num(e.u),
+    ?{...e,id:uid(e.id),date:fixDay(e.date),amount:round2(+e.amount),category:cleanCat(e.category),note:String(e.note||'').slice(0,2000),u:num(e.u),
       ...(rec?{rec:String(rec)}:{}),...receipt(rc),...extras({tag,acc,split})}:null);
   const incomes=list(s.incomes,({tag,acc,split,...e})=>DATE_RE.test(e.date)&&+e.amount>0
     ?{...e,id:uid(e.id),date:fixDay(e.date),amount:round2(+e.amount),note:String(e.note||''),u:num(e.u),...extras({tag,acc})}:null);
@@ -224,7 +227,7 @@ function normalize(src){
     ?{...d,id:uid(d.id),title:String(d.title).replace(/\s+/g,' ').trim().slice(0,60),type:DOC_T[d.type]?d.type:'altro',date:DATE_RE.test(d.date)?d.date:'',
       expiry:DATE_RE.test(d.expiry)?d.expiry:'',exp:d.exp?String(d.exp):'',note:String(d.note||'').slice(0,200),u:num(d.u),...docFile(file)}:null);
   const recurring=list(s.recurring,r=>+r.amount>0&&YM_RE.test(r.start)
-    ?{...r,id:uid(r.id),day:Math.min(31,Math.max(1,parseInt(r.day)||1)),amount:round2(+r.amount),category:String(r.category||'Altro'),
+    ?{...r,id:uid(r.id),day:Math.min(31,Math.max(1,parseInt(r.day)||1)),amount:round2(+r.amount),category:cleanCat(r.category),
       note:String(r.note||''),start:r.start,end:YM_RE.test(r.end)?r.end:'',u:num(r.u)}:null);
   // mutui e prestiti: dati del contratto + anticipi e cambi di tasso (k = numero della rata)
   const lTan=v=>Math.min(30,Math.max(0,Math.round((+v||0)*1000)/1000));
@@ -258,7 +261,7 @@ function normalize(src){
     }
   // Le categorie predefinite si aggiungono solo ai dati nuovi: così quelle eliminate non ricompaiono
   const cats=[...new Set([...(Array.isArray(s.cats)?s.cats.map(String):INIT_CATS),
-    ...expenses.map(e=>e.category),...recurring.map(r=>r.category),...Object.keys(budgets)])].filter(Boolean);
+    ...expenses.map(e=>e.category),...recurring.map(r=>r.category),...Object.keys(budgets)])].filter(c=>c&&cleanCat(c)===c);   // niente nomi vuoti, di soli spazi, oltre 80 caratteri o «__proto__»
   const meta=s.meta&&typeof s.meta==='object'?{...s.meta}:{};
   meta.okIds=Array.isArray(meta.okIds)?meta.okIds.map(String):[];
   const prefs={};
@@ -401,6 +404,8 @@ function replaceAll(src){
   }
   for(const k of['salary','budgets','payslips','prefs','catStyle','catGroup'])
     for(const key of new Set([...Object.keys(state[k]),...Object.keys(imp[k])]))imp.stamps[k+':'+key]=t;
+  // le categorie del backup ricevono il timbro: senza, una lapide più vecchia le farebbe sparire alla prima sincronizzazione
+  for(const c of imp.cats)imp.stamps['cats:'+c]=t;
   for(const[id,v]of Object.entries(state.tomb))if(!(id in imp.tomb))imp.tomb[id]=v;
   imp.meta={...state.meta,okIds:imp.meta.okIds};
   state=imp;idxValid=false;
@@ -465,6 +470,30 @@ function buildIndex(){
   if(idxAppend&&state.expenses.length===idxAppend.n+1&&state.expenses[idxAppend.n]?.id===idxAppend.id&&learnArr===state.expenses&&state.expenses.length>=learnN){if(askNotes!=null)for(let i=idxAppend.n;i<state.expenses.length;i++)askNotes+=' | '+nrmNote(state.expenses[i])}
   else{learnStale=true;if(learnIdx)learnLater();askNotes=null}
   idxAppend=null;hrGen++;fixedMemo=null;
+  adoptCats();
+}
+/* Categorie usate da spese o ricorrenti ma assenti dall'elenco (spese vecchie, importate, arrivate dalla sincronizzazione):
+   prima contavano nel loro gruppo nei grafici ma non comparivano tra le sottocategorie, quindi non si potevano spostare.
+   Tornano nell'elenco ANCHE se hanno la lapide «cat:nome»: eliminare una categoria obbliga a spostarne le spese,
+   quindi se dopo l'eliminazione qualcosa la usa ancora è arrivato da un altro dispositivo o da un backup, e quei soldi
+   contano già nei totali: devono potersi vedere e spostare. È la stessa regola di normalize (ricarica) e di mergeStates.
+   Una categoria eliminata e non più usata resta eliminata. */
+function adoptCats(){
+  const have=new Set(state.cats),add=[];
+  // nomi non validi rimasti nei dati della sessione: si sistemano come farebbe normalize alla prossima apertura
+  const fix=x=>{const c=cleanCat(x.category);if(c!==x.category){catCount.set(x.category,(catCount.get(x.category)||1)-1);x.category=c;catCount.set(c,(catCount.get(c)||0)+1)}};
+  for(const[c,n]of[...catCount])if(n>0&&cleanCat(c)!==c)for(const e of state.expenses)if(e.category===c)fix(e);
+  for(const r of state.recurring)if(cleanCat(r.category)!==r.category)r.category=cleanCat(r.category);
+  const chk=c=>{if(typeof c==='string'&&!have.has(c)){have.add(c);add.push(c)}};
+  for(const[c,n]of catCount)if(n>0)chk(c);
+  for(const r of state.recurring)chk(r.category);
+  if(!add.length)return;
+  for(const c of add)stamp('cats',c);
+  state.cats=[...state.cats,...add].sort((a,b)=>a.localeCompare(b,'it'));   // array nuovo: un ciclo in corso su state.cats non salta elementi
+  adoptCats.n=(adoptCats.n||0)+add.length;
+  // avviso una volta sola per ogni categoria ripresa (dopo il disegno: buildIndex gira durante il render)
+  const L=add.slice(0,3).map(c=>`«${c}»`).join(', ')+(add.length>3?` e altre ${add.length-3}`:'');
+  setTimeout(()=>toast(`${add.length===1?'Categoria tornata':'Categorie tornate'} nell’elenco: ${L}. Hanno ancora spese: puoi spostarle in Piani`,{label:'Piani',fn:()=>show('budget')}),0);
 }
 /* Spese fisse anche se inserite a mano ogni mese (mutuo, affitto, palestra…): una categoria è "fissa" se negli
    ultimi 3 mesi completi è stata pagata al massimo una volta al mese, in almeno 2 mesi, sempre con lo stesso
@@ -890,8 +919,11 @@ function renderYearCompare(){
 // formattatori di data creati una volta sola: crearli a ogni riga è lento
 const DF_DAY=new Intl.DateTimeFormat('it-IT',{weekday:'short',day:'numeric',month:'short',year:'numeric'}),DF_MOVD=new Intl.DateTimeFormat('it-IT',{weekday:'long',day:'numeric',month:'long'}),DF_UP=new Intl.DateTimeFormat('it-IT',{weekday:'long',day:'numeric',month:'short'});
 const MOV_PAGE=150;let movLimit=MOV_PAGE;
+// periodo della barra toccata in Analisi: vale solo finché resta lo stesso filtro e non si cerca nulla
+let movRange=null;
 function renderMoves(){
   const q=$('search').value.toLowerCase().trim(), fc=$('fCat').value, global=q||fc;
+  const rg=movRange&&!q&&movRange.fc===fc?movRange:null;if(!rg)movRange=null;
   $('movNav').hidden=!!global;$('movMonth').textContent=cap(new Date(y,m-1,1).toLocaleDateString('it-IT',{month:'long',year:'numeric'}));
   const ask=q&&!fc?parseAsk(q):null;
   if(!q)warmSearch();
@@ -901,15 +933,16 @@ function renderMoves(){
   let exp,inc;
   if(ask)({exp,inc}=renderAsk(ask));
   else{const inG=fc.startsWith('g:')?new Set(groupCats(fc.slice(2))):null;
-    exp=fc===ONLY_INC?[]:(global?state.expenses:expMonth()).filter(e=>(!fc||(inG?inG.has(e.category):e.category===fc))&&match(e));
+    exp=fc===ONLY_INC?[]:(global?state.expenses:expMonth()).filter(e=>(!fc||(inG?inG.has(e.category):e.category===fc))&&match(e)&&(!rg||(e.date>=rg.from&&e.date<=rg.to)));
     inc=fc&&fc!==ONLY_INC?[]:(global?state.incomes:incMonth()).filter(match)}
   // prima quello che è «in programma» (date future, dalla più vicina), poi i movimenti già fatti (dal più recente)
   const tdM=todayStr(),arr=[...inc.map(e=>({e,inc:true})),...exp.map(e=>({e,inc:false}))].sort((a,b)=>{const fa=a.e.date>tdM,fb=b.e.date>tdM;return fa!==fb?(fa?-1:1):fa?byDateDesc(b.e,a.e):byDateDesc(a.e,b.e)});
   const futN=arr.findIndex(x=>x.e.date<=tdM),nFut=futN<0?arr.length:futN,futExp=round2(arr.slice(0,nFut).reduce((a,x)=>x.inc?a:a+x.e.amount,0));
   movIds=arr.map(x=>x.e.id);
-  $('movSummary').textContent=(ask?'Movimenti trovati: ':global?'Ricerca in tutto l’archivio: ':MONTHS[m-1]+' '+y+': ')
+  $('movSummary').textContent=(ask?'Movimenti trovati: ':rg?rg.label+': ':global?'Ricerca in tutto l’archivio: ':MONTHS[m-1]+' '+y+': ')
     +arr.length+(arr.length===1?' movimento':' movimenti')+' · spese '+euro(sum(exp))+(futExp>0?` (di cui ${euro(futExp)} in programma)`:'')+(inc.length?' · entrate '+euro(sum(inc)):'');
-  if(!arr.length){$('moves').innerHTML='<div class="empty">Nessun movimento trovato.</div>';return}
+  const rgBtn=rg?`<button type="button" class="ghost small" data-mov-all style="margin:0 2px 8px">Mostra tutto l’archivio</button>`:'';
+  if(!arr.length){$('moves').innerHTML=rgBtn+'<div class="empty">Nessun movimento trovato.</div>';return}
   const tagHead=q.startsWith('#')&&q.length>1?tagSummaryHtml(q,exp):'';
   const sub=new Map(),subI=new Map(),yNow=todayStr().slice(0,4);for(const{e,inc:i}of arr){const M=i?subI:sub;M.set(e.date,(M.get(e.date)||0)+e.amount)}
   let html='',curDay='';
@@ -929,7 +962,7 @@ function renderMoves(){
   });
   // Si mostrano 150 voci alla volta: anche con anni di dati la pagina resta leggera
   {const lim=movLimit+(futFold?nFut:0);if(arr.length>lim)html+=`<button class="more" data-more="1">Mostra altri ${Math.min(MOV_PAGE,arr.length-lim)} · ne restano ${arr.length-lim}</button>`}
-  $('moves').innerHTML=tagHead+html;
+  $('moves').innerHTML=rgBtn+tagHead+html;
 }
 
 const fmtMB=b=>b>=1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(b/1024))+' KB';
@@ -1084,7 +1117,10 @@ function handleCatSelect(el){
   el.value=c||el.dataset.prev||state.cats[0];el.dataset.prev=el.value;
 }
 // ---------- Gestione categorie ----------
-const sameCat=(a,b)=>a.localeCompare(b,'it',{sensitivity:'base'})===0;
+/* Stesso confronto di localeCompare(b,'it',{sensitivity:'base'}), ma con le regole preparate una volta sola:
+   localeCompare con opzioni le ricostruisce a ogni chiamata ed è ~50 volte più lento (bucketOf lo chiama per ogni spesa) */
+const CAT_COLL=new Intl.Collator('it',{sensitivity:'base'});
+const sameCat=(a,b)=>CAT_COLL.compare(a,b)===0;
 function validCatName(name,except){
   name=String(name||'').replace(/\s+/g,' ').trim();
   if(!name)return[null,'Scrivi un nome per la categoria'];
@@ -1158,7 +1194,16 @@ function openCatDialog(mode,name){
 function confirmCatDialog(){
   if(!catAction)return;
   const{mode,name}=catAction;
-  if(mode==='ren'){const err=renameCategory(name,$('catName').value);if(err)return invalid($('catName'),err)}
+  if(mode==='ren'){
+    // nome già usato da un'altra categoria (es. «extra» → «Extra»): si propone di unirle invece di fermarsi
+    const raw=$('catName').value.replace(/\s+/g,' ').trim(),dup=raw&&state.cats.find(c=>c!==name&&sameCat(c,raw));
+    if(dup){
+      const nE=state.expenses.filter(e=>e.category===name).length,nR=state.recurring.filter(r=>r.category===name).length;
+      if(!confirm(`Esiste già la categoria "${dup}".\nUnire "${name}" a "${dup}"?`+(nE+nR?`\n${nE} ${nE===1?'spesa':'spese'}${nR?` e ${nR} ${nR===1?'ricorrente':'ricorrenti'}`:''} passeranno in "${dup}".`:'')))return invalid($('catName'),`Esiste già la categoria "${dup}"`);
+      mergeCategory(name,dup);idxValid=false;save();toast(`"${name}" unita a "${dup}"`);
+      catAction=null;$('catDlg').close();return;
+    }
+    const err=renameCategory(name,$('catName').value);if(err)return invalid($('catName'),err)}
   else deleteCategory(name,$('catMoveWrap').hidden?null:$('catMove').value);
   catAction=null;$('catDlg').close();
 }
@@ -2364,8 +2409,15 @@ function mergeStates(a,b){
   };
   const extra={};for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(!KNOWN_KEYS.includes(k)&&k!=='__proto__')extra[k]=own(a,k)?a[k]:b[k];
   {let mx=0;for(const o of[a,b])for(const l of[o.expenses,o.incomes])for(const x of l||[])if(x.u>mx)mx=x.u;for(const v of Object.values(stamps))if(v>mx)mx=v;if(mx>clock&&mx<Date.now()+864e5)clock=mx}   // orologio logico: le prossime modifiche sono sempre «dopo» quelle già viste, anche se l'ora di questo dispositivo è indietro
-  return relinkGroups(dedupeGroups({...extra,loans:list(a.loans,b.loans),expenses:list(a.expenses,b.expenses),incomes:list(a.incomes,b.incomes),recurring:list(a.recurring,b.recurring),goals:list(a.goals,b.goals),goalMoves:list(a.goalMoves,b.goalMoves),groups:list(a.groups,b.groups),accounts:list(a.accounts,b.accounts),transfers:list(a.transfers,b.transfers),debts:list(a.debts,b.debts),docs:list(a.docs,b.docs),catGroup:map('catGroup'),
-    cats:[...new Set([...a.cats,...b.cats])].filter(c=>!(tomb['cat:'+c]>(stamps['cats:'+c]||0))),salary:map('salary'),budgets:map('budgets'),payslips:map('payslips'),
+  /* categorie: vince la più recente tra lapide e timbro, MA una categoria ancora usata da spese, ricorrenti o budget
+     uniti resta sempre (come in normalize): altrimenti quei soldi contano nei grafici senza poter essere visti né spostati,
+     e il cloud (che passa da normalize) resta sempre diverso da qui, con una riscrittura del gist a ogni sincronizzazione */
+  const expenses=list(a.expenses,b.expenses),recurring=list(a.recurring,b.recurring),budgets=map('budgets');
+  const used=new Set([...expenses.map(e=>e.category),...recurring.map(r=>r.category),...Object.keys(budgets)]);
+  const both=new Set([...a.cats,...b.cats]),cats=[...new Set([...both,...used])].filter(c=>used.has(c)||!(tomb['cat:'+c]>(stamps['cats:'+c]||0)));
+  if(cats.some(c=>!both.has(c)))cats.sort((x,z)=>x.localeCompare(z,'it'));
+  return relinkGroups(dedupeGroups({...extra,loans:list(a.loans,b.loans),expenses,incomes:list(a.incomes,b.incomes),recurring,goals:list(a.goals,b.goals),goalMoves:list(a.goalMoves,b.goalMoves),groups:list(a.groups,b.groups),accounts:list(a.accounts,b.accounts),transfers:list(a.transfers,b.transfers),debts:list(a.debts,b.debts),docs:list(a.docs,b.docs),catGroup:map('catGroup'),
+    cats,salary:map('salary'),budgets,payslips:map('payslips'),
     prefs:map('prefs'),catStyle:map('catStyle'),
     stamps,tomb,meta:{...a.meta,okIds:[...new Set([...a.meta.okIds,...b.meta.okIds])]}}),a,b);
 }
@@ -2666,7 +2718,7 @@ on('calendar','keydown',ev=>{
   const dt=new Date(d.dataset.date+'T12:00:00');dt.setDate(dt.getDate()+step);
   setSel(isoDate(dt));$('calendar').querySelector('.sel')?.focus();
 });
-on('moves','click',ev=>{if(ev.target.closest('[data-more]')){movLimit+=MOV_PAGE;renderMoves()}});
+on('moves','click',ev=>{if(ev.target.closest('[data-more]')){movLimit+=MOV_PAGE;renderMoves()}if(ev.target.closest('[data-mov-all]')){movRange=null;movLimit=MOV_PAGE;renderMoves()}});
 for(const id of['dayList','moves','hrList'])on(id,'click',ev=>{const it=ev.target.closest('button.item');if(it)openEdit(it.dataset.id)});
 on('moves','click',ev=>{if(!ev.target.closest('[data-fut-tog]'))return;local.futOpen=local.futOpen?0:1;writeJSON(LOCAL_KEY,local);renderMoves();$('moves').querySelector('[data-fut-tog]')?.focus()});
 
@@ -3717,7 +3769,9 @@ function grpFix(){
 }
 const groupColor=g=>g.color||catColor(g.name);
 const groupIcon=g=>g.icon||catIcon(g.name);
-const bucketOf=c=>{const g=grpOf(c);return g?g.name:c};   // per riepiloghi e grafici: il gruppo (o la categoria se non ne ha)
+const bucketOf=c=>{const g=grpOf(c);return g?g.name:state.groups.some(x=>sameCat(x.name,c))?c+' (senza gruppo)':c};   // per riepiloghi e grafici: il gruppo (o la categoria se non ne ha)
+// nome di una categoria accanto ai budget: come nelle barre, «X (senza gruppo)» se c'è un gruppo con lo stesso nome
+const catBudLabel=c=>grpOf(c)?c:bucketOf(c);
 const bucketColor=k=>{const g=state.groups.find(x=>x.name===k);return g?groupColor(g):catColor(k)};
 const catLabel=c=>{const g=grpOf(c);return g&&!sameCat(g.name,c)?`${g.name} › ${c}`:c};
 function catOptionsHtml(selected,{only}={}){
@@ -3916,10 +3970,20 @@ function drawGroupColors(){
     if(e){grpDraft.icon=e.dataset.gemo;$('grpIcon').value=grpDraft.icon}
     if(c){grpDraft.color=c.dataset.gcol;drawGroupColors()}
     const sb=ev.target.closest('[data-gsub]');
-    if(sb){const n=sb.dataset.gsub;grpDraft.subs.has(n)?grpDraft.subs.delete(n):grpDraft.subs.add(n);drawGroupSubs()}
+    if(sb){const n=sb.dataset.gsub;if(n===grpDraft.auto){grpDraft.auto=null;grpDraft.noAuto=n}grpDraft.subs.has(n)?grpDraft.subs.delete(n):grpDraft.subs.add(n);drawGroupSubs()}
   });
   $('grpDlg').addEventListener('change',ev=>{if(ev.target.id==='grpColorPick'){grpDraft.color=ev.target.value.toUpperCase();drawGroupColors()}});
   $('grpIcon').addEventListener('input',ev=>{grpDraft.icon=ev.target.value.trim()});
+  /* gruppo NUOVO con il nome di una categoria senza gruppo («Viaggi»): la categoria si accende da sola tra le sottocategorie,
+     altrimenti il gruppo nasce vuoto e la categoria diventa «Viaggi (senza gruppo)». Si può spegnere con un tocco. */
+  $('grpName').addEventListener('input',()=>{
+    if(!grpDraft||grpEdit)return;
+    const n=$('grpName').value.replace(/\s+/g,' ').trim(),c=n?state.cats.find(x=>!grpOf(x)&&sameCat(x,n)):null;
+    let ch=false;
+    if(grpDraft.auto&&grpDraft.auto!==c){grpDraft.subs.delete(grpDraft.auto);grpDraft.auto=null;ch=true}
+    if(c&&c!==grpDraft.noAuto&&!grpDraft.subs.has(c)){grpDraft.subs.add(c);grpDraft.auto=c;ch=true}
+    if(ch)drawGroupSubs();
+  });
   $('grpBudget').addEventListener('input',drawGrpSubNote);
   $('grpForm').addEventListener('submit',ev=>{
     const name=$('grpName').value.replace(/\s+/g,' ').trim(),b=$('grpBudget').value.trim()?parseNum($('grpBudget').value):0;
@@ -4259,9 +4323,9 @@ function buildTips(){
   const fewPay=c=>{if(BILL_RX.test(c+' '+(grpOf(c)?.name||'')))return true;let n=0;for(let k=1;k<=3;k++){const dd=new Date(Y,M-1-k,1);for(const e of expMonth(dd.getFullYear(),dd.getMonth()+1))if(e.category===c)n++}return n>0&&n<=3};
   for(const[c]of activeBudgets()){
     const f=catForecast(c);if(!f)continue;if(!f.over&&f.overDay&&(fewPay(c)||(f.spent<=0&&d<=5)))continue;   // nei primi giorni, senza ancora spese, nessuna previsione
-    if(f.over)add({id:`over:${c}:${cur}`,kind:'alert',icon:'⚠️',score:1000,text:`Hai già superato il budget <b>${esc(c)}</b>: finora ${euro(f.spent)} su ${euro(f.b)}${f.planned>0?` (più ${euro(f.planned)} già programmati)`:''}.`});
+    if(f.over)add({id:`over:${c}:${cur}`,kind:'alert',icon:'⚠️',score:1000,text:`Hai già superato il budget <b>${esc(catBudLabel(c))}</b>: finora ${euro(f.spent)} su ${euro(f.b)}${f.planned>0?` (più ${euro(f.planned)} già programmati)`:''}.`});
     else if(f.overDay){const perDay=Math.max(0,(f.b-f.spent-f.fixedLeft)/Math.max(1,f.daysLeft));
-      add({id:`fc:${c}:${cur}`,kind:'alert',icon:'📈',score:900,text:`Rischi di superare il budget <b>${esc(c)}</b> verso il <b>${f.overDay} ${mon}</b>: finora hai speso ${euro(f.spent)} su ${euro(f.b)} e, ${f.hist?(f.season>1.05?`con quanto spendi di solito ${aMon(mon)}`:'con quanto spendi di solito'):'a questo ritmo'}, a fine mese arriveresti a circa <b>${Math.round(f.proj)} €</b>. `+(f.once?`Di solito è un solo pagamento da circa <b>${euro(f.monthly)}</b> al mese: se l’importo è cambiato, aggiorna il budget.`:perDay>=1?`Per restarci dentro: circa <b>${euro(perDay)} al giorno</b> fino a fine mese.`:(f.b-f.spent-f.fixedLeft>.005?`Ti restano solo <b>${euro(f.b-f.spent-f.fixedLeft)}</b> fino a fine mese.`:`Le spese già in programma (${euro(f.fixedLeft)}) occupano già tutto il budget.`))})}
+      add({id:`fc:${c}:${cur}`,kind:'alert',icon:'📈',score:900,text:`Rischi di superare il budget <b>${esc(catBudLabel(c))}</b> verso il <b>${f.overDay} ${mon}</b>: finora hai speso ${euro(f.spent)} su ${euro(f.b)} e, ${f.hist?(f.season>1.05?`con quanto spendi di solito ${aMon(mon)}`:'con quanto spendi di solito'):'a questo ritmo'}, a fine mese arriveresti a circa <b>${Math.round(f.proj)} €</b>. `+(f.once?`Di solito è un solo pagamento da circa <b>${euro(f.monthly)}</b> al mese: se l’importo è cambiato, aggiorna il budget.`:perDay>=1?`Per restarci dentro: circa <b>${euro(perDay)} al giorno</b> fino a fine mese.`:(f.b-f.spent-f.fixedLeft>.005?`Ti restano solo <b>${euro(f.b-f.spent-f.fixedLeft)}</b> fino a fine mese.`:`Le spese già in programma (${euro(f.fixedLeft)}) occupano già tutto il budget.`))})}
   }
   // a1b) sotto-limiti superati: avviso più debole di quelli dei budget veri (il gruppo può essere ancora a posto)
   if(hasGroups())for(const[c,b]of Object.entries(state.budgets)){
@@ -4467,7 +4531,7 @@ function monthSummary(Y,M){
   const cats=Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>({c,v:round2(v),p:round2(pby[c]||0)}));
   // mese già chiuso: si usano i budget in vigore allora (fotografia della chiusura), non quelli di oggi
   const over=[...state.groups.filter(g=>g.budget).map(g=>({c:g.name,b:budAt('g:'+g.id,key,g.budget),v:round2(groupCats(g.id).reduce((a,c)=>a+(byCat[c]||0),0))})),
-    ...activeBudgets().map(([c,b])=>({c,b:budAt('c:'+c,key,b),v:round2(byCat[c]||0)}))].filter(x=>x.v>x.b).sort((a,b)=>b.v/b.b-a.v/a.b);
+    ...activeBudgets().map(([c,b])=>({c:catBudLabel(c),b:budAt('c:'+c,key,b),v:round2(byCat[c]||0)}))].filter(x=>x.v>x.b).sort((a,b)=>b.v/b.b-a.v/a.b);
   const budN=state.groups.filter(g=>g.budget).length+activeBudgets().length;
   const varExps=exps.filter(e=>!isFixedExp(e)),biggest=varExps.length?varExps.reduce((a,e)=>e.amount>a.amount?e:a):null;
   const spendDays=new Set(varExps.map(e=>e.date));
@@ -8097,13 +8161,17 @@ function gStory(P,cats,spent){
   const rows=Object.entries(cats).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),mx=rows[0]?.[1]||1;
   $('gStoryTot').textContent=spent?euro(spent):'';
   $('gStoryBars').innerHTML=rows.length?rows.map(([k,v])=>{
-    const g=hasGroups()&&!local.gDetail?state.groups.find(x=>x.name===k):null,col=g?groupColor(g):catColor(k),ic=g?groupIcon(g):catIcon(k);
-    const fc=g?'g:'+g.id:state.cats.includes(k)?k:'';
+    const g=hasGroups()&&!local.gDetail?state.groups.find(x=>x.name===k):null;
+    const fc=g?'g:'+g.id:state.cats.includes(k)?k:(state.cats.find(c=>!grpOf(c)&&bucketOf(c)===k)||'');
+    // riga «… (senza gruppo)»: icona e colore della categoria vera, non del nome della riga
+    const col=g?groupColor(g):catColor(fc||k),ic=g?groupIcon(g):catIcon(fc||k);
     return`<button type="button" class="gsRow"${fc?` data-gs-cat="${esc(fc)}"`:' disabled'} title="Vedi i movimenti di ${esc(k)}"><span class="av" style="--c:${col}" aria-hidden="true">${esc(ic)}</span><span class="gsN">${esc(k)}</span><b class="num">${euro(v)}</b><span class="gsTr" aria-hidden="true"><i style="width:${(v/mx*100).toFixed(1)}%;background:${col}"></i></span></button>`}).join('')
     :'<div class="empty">Nessuna spesa in questo periodo.</div>';
 }
 $('gStoryBars').addEventListener('click',ev=>{const b=ev.target.closest('[data-gs-cat]');if(!b)return;
-  show('mov');$('search').value='';$('fCat').value=b.dataset.gsCat;movLimit=MOV_PAGE;renderMoves();scrollTo(0,0)});
+  const P=gPeriod(),[fy,fm]=P.months[0],[ty,tm]=P.months.at(-1);
+  movRange={fc:b.dataset.gsCat,from:`${fy}-${pad(fm)}-01`,to:`${ty}-${pad(tm)}-${pad(new Date(ty,tm,0).getDate())}`,label:P.label};
+  $('search').value='';$('fCat').value=b.dataset.gsCat;movLimit=MOV_PAGE;show('mov');scrollTo(0,0)});
 
 // ---------- Piani: riepilogo dei budget del mese (barra, segno della previsione, frase) ----------
 // ---------- Mutui e prestiti: piano di ammortamento "alla francese" (rata costante) ----------

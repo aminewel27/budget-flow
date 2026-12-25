@@ -1,12 +1,11 @@
 {
-  "version": "2026.12.63",
+  "version": "2026.12.64",
   "date": "25/12/2026",
   "notes": [
-    "Chiusura del mese: a inizio mese vedi com'è andato il mese finito e prepari i budget del mese nuovo, con proposte (✎) da accettare con un tocco e il totale confrontato con le entrate",
-    "Il riepilogo di un mese chiuso ricorda i budget di allora; il mese chiuso vale su tutti i dispositivi sincronizzati",
-    "Proposte di budget più prudenti: niente proposte per i budget cambiati da poco o per le categorie nuove, margine anche per le bollette",
-    "Backup automatico in una cartella più facile da trovare: «Salva da solo ogni settimana» nel promemoria del backup (Chrome/Edge su computer)",
-    "Guida rapida in 4 passi alla prima apertura; si rivede da Impostazioni → Versione",
-    "Revisione di 3 esperti e un giudice: «Conferma» non sovrascrive più modifiche arrivate da un altro dispositivo, Invio non chiude il mese per sbaglio, pulsanti sempre visibili"
+    "«Dove vanno i soldi»: spostando una sottocategoria in un altro gruppo, il gruppo di prima ora scende sempre, anche in Anno e 12 mesi e con telefono e PC sincronizzati",
+    "Le categorie che hanno ancora spese tornano sempre in Piani (con un avviso), così si possono vedere e spostare; una categoria senza gruppo con il nome di un gruppo non si somma più al gruppo",
+    "Toccando una barra in Analisi, Movimenti mostra solo quel periodo (con «Mostra tutto l'archivio»)",
+    "Rinominando «extra» in «Extra» l'app propone di unirle; un gruppo nuovo prende già la categoria con lo stesso nome",
+    "Più veloce con molte spese: Analisi in Anno e 12 mesi fino a 4 volte più rapida; revisione di 3 esperti e un giudice"
   ]
 }
