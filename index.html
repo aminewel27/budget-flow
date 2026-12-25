@@ -147,6 +147,7 @@ label.f{display:grid;gap:6px;font-size:0.7812rem;font-weight:600;color:var(--mut
 @keyframes bannerIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (prefers-reduced-motion:reduce){.banner.upd,.banner.inst{animation:none}}
 .banner.warnB{background:var(--warn-soft)}
+.banner.errB{background:var(--neg-soft);border:1px solid var(--neg);position:sticky;top:8px;z-index:25}
 .qrWrap{display:grid;place-items:center;background:#fff;border-radius:16px;padding:14px;margin:6px auto 12px;width:max-content;max-width:100%}
 .qrWrap svg{width:min(260px,70vw);height:auto;display:block}
 .lockScr{position:fixed;inset:0;z-index:1000;background:var(--bg);display:grid;place-items:center;padding:24px 16px calc(24px + env(safe-area-inset-bottom));overflow:auto}
@@ -447,7 +448,8 @@ html[data-black] {--bg:#000;--surface:#0B0C10;--surface-2:#14151B;--surface-3:#1
 .orgPromo{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 14px;border-radius:var(--radius-sm);background:var(--accent-soft);margin:0 0 12px}
 .orgPromo span{flex:1;min-width:220px;font-size:0.875rem}
 .grpTools{margin:10px 0 4px;gap:8px}
-body:not([data-tab="dash"]):not([data-tab="dati"]) main>#syncBanner,body:not([data-tab="dash"]):not([data-tab="dati"]) main>#backupBanner,body:not([data-tab="dash"]) main>#demoBanner{display:none}
+body:not([data-tab="dash"]):not([data-tab="dati"]) main>#syncBanner,body:not([data-tab="dash"]) main>#backupBanner,body:not([data-tab="dash"]) main>#demoBanner{display:none}
+/* promemoria backup: un solo banner, in Home (in Impostazioni c'è già la scheda Backup; il chip in alto resta) */
 .salLbl{font-size:0.7812rem;font-weight:600;opacity:.85;align-self:center}
 .jump{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 4px}
 .tab>.card{scroll-margin-top:76px}
@@ -1075,6 +1077,8 @@ body.selMode main{padding-bottom:170px}
 html[data-hero="soft"] .mAxis,html[data-hero="soft"] .mLegend{color:var(--muted)}
 html[data-hero="soft"] .mStrip button.fut i{border-color:var(--border)}html[data-hero="soft"] .mStrip button.t::after{background:var(--text)}
 .addSheet{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center}
+/* pannello che si sta chiudendo (animazione): non intercetta più i tocchi, così il «+» toccato subito lo riapre (e non si preme «Aggiungi» per sbaglio) */
+.addSheet:not(.open){pointer-events:none}
 .addBack{position:absolute;inset:0;background:rgba(6,10,30,.55);opacity:0;transition:opacity .2s}
 .addPanel{position:relative;width:min(640px,100%);max-height:92dvh;overflow:auto;background:var(--surface);border-radius:24px 24px 0 0;
   padding:8px 0 env(safe-area-inset-bottom);transform:translateY(100%);transition:transform .25s ease;box-shadow:0 -18px 50px rgba(0,0,0,.35);overscroll-behavior:contain}
@@ -1111,6 +1115,14 @@ body.addOpen{overflow:hidden}
 .recPick button{flex:none;border-radius:99px;padding:7px 12px;font-size:0.8125rem;font-weight:600;background:var(--surface-2);border:1px solid transparent;box-shadow:none;white-space:nowrap}
 .recPick button[aria-pressed="true"]{background:var(--accent);color:#fff}
 .recPick button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 78%,#0B1433)}
+/* tema scuro: scelta attiva più scura, il testo bianco resta leggibile (contrasto AA) */
+html[data-theme="dark"] :is(.subPick,.recPick) button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 62%,#000)}
+@media(prefers-color-scheme:dark){html:not([data-theme="light"]) :is(.subPick,.recPick) button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 62%,#000)}}
+/* sui touch i pulsanti piccoli diventano bersagli da dito (44 px); sul PC restano compatti */
+@media(pointer:coarse){button.small,nav.jump>*,[data-g-up],[data-g-down]{min-height:44px;min-width:44px}}
+/* niente sfocatura dietro barra e menu con trasparenza ridotta o «Animazioni: no»: sfondo pieno, più leggibile e più leggero */
+@media(prefers-reduced-transparency:reduce){header.top,.tabs{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--bg)!important}}
+html[data-motion="off"] header.top,html[data-motion="off"] .tabs{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--bg)!important}
 .keypad{display:none;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 12px}
 .kpOn .keypad{display:grid}
 /* telefono (tastierino dell'app): macrocategorie e sottocategorie su una riga che scorre di lato, così importo e tastierino stanno nello schermo */
@@ -1138,7 +1150,7 @@ html{scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 .tableWrap{background:linear-gradient(90deg,var(--surface) 30%,transparent) left/24px 100% no-repeat local,linear-gradient(270deg,var(--surface) 30%,transparent) right/24px 100% no-repeat local,radial-gradient(farthest-side at 0 50%,rgba(11,20,51,.18),transparent) left/10px 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,rgba(11,20,51,.18),transparent) right/10px 100% no-repeat scroll}
 a[data-goto]{display:inline-block;padding-block:12px}
 .pageTitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media(max-height:420px) and (orientation:landscape){nav.tabs button span{display:none}nav.tabs{min-height:0}nav.tabs button{padding-block:6px}}
+@media(max-height:420px) and (orientation:landscape){nav.tabs{min-height:0}nav.tabs button{padding-block:4px;flex-direction:row;gap:3px;min-width:0}nav.tabs button svg{width:14px;height:14px}nav.tabs button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}}
 .keypad button{height:50px;border-radius:14px;background:var(--surface-2);border:0;box-shadow:none;font:700 21px "Red Hat Display",system-ui,sans-serif;color:var(--text)}
 .keypad button:active{background:var(--surface-3)}
 #quickAdd.picking #aCat{display:none}
@@ -1152,7 +1164,7 @@ a[data-goto]{display:inline-block;padding-block:12px}
 .addPanel #quickAdd .scanBtns button{flex:none;padding:6px 10px;font-size:0.7812rem}
 .addPanel #quickAdd .dropHint{display:none}
 .addPanel .sheetBtns{position:sticky;bottom:0;z-index:2;background:var(--surface);margin:8px -20px 0;padding:10px 20px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--border)}
-.addPanel #btnAdd{width:100%;height:52px;font-size:1.0312rem;border-radius:16px}
+.addPanel #btnAdd{width:100%;height:auto;min-height:52px;padding-block:8px;font-size:1.0312rem;border-radius:16px}
 @media(max-width:760px){.addPanel .sheetBtns{margin:8px -16px 0;padding:10px 16px calc(12px + env(safe-area-inset-bottom))}}
 .gsHead{font:700 21px/1.25 "Red Hat Display","Red Hat Text",system-ui,sans-serif;margin:0 0 6px;letter-spacing:-.01em;color:var(--text)}
 .gsHead em{font-style:normal;color:var(--accent)}.gsHead em.pos{color:var(--pos)}.gsHead em.neg{color:var(--neg)}
@@ -1307,7 +1319,7 @@ body.bgHide main,body.bgHide header{filter:blur(14px)}
 
 <main id="main">
 <div class="banner" id="demoBanner" hidden>
-  <span><b>Benvenuto!</b> Le spese che vedi sono solo un esempio per mostrarti l'app.</span>
+  <span id="demoText"><b>Benvenuto!</b> Le spese che vedi sono solo un esempio per mostrarti l'app.</span>
   <button class="primary small" id="demoClear">Inizia da zero</button>
   <button class="ghost small" id="demoKeep">Tienile per ora</button>
 </div>
@@ -1330,6 +1342,10 @@ body.bgHide main,body.bgHide header{filter:blur(14px)}
   <span id="abBannerText">È ora del backup automatico: il browser chiede il permesso di scrivere nella cartella.</span>
   <button class="primary small" id="abBannerGo">Salva il backup</button>
   <button class="ghost small" id="abBannerLater">Più tardi</button>
+</div>
+<div class="banner errB" id="unsavedBar" role="alert" hidden>
+  <span><b>Modifiche NON salvate</b>: lo spazio del browser è pieno. Riprovo da solo; intanto scarica un backup per non perdere nulla.</span>
+  <button class="primary small" id="unsavedDl">Scarica backup</button>
 </div>
 <div class="banner" id="backupBanner" hidden>
   <span id="bannerText"></span>
@@ -2096,6 +2112,13 @@ body.bgHide main,body.bgHide header{filter:blur(14px)}
     <div class="sheetBtns chkBtns"><button id="chkEdit">Modifica</button><button id="chkFix" hidden></button><button class="primary" id="chkOk">Sì, aggiungila</button></div>
   </div>
 </dialog>
+<dialog id="pickDlg" aria-labelledby="pickTitle">
+  <div class="sheet">
+    <h3 id="pickTitle"></h3>
+    <div id="pickMsg"></div>
+    <div class="sheetBtns chkBtns" id="pickBtns"></div>
+  </div>
+</dialog>
 <dialog id="sumDlg" class="wide" aria-labelledby="sumTitle">
   <div class="sheet">
     <div class="sumNav">
@@ -2329,7 +2352,7 @@ body.bgHide main,body.bgHide header{filter:blur(14px)}
 <input id="eCamPicker" type="file" accept="image/*" capture="environment" hidden>
 <input id="importFile" type="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=2026.12.60"></script>
+<script src="app.js?v=2026.12.61"></script>
 <script>/* se lo script non è arrivato (aggiornamento a metà senza rete) */if(typeof APP_VERSION==="undefined"){var b=document.getElementById("boot");if(b){b.hidden=false;b.innerHTML='<p style="max-width:22em;text-align:center;line-height:1.5">Aggiornamento non completato: collegati a internet e riapri l’app. I tuoi dati sono al sicuro sul telefono.</p><button type="button" onclick="location.reload()" style="margin-top:12px">Riprova</button>'}addEventListener("online",function(){location.reload()})}</script>
 </body>
 </html>

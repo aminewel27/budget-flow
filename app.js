@@ -28,7 +28,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.60';
+const APP_VERSION='2026.12.61';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -62,6 +62,10 @@ if(/[?&]view=oggi\b/.test(location.search))document.documentElement.classList.ad
 const pad=n=>String(n).padStart(2,'0');
 const round2=n=>Math.round(n*100)/100;
 const isoDate=dt=>`${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())}`;
+// data che esiste davvero («30 febbraio» no): la data ISO, oppure '' se non esiste
+const realDate=(Y,M,D)=>{const dt=new Date(Y,M-1,D);return dt.getFullYear()===Y&&dt.getMonth()===M-1&&dt.getDate()===D?isoDate(dt):''};
+// giorno che non esiste nel mese (2026-02-31, da backup o vecchie versioni): diventa l'ultimo giorno del mese, la riga non si perde
+const fixDay=d=>{if(+d.slice(8)<=28)return d;const last=new Date(+d.slice(0,4),+d.slice(5,7),0).getDate();return +d.slice(8)>last?d.slice(0,8)+pad(last):d};
 const todayStr=()=>isoDate(new Date());
 const ym=(Y=y,M=m)=>`${Y}-${pad(M)}`;
 const nextYm=k=>{const[Y,M]=k.split('-').map(Number);return M===12?`${Y+1}-01`:`${Y}-${pad(M+1)}`};
@@ -123,7 +127,8 @@ function toast(msg,action){
   t.classList.toggle('act',!!action);
   t.classList.add('on');t.inert=false;
   const hide=()=>{if(t.matches(':hover,:focus-within')){toast._t=setTimeout(hide,1500);return}t.classList.remove('on');t.inert=true};
-  clearTimeout(toast._t);toast._t=setTimeout(hide,action?10000:2800);
+  // i messaggi lunghi (errori, avvisi) restano di più: c'è il tempo di leggerli
+  clearTimeout(toast._t);toast._t=setTimeout(hide,action?10000:Math.max(2800,Math.min(6000,String(msg).length*60)));
 }
 function invalid(el,msg){el.setAttribute('aria-invalid','true');el.focus();toast(msg)}
 document.addEventListener('input',ev=>ev.target.removeAttribute?.('aria-invalid'));
@@ -199,10 +204,10 @@ function normalize(src){
   for(const k of['expenses','incomes'])if(Array.isArray(s[k])&&s[k].some(e=>e&&(typeof e.amount==='string'||e.amount==null||!DATE_RE.test(e.date))))s[k]=s[k].map(e=>e&&typeof e==='object'?{...e,date:fixD(e.date),amount:fixA(e.amount)}:e);
   if(s.salary&&typeof s.salary==='object'&&Object.keys(s.salary).some(k=>!YM_RE.test(k)||typeof s.salary[k]==='string'))s.salary=Object.fromEntries(Object.entries(s.salary).map(([k,v])=>[k.replace(/^(\d{4})-(\d)$/,'$1-0$2'),fixA(v)]));
   const expenses=list(s.expenses,({rec,receipt:rc,tag,acc,split,...e})=>DATE_RE.test(e.date)&&Number.isFinite(+e.amount)
-    ?{...e,id:uid(e.id),date:e.date,amount:round2(+e.amount),category:String(e.category||'Altro').slice(0,80),note:String(e.note||'').slice(0,2000),u:num(e.u),
+    ?{...e,id:uid(e.id),date:fixDay(e.date),amount:round2(+e.amount),category:String(e.category||'Altro').slice(0,80),note:String(e.note||'').slice(0,2000),u:num(e.u),
       ...(rec?{rec:String(rec)}:{}),...receipt(rc),...extras({tag,acc,split})}:null);
   const incomes=list(s.incomes,({tag,acc,split,...e})=>DATE_RE.test(e.date)&&+e.amount>0
-    ?{...e,id:uid(e.id),date:e.date,amount:round2(+e.amount),note:String(e.note||''),u:num(e.u),...extras({tag,acc})}:null);
+    ?{...e,id:uid(e.id),date:fixDay(e.date),amount:round2(+e.amount),note:String(e.note||''),u:num(e.u),...extras({tag,acc})}:null);
   const accounts=list(s.accounts,a=>String(a.name||'').trim()
     ?{...a,id:uid(a.id),name:String(a.name).replace(/\s+/g,' ').trim().slice(0,30),icon:String(a.icon||'').slice(0,8),
       initial:Number.isFinite(+a.initial)?round2(+a.initial):0,since:DATE_RE.test(a.since)?a.since:'2000-01-01',order:Number.isFinite(+a.order)?+a.order:0,u:num(a.u)}:null);
@@ -235,9 +240,9 @@ function normalize(src){
   const groups=list(s.groups,g=>String(g.name||'').trim()
     ?{...g,id:uid(g.id),name:String(g.name).trim().slice(0,30),icon:String(g.icon||'').slice(0,8),color:HEX_RE.test(g.color)?g.color:'',
       budget:+g.budget>0?round2(+g.budget):0,order:Number.isFinite(+g.order)?+g.order:0,u:num(g.u)}:null);
-  const catGroup={};
+  const catGroup=Object.create(null);
   if(s.catGroup&&typeof s.catGroup==='object')for(const[k,v]of Object.entries(s.catGroup))if(k&&typeof v==='string'&&/^[\w-]{1,60}$/.test(v))catGroup[k]=v;
-  const posMap=(o,keyOk)=>{const r={};if(o&&typeof o==='object')for(const[k,v]of Object.entries(o))if(keyOk(k)&&+v>0)r[k]=round2(+v);return r};
+  const posMap=(o,keyOk)=>{const r=Object.create(null);if(o&&typeof o==='object')for(const[k,v]of Object.entries(o))if(keyOk(k)&&+v>0)r[k]=round2(+v);return r};
   const numMap=o=>{const r={};if(o&&typeof o==='object')for(const[k,v]of Object.entries(o))if(Number.isFinite(+v))r[k]=+v;return r};
   const salary=posMap(s.salary,k=>YM_RE.test(k)), budgets=posMap(s.budgets,k=>!!k);
   const payslips={};
@@ -256,7 +261,7 @@ function normalize(src){
   meta.okIds=Array.isArray(meta.okIds)?meta.okIds.map(String):[];
   const prefs={};
   if(s.prefs&&typeof s.prefs==='object')for(const[k,v]of Object.entries(s.prefs))if(PREF_OK[k]?.(v))prefs[k]=v;
-  const catStyle={};
+  const catStyle=Object.create(null);
   if(s.catStyle&&typeof s.catStyle==='object')for(const[k,v]of Object.entries(s.catStyle))
     if(v&&typeof v==='object')catStyle[k]={c:HEX_RE.test(v.c)?v.c:'',i:String(v.i||'').slice(0,8)};
   const extra={};for(const[k,v]of Object.entries(s))if(!KNOWN_KEYS.includes(k))extra[k]=v;   // sezioni aggiunte da versioni future
@@ -292,33 +297,49 @@ async function flushSave(){
       try{
         const rv=readRev();
         if(rv&&myRev&&rv!==myRev){const o=await idb.kv.get('state');if(o&&typeof o==='object'){state=normalize(mergeStates(state,normalize(o)));idxValid=false;setTimeout(()=>{try{render()}catch{}},0)}}
+        // copia di riserva (anche di un'altra scheda): si UNISCE prima di cancellarla, mai buttata
+        {const lsc=readJSON(KEY);if(lsc&&typeof lsc==='object'){state=normalize(mergeStates(state,normalize(lsc)));idxValid=false}}
         await idb.kv.put('state',state);
         myRev=Date.now().toString(36)+Math.random().toString(36).slice(2,6);try{localStorage.setItem(REV_KEY,myRev)}catch{}
         clearEmergency();try{if(localStorage.getItem(KEY)!==null)localStorage.removeItem(KEY)}catch{}
-        saveFail=0;bc?.postMessage('saved');return;
+        saveFail=0;flushSave.lsWarned=0;setUnsaved(false);bc?.postMessage('saved');return;
       }catch(err){logError(err,'salvataggio archivio');if(!flushSave.warned){flushSave.warned=1;toast('L\u2019archivio del browser non ha salvato: uso una copia di riserva. Fai un backup appena puoi.')}}
       // l'archivio principale resta IndexedDB: al prossimo salvataggio si riprova; intanto c'è la copia di riserva
     }
-    try{localStorage.setItem(KEY,JSON.stringify(state));bc?.postMessage('saved');if(storageMode==='idb'){savePending=true;retrySave()}}   // riprova anche IndexedDB più tardi
-    catch(err){savePending=true;retrySave();   // niente è andato perso: resta da salvare e si riprova
-      if(saveFail===1)alert('Impossibile salvare: lo spazio del browser è esaurito. Libera spazio dalla scheda Impostazioni → Spazio e allegati, oppure esporta un backup.\n\nRiprovo da solo: non chiudere l\u2019app finché non sparisce l\u2019avviso.\n\nDettaglio: '+err.message)}
+    try{localStorage.setItem(KEY,JSON.stringify(state));setUnsaved(false);bc?.postMessage('saved');if(storageMode==='idb'){savePending=true;retrySave()}}   // riprova anche IndexedDB più tardi
+    catch(err){savePending=true;retrySave();setUnsaved(true);   // niente è andato perso: resta da salvare e si riprova
+      // avviso bloccante al primo errore anche della copia di riserva, qualunque sia il numero di tentativi
+      if(!flushSave.lsWarned){flushSave.lsWarned=1;alert('Impossibile salvare: lo spazio del browser è esaurito. Libera spazio dalla scheda Impostazioni → Spazio e allegati, oppure esporta un backup.\n\nRiprovo da solo: non chiudere l\u2019app finché non sparisce l\u2019avviso.\n\nDettaglio: '+err.message)}}
   })}finally{saving=false}
 }
 function retrySave(){saveFail++;clearTimeout(retrySave.t);retrySave.t=setTimeout(flushSave,Math.min(60000,2000*2**Math.min(saveFail,5)))}
 /* Salvataggio d'emergenza: se l'app viene chiusa, ricaricata o messa in background prima che il salvataggio
    (asincrono) sia finito, una copia viene scritta subito e in modo sincrono; alla riapertura si recupera. */
-const EMERG_KEY=KEY+'_pending';
+// una copia per scheda: il salvataggio di un'altra scheda non cancella quella di questa (vedi loadState: si uniscono tutte)
+const EMERG_PFX=KEY+'_pending', EMERG_KEY=EMERG_PFX+'_'+Math.random().toString(36).slice(2,8);
+const emergKeys=()=>{const r=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&(k===EMERG_PFX||k.startsWith(EMERG_PFX+'_')))r.push(k)}}catch{}return r};
 function emergencySave(){
   if(!savePending||!state)return;
-  try{localStorage.setItem(EMERG_KEY,JSON.stringify(state))}catch{}
+  try{localStorage.setItem(EMERG_KEY,JSON.stringify(state))}catch(err){setUnsaved(true);logError(err,'copia d\u2019emergenza')}
   flushSave();
 }
+// Banner rosso fisso finché un salvataggio non riesce (spazio esaurito): le modifiche non vanno perse in silenzio
+function setUnsaved(on){
+  const b=$('unsavedBar');if(!b||b.hidden===!on)return;
+  b.hidden=!on;
+}
 // Copia dei dati prima di una sostituzione (importazione, azzeramento): ripristinabile per 7 giorni
-async function keepPreReplace(){try{const snap={at:Date.now(),state:structuredClone(state)};if(storageMode==='idb')await idb.kv.put('preReplace',snap);else localStorage.setItem(KEY+'_pre',JSON.stringify(snap))}catch(err){logError(err,'copia prima di sostituire')}}
+async function keepPreReplace(){try{const snap={at:Date.now(),state:structuredClone(state)};if(storageMode==='idb')await idb.kv.put('preReplace',snap);else localStorage.setItem(KEY+'_pre',JSON.stringify(snap));return true}catch(err){logError(err,'copia prima di sostituire');return false}}
+// Prima di sostituire i dati: se la copia di sicurezza non riesce si dice, e si propone un backup su file (oppure ci si ferma)
+async function safePreReplace(){
+  if(await keepPreReplace())return true;
+  if(!confirm('Non riesco a salvare la copia di sicurezza dei dati attuali (spazio pieno?), quindi non potrai tornare indietro dall\u2019app.\n\nOK = scarico prima un backup su file e poi continuo\nAnnulla = mi fermo, non cambia nulla'))return false;
+  await downloadJson();return true;
+}
 async function getPreReplace(){try{const s=storageMode==='idb'?await idb.kv.get('preReplace'):JSON.parse(localStorage.getItem(KEY+'_pre')||'null');return s&&s.state&&Date.now()-s.at<7*864e5?s:null}catch{return null}}
 async function restorePreReplace(){const s=await getPreReplace();if(!s)return toast('Nessuna copia recente da ripristinare');
   if(!confirm('Ripristinare i dati com\u2019erano il '+new Date(s.at).toLocaleString('it-IT')+'? Le modifiche fatte dopo andranno perse.'))return;
-  await keepPreReplace();replaceAll(s.state);persist();render();toast('Dati ripristinati')}
+  if(!await safePreReplace())return;replaceAll(s.state);persist();render();toast('Dati ripristinati')}
 function clearEmergency(){try{localStorage.removeItem(EMERG_KEY)}catch{}}
 function persist(){
   state.meta.lastChangeAt=new Date().toISOString();
@@ -340,8 +361,8 @@ async function loadState(){
     if(typeof indexedDB!=='undefined'&&/non risponde/.test(err?.message||''))throw new Error('L\u2019archivio del browser non risponde. Chiudi le altre schede di Budget Flow e premi Riprova.');
     storageMode='ls';
   }
-  {const ls=readJSON(KEY);   // copia di riserva (salvataggio non riuscito): vince se è più recente
-    if(ls&&saved&&typeof ls==='object'&&(ls.meta?.lastChangeAt||'')>(saved.meta?.lastChangeAt||'')){saved=ls;if(storageMode==='idb'){try{await idb.kv.put('state',ls);localStorage.removeItem(KEY)}catch{}}}}
+  {const ls=readJSON(KEY);   // copia di riserva (salvataggio non riuscito): si UNISCE all'archivio, non lo sostituisce
+    if(ls&&saved&&typeof ls==='object'&&typeof saved==='object'){saved=mergeStates(normalize(saved),normalize(ls));if(storageMode==='idb'){try{await idb.kv.put('state',saved);localStorage.removeItem(KEY)}catch{}}}}
   if(!saved){
     const ls=readJSON(KEY);   // dati delle versioni precedenti: vengono spostati in IndexedDB
     if(ls){
@@ -349,10 +370,11 @@ async function loadState(){
       if(storageMode==='idb'){try{await idb.kv.put('state',ls);localStorage.removeItem(KEY)}catch{storageMode='ls'}}
     }
   }
-  const em=readJSON(EMERG_KEY);
+  // copie d'emergenza (una per scheda, più quella delle versioni precedenti): si UNISCONO all'archivio, mai al suo posto
+  const ems=emergKeys().map(k=>[k,readJSON(k)]).filter(([,v])=>v&&typeof v==='object');
   let recovered=false;
-  if(em&&typeof em==='object'&&(!saved||(em.meta?.lastChangeAt||'')>=(saved.meta?.lastChangeAt||''))){saved=em;recovered=true}
-  state=normalize(saved&&typeof saved==='object'?saved:{expenses:PROFILE.id==='p0'?demoExpenses():[]});
+  state=normalize(saved&&typeof saved==='object'?saved:ems.length?{}:{expenses:PROFILE.id==='p0'?demoExpenses():[]});
+  for(const[,em]of ems){state=mergeStates(state,normalize(em));recovered=true}
   pruneTombs();idxValid=false;
   // vecchie spese di esempio (vedi OLD_DEMO): se l'archivio contiene solo quelle, le sostituisce con quelle inventate
   const E=state.expenses;
@@ -361,7 +383,7 @@ async function loadState(){
     state.expenses=demoExpenses().map(e=>({...e,id:'d'+e.id,u:now()}));
     state.meta.lastChangeAt=new Date().toISOString();savePending=true;await flushSave();
   }
-  if(recovered){savePending=true;await flushSave()}else if(em)clearEmergency();
+  if(recovered){savePending=true;await flushSave();if(!savePending&&!saveFail)for(const[k]of ems)try{localStorage.removeItem(k)}catch{}}
 }
 // Sostituisce tutti i dati (import, reset) in modo che anche gli altri dispositivi recepiscano la sostituzione
 function replaceAll(src){
@@ -403,6 +425,12 @@ const idb=(()=>{
 async function pdfData(p){return p.data||await idb.get(p.fid).catch(()=>null)}
 // Tutti gli allegati (cedolini e foto degli scontrini): {fid, data?}
 const attachments=()=>[...Object.values(state.payslips),...state.expenses.filter(e=>e.receipt).map(e=>e.receipt),...state.docs.filter(d=>d.file).map(d=>d.file)];
+// Allegati della copia «Ripristina i dati di prima» (7 giorni): non si cancellano finché la copia esiste
+async function preReplaceFids(){
+  const S=(await getPreReplace())?.state;if(!S||typeof S!=='object')return new Set();
+  const f=x=>x&&typeof x==='object'&&x.fid?[x.fid]:[];
+  return new Set([...Object.values(S.payslips||{}).flatMap(f),...(S.expenses||[]).flatMap(e=>f(e?.receipt)),...(S.docs||[]).flatMap(d=>f(d?.file))]);
+}
 // Sposta i PDF dai dati (localStorage) a IndexedDB e cancella quelli non più usati
 async function migratePdfs(){
   let moved=false;
@@ -412,7 +440,7 @@ async function migratePdfs(){
   }
   if(moved)persistLocal();
   try{
-    const used=new Set(attachments().map(p=>p.fid));
+    const used=new Set([...attachments().map(p=>p.fid),...await preReplaceFids()]);
     for(const k of await idb.keys())if(!used.has(k))await idb.del(k);
   }catch{}
 }
@@ -426,11 +454,16 @@ function buildIndex(){
   const push=(map,k,e)=>{let a=map.get(k);if(!a)map.set(k,a=[]);a.push(e)};
   for(const e of state.expenses){add(byDate,e);push(monthExp,e.date.slice(0,7),e);catCount.set(e.category,(catCount.get(e.category)||0)+1)}
   for(const e of state.incomes){add(incByDate,e);push(monthInc,e.date.slice(0,7),e)}
-  idxValid=true;idxN=state.expenses.length+'/'+state.incomes.length;healthMemo=null;nsMemo=null;stripTyp=null;suspMemo=null;recMemo=null;learnStale=true;if(learnIdx)learnLater();askNotes=null;hrGen++;fixedMemo=null;
+  idxValid=true;idxN=state.expenses.length+'/'+state.incomes.length;healthMemo=null;nsMemo=null;stripTyp=null;suspMemo=null;recMemo=null;
+  // solo spese aggiunte in coda (aggiunta rapida): le parole imparate e il testo per le domande si aggiornano, senza rifare tutto
+  if(idxAppend&&state.expenses.length===idxAppend.n+1&&state.expenses[idxAppend.n]?.id===idxAppend.id&&learnArr===state.expenses&&state.expenses.length>=learnN){if(askNotes!=null)for(let i=idxAppend.n;i<state.expenses.length;i++)askNotes+=' | '+nrmNote(state.expenses[i])}
+  else{learnStale=true;if(learnIdx)learnLater();askNotes=null}
+  idxAppend=null;hrGen++;fixedMemo=null;
 }
 /* Spese fisse anche se inserite a mano ogni mese (mutuo, affitto, palestra…): una categoria è "fissa" se negli
    ultimi 3 mesi completi è stata pagata al massimo una volta al mese, in almeno 2 mesi, sempre con lo stesso
    importo (±10%). Così non viene trattata come una spesa di tutti i giorni nelle medie e nelle previsioni. */
+let idxAppend=null,tipsLater=false;
 let fixedMemo=null;
 const FIXED_RX=/mutu|affitt|\brata|finanziam|prestit|assicuraz|abbonam|condomin|palestra|canone|retta|leasing|telefon|internet|fibra|bollo|pigione|spese fisse/i;
 function fixedCats(){
@@ -438,9 +471,9 @@ function fixedCats(){
   if(fixedMemo&&idxValid&&Date.now()<fixedMemo.until)return fixedMemo.map;
   const today=todayStr();
   if(!idxValid)buildIndex();
-  const t=new Date(),per={},map=new Map();
+  const t=new Date(),per=Object.create(null),map=new Map();
   for(let k=1;k<=3;k++){const d=new Date(t.getFullYear(),t.getMonth()-k,1),arr=expMonth(d.getFullYear(),d.getMonth()+1);
-    const c={};for(const e of arr)if(!e.rec)(c[e.category]=c[e.category]||[]).push(e);
+    const c=Object.create(null);for(const e of arr)if(!e.rec)(c[e.category]=c[e.category]||[]).push(e);
     for(const[cat,l]of Object.entries(c))(per[cat]=per[cat]||[]).push(l)}
   for(const[cat,ms]of Object.entries(per)){
     if(ms.length<2||ms.some(l=>l.length>1))continue;
@@ -451,7 +484,7 @@ function fixedCats(){
   }
   // primi mesi d'uso (meno di 2 mesi di storia): una categoria col nome da spesa fissa (mutuo, affitto…) pagata
   // una sola volta al mese conta già come fissa, con l'ultimo importo inserito
-  const curC={};for(const e of expMonth(t.getFullYear(),t.getMonth()+1))if(!e.rec)(curC[e.category]=curC[e.category]||[]).push(e);
+  const curC=Object.create(null);for(const e of expMonth(t.getFullYear(),t.getMonth()+1))if(!e.rec)(curC[e.category]=curC[e.category]||[]).push(e);
   // solo se l'app si usa davvero da poco: con più storia, un pagamento isolato (bollo, assicurazione annuale) non è una spesa mensile
   let first='9999';for(const e of state.expenses)if(e.date<first)first=e.date;
   const young=first>=isoDate(new Date(t.getFullYear(),t.getMonth(),t.getDate()-60)),prevK=isoDate(new Date(t.getFullYear(),t.getMonth()-1,1));
@@ -557,7 +590,8 @@ function render(){
   if(!idxValid||idxN!==state.expenses.length+'/'+state.incomes.length)buildIndex();
   try{renderSelects()}catch(err){logError(err,'menu categorie')}
   try{renderCatPick();updAddBtn()}catch(err){logError(err,'scelta categoria')}
-  const safe=(fn,name)=>{try{fn()}catch(err){logError(err,'disegno '+name)}};
+  // un riquadro che non si disegna non resta un errore silenzioso: avviso discreto (al massimo ogni 8 s)
+  const safe=(fn,name)=>{try{fn()}catch(err){logError(err,'disegno '+name);if(Date.now()-lastErrToast>8000){lastErrToast=Date.now();try{toast('Un riquadro non si è aggiornato ('+name+'): dettagli in Impostazioni → Diagnostica')}catch{}}}};
   safe(({dash:renderDash,cal:renderCalTab,budget:renderBudget,anno:renderAnnual,mov:renderMoves,dati:renderDati,graf:renderGraphs})[curTab],curTab);
   if(arranging===curTab)safe(drawBars,'blocchi');
   if(selOn)safe(drawSel,'selezione');
@@ -605,9 +639,12 @@ function renderDash(){
   $('gauge').firstElementChild.style.width=Math.min(pct,100)+'%';
   $('gauge').setAttribute('aria-valuenow',Math.round(Math.min(pct,100)));
   $('gaugeCaption').title=inc&&extra&&sal?`Entrate: stipendio ${euro(sal)} + altre entrate ${euro(extra)}`:'';
+  // spese con data futura (in programma): restano nel totale del mese, come in Movimenti, Analisi ed Excel, ma si dicono
+  const tdS=todayStr(),plannedM=round2(expMonth().reduce((a,e)=>e.date>tdS?a+e.amount:a,0)),ofWhich=plannedM>0?` (di cui ${euro(plannedM)} in programma)`:'';
+  $('tot').parentElement.title=plannedM>0?`Comprende ${euro(plannedM)} di spese in programma (con data futura)`:'';
   $('gaugeCaption').textContent=inc
-    ?`Speso ${euro(t)} di ${euro(inc)} di entrate (${pct.toFixed(0)}%)`+(t>inc?' · hai speso più delle entrate':'')
-    :'Inserisci lo stipendio del mese (o aggiungi un’entrata) per vedere saldo e avanzamento.';
+    ?`Speso ${euro(t)}${ofWhich} di ${euro(inc)} di entrate (${pct.toFixed(0)}%)`+(t>inc?' · hai speso più delle entrate':'')
+    :plannedM>0?`Speso ${euro(t)}${ofWhich}. Inserisci lo stipendio del mese (o aggiungi un’entrata) per vedere saldo e avanzamento.`:'Inserisci lo stipendio del mese (o aggiungi un’entrata) per vedere saldo e avanzamento.';
 
   const nowD=new Date(), dim=new Date(y,m,0).getDate();
   const isCurrent=y===nowD.getFullYear()&&m===nowD.getMonth()+1, isFuture=new Date(y,m-1,1)>nowD;
@@ -641,13 +678,14 @@ function renderDash(){
   // Confronto con il mese prima sullo STESSO periodo (es. 1–10 dicembre contro 1–10 novembre)
   const pv=new Date(y,m-2,1), pY=pv.getFullYear(), pM=pv.getMonth()+1, vp=$('vsPrev');
   const lim=isCurrent?el:31, prev=sum(expMonth(pY,pM).filter(e=>+e.date.slice(8)<=lim));
-  if(prev&&spentToDate){const d=(spentToDate-prev)/prev*100;vp.textContent=(d>0?'+':'')+d.toFixed(0)+'%';vp.className='num '+(d>0?'neg':'pos')}
+  // mese futuro: solo spese in programma, il confronto non ha senso (come in Analisi)
+  if(prev&&spentToDate&&!isFuture){const d=(spentToDate-prev)/prev*100;vp.textContent=(d>0?'+':'')+d.toFixed(0)+'%';vp.className='num '+(d>0?'neg':'pos')}
   else{vp.textContent='—';vp.className='num'}
   vp.parentElement.title=isCurrent?`Spese dal 1 al ${el} di questo mese contro lo stesso periodo del mese prima`:'Spese del mese contro il mese prima';
 
   renderStrip();
   // i riquadri nascosti della Home non si calcolano (si ridisegnano appena li riattivi)
-  if(!homeOff('chartCard'))renderChart(avgAll);if(!homeOff('calRow')){renderCalendar();renderDay()}if(!homeOff('catCard'))renderCats();renderDashGoals();renderAccCard();renderDebtCard();renderHealth();renderNoSpend();renderAddMore();renderToday();renderUpcoming();renderSumReady();renderTips();renderFreq();
+  if(!homeOff('chartCard'))renderChart(avgAll);if(!homeOff('calRow')){renderCalendar();renderDay()}if(!homeOff('catCard'))renderCats();renderDashGoals();renderAccCard();renderDebtCard();renderHealth();renderNoSpend();renderAddMore();renderToday();renderUpcoming();renderSumReady();if(tipsLater){tipsLater=false;clearTimeout(renderTips.t);renderTips.t=setTimeout(()=>{try{if(curTab==='dash')renderTips()}catch(err){logError(err,'consigli')}},60)}else renderTips();renderFreq();   // dopo un'aggiunta i consigli arrivano un attimo dopo: il pannello si chiude subito
   try{renderHomeExtras()}catch(err){logError(err,'riquadri home')}
 }
 
@@ -700,7 +738,7 @@ function itemHtml(e,title,sub,isInc){
 
 function renderCats(){
   if(hasGroups())return renderGroupCats();
-  const map={};
+  const map=Object.create(null);
   expMonth().forEach(e=>map[e.category]=(map[e.category]||0)+e.amount);
   for(const c of Object.keys(state.budgets))map[c]??=0;
   const entries=Object.entries(map);
@@ -869,8 +907,12 @@ function renderMoves(){
   const tagHead=q.startsWith('#')&&q.length>1?tagSummaryHtml(q,exp):'';
   const sub=new Map(),subI=new Map(),yNow=todayStr().slice(0,4);for(const{e,inc:i}of arr){const M=i?subI:sub;M.set(e.date,(M.get(e.date)||0)+e.amount)}
   let html='',curDay='';
-  arr.slice(0,movLimit).forEach(({e,inc:i},ix)=>{
-    if(nFut&&ix===0)html+=`<h3 class="movSec">📅 In programma <small class="muted">${nFut} ${nFut===1?'movimento':'movimenti'}</small></h3>`;
+  // nella vista del mese «In programma» è chiuso (si apre con un tocco e l'app lo ricorda): in cima ci sono le spese già fatte
+  const futFold=nFut>0&&!global&&!local.futOpen;
+  arr.slice(0,movLimit+(futFold?nFut:0)).forEach(({e,inc:i},ix)=>{
+    if(nFut&&ix===0)html+=global?`<h3 class="movSec">📅 In programma <small class="muted">${nFut} ${nFut===1?'movimento':'movimenti'}</small></h3>`
+      :`<h3 class="movSec"><button type="button" class="ghost small" data-fut-tog aria-expanded="${!futFold}">📅 In programma · ${nFut} ${nFut===1?'movimento':'movimenti'}${futExp>0?' · '+euro(futExp):''} <span aria-hidden="true">${futFold?'▸':'▾'}</span></button></h3>`;
+    if(futFold&&ix<nFut)return;
     if(nFut&&ix===nFut)html+='<h3 class="movSec">Già fatti</h3>';
     if(e.date!==curDay){
       curDay=e.date;
@@ -880,7 +922,7 @@ function renderMoves(){
     html+=i?itemHtml(e,e.note||'Entrata','Entrata',true):itemHtml(e,e.note||e.category,e.note?e.category:'');
   });
   // Si mostrano 150 voci alla volta: anche con anni di dati la pagina resta leggera
-  if(arr.length>movLimit)html+=`<button class="more" data-more="1">Mostra altri ${Math.min(MOV_PAGE,arr.length-movLimit)} · ne restano ${arr.length-movLimit}</button>`;
+  {const lim=movLimit+(futFold?nFut:0);if(arr.length>lim)html+=`<button class="more" data-more="1">Mostra altri ${Math.min(MOV_PAGE,arr.length-lim)} · ne restano ${arr.length-lim}</button>`}
   $('moves').innerHTML=tagHead+html;
 }
 
@@ -1040,6 +1082,8 @@ function validCatName(name,except){
   if(!name)return[null,'Scrivi un nome per la categoria'];
   if(name.length>40)return[null,'Nome troppo lungo (massimo 40 caratteri)'];
   if(name===NEW_CAT||name===ONLY_INC)return[null,'Nome non valido'];
+  // nomi riservati di JavaScript («constructor», «toString», «__proto__»…): rompono i conti interni
+  if(name==='__proto__'||name in Object.prototype)return[null,'Questo nome è riservato: scegline un altro (es. «'+name+' 1»)'];
   const dup=state.cats.find(c=>sameCat(c,name)&&c!==except);
   if(dup)return[null,`Esiste già la categoria "${dup}"`];
   return[name,''];
@@ -1118,7 +1162,7 @@ function setMapValue(map,key,raw,el,label){
 }
 // Avviso quando una spesa porta la categoria all'80% o oltre il budget
 function budgetWarning(cat,date,before){
-  const b=state.budgets[cat];if(!b)return'';
+  const b=state.budgets[cat];if(!b||grpOf(cat)?.budget>0)return'';   // dentro una macrocategoria con budget vale quello (vedi activeBudgets)
   const[Y,M]=date.split('-').map(Number), after=catMonth(cat,Y,M);
   if(after>b&&before<=b)return ` — ⚠ budget "${cat}" superato (${euro(after)} di ${euro(b)})`;
   if(after>=.8*b&&before<.8*b)return ` — ${Math.round(after/b*100)}% del budget "${cat}"`;
@@ -1143,11 +1187,18 @@ async function addQuick(){
   adding=true;$('btnAdd').disabled=true;
   const n0=state.expenses.length+state.incomes.length;
   try{await addQuickInner();const added=state.expenses.length+state.incomes.length>n0;if(added&&addIsOpen())closeAdd();if(added)dropDemo()}
-  catch(err){logError(err,'aggiunta spesa');toast('Non sono riuscito ad aggiungere la spesa: '+(err.message||err))}
+  catch(err){logError(err,'aggiunta spesa');
+    // l'errore può arrivare DOPO l'inserimento (avvisi, previsioni): la spesa c'è, va salvata e non va reinserita
+    if(state.expenses.length+state.incomes.length>n0){try{persist()}catch{}try{render()}catch{}if(addIsOpen())closeAdd();toast('Spesa salvata, ma un riquadro non si è aggiornato (dettagli in Impostazioni → Diagnostica)')}
+    else toast('Non sono riuscito ad aggiungere la spesa: '+(err.message||err))}
   finally{adding=false;$('btnAdd').disabled=false}
 }
 async function addQuickInner(){
   if(!(parseNum($('aAmount').value)>0)&&$('aNote').value.trim())applyQuick($('aNote').value,true);
+  // frase con due numeri possibili o data inesistente (capita anche quando la frase è stata letta uscendo dal campo Nota):
+  // non si salva alla cieca, si fa controllare una volta (secondo tocco = conferma)
+  {const q=applyQuick.doubt;applyQuick.doubt=null;
+    if(q&&$('aAmount').value===numIn(q.amount)){$('aAmount').focus();toast(q.badDate?`La data «${q.badDate}» non esiste: correggila e premi di nuovo Aggiungi`:`Controlla l\u2019importo: ho capito ${euro(q.amount)} (non ${euro(q.alt)}). Se è giusto premi di nuovo Aggiungi`);return}}
   const amount=parseNum($('aAmount').value);
   if(!(amount>0)){invalid($('aAmount'),'Inserisci un importo valido');return}
   if(amount>MAX_AMT){invalid($('aAmount'),'Importo troppo alto: al massimo 1.000.000 €');return}
@@ -1166,7 +1217,7 @@ async function addQuickInner(){
       e.receipt=r;clearPendingReceipt();
     }
     const[Y,M]=date.split('-').map(Number), before=catMonth(e.category,Y,M);
-    state.expenses.push(e);idxValid=false;warn=budgetWarning(e.category,date,before)||groupWarning(e.category,date,before,e.amount)||forecastWarning(e.category);
+    idxAppend=idxValid?{n:state.expenses.length,id:e.id}:null;state.expenses.push(e);idxValid=false;tipsLater=true;warn=budgetWarning(e.category,date,before)||groupWarning(e.category,date,before,e.amount)||forecastWarning(e.category);
     if(ex.debt){state.debts.push(ex.debt);warn=ex.msg+warn;resetSplit()}
   }else{state.incomes.push(e);idxValid=false;
     // stipendio scritto due volte: nel campo «Stipendio» del mese e anche come entrata
@@ -1175,7 +1226,7 @@ async function addQuickInner(){
   $('aAmount').value='';$('aNote').value='';$('aQuickHint').hidden=true;
   persist();setSel(date);
   $('aAmount').placeholder='0';sizeAmt();
-  toast((kind==='incomes'?'Entrata di ':'Spesa di ')+euro(e.amount)+' aggiunta'+warn,
+  toast((kind==='incomes'?'Entrata di '+euro(e.amount)+' aggiunta':'Spesa di '+euro(e.amount)+' aggiunta in '+e.category)+warn,
     {label:'Annulla',fn:()=>removeItem(e.id,true)});
   $('aAmount').focus();
 }
@@ -1205,15 +1256,18 @@ function openEdit(id){
     $('eCat').value=e.category;$('eCat').dataset.prev=e.category;
   }
   $('modal').showModal();
-  $('eAmount').focus();$('eAmount').select();
+  // sul telefono la tastiera aperta subito copre «Salva»: si mette il fuoco sul titolo, l'importo si tocca solo se serve
+  if(matchMedia('(pointer:fine)').matches){$('eAmount').focus();$('eAmount').select()}else{const t=$('mTitle');t.tabIndex=-1;t.focus({preventScroll:true})}
 }
 function closeModal(){if($('modal').open)$('modal').close()}
 function saveExpense(){
   const{e,kind}=findItem($('eId').value);
   if(!e){closeModal();toast('Movimento non trovato');return}
   const amount=parseNum($('eAmount').value), date=$('eDate').value;
-  if(!(amount>0)){invalid($('eAmount'),'Inserisci un importo valido');return}
-  if(amount>MAX_AMT){invalid($('eAmount'),'Importo troppo alto: al massimo 1.000.000 €');return}
+  // rimborso già registrato (importo negativo, da backup o importazione): resta modificabile e può restare negativo
+  const refund=kind==='expenses'&&e.amount<0&&amount<0;
+  if(!(amount>0)&&!refund){invalid($('eAmount'),'Inserisci un importo valido');return}
+  if(Math.abs(amount)>MAX_AMT){invalid($('eAmount'),'Importo troppo alto: al massimo 1.000.000 €');return}
   if(!DATE_RE.test(date)){invalid($('eDate'),'Inserisci una data valida');return}
   const before=JSON.parse(JSON.stringify(e)),debtsBefore=state.debts.filter(d=>d.exp===e.id&&!d.settled).map(d=>({...d}));
   // spesa divisa: se cambi la tua parte, cambia in proporzione anche quella dell'altra persona (e il totale)
@@ -1431,7 +1485,7 @@ function guessCategory(merchant,text=''){
     if(ws.size){const hit=state.cats.filter(c=>nrm(subName(c)).split(' ').some(x=>x.length>=3&&ws.has(x)));if(hit.length===1)return hit[0]}}
   const w=merchant.toLowerCase().split(/\s+/)[0]||'';
   if(w.length>=3){
-    const counts={};
+    const counts=Object.create(null);
     for(const e of state.expenses)if(e.note.toLowerCase().startsWith(w))counts[e.category]=(counts[e.category]||0)+1;
     const best=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
     if(best)return best[0];
@@ -1598,9 +1652,11 @@ async function downloadJson(light){
   }
   state.meta.lastBackupAt=new Date().toISOString();out.meta.lastBackupAt=state.meta.lastBackupAt;
   persistLocal();
-  download(`budget_data_${todayStr()}${light?'_leggero':''}.json`,JSON.stringify(out),'application/json');
+  const fname=`budget_data_${todayStr()}${light?'_leggero':''}.json`;
+  download(fname,JSON.stringify(out),'application/json');
   renderBackupBadge();renderBanner();
-  toast((light?'Backup leggero scaricato':'Backup scaricato')+(missing?` (${missing} allegati non presenti su questo dispositivo)`:''));
+  // si dice dove cercare il file e a cosa serve (chi è poco pratico non lo sa)
+  toast((light?'Backup leggero scaricato':'Backup scaricato')+`: ${fname}, di solito nella cartella Download. Tienilo: serve a recuperare tutto`+(missing?` (${missing} allegati non presenti su questo dispositivo)`:''));
 }
 $('importFile').addEventListener('change',async()=>{
   const f=$('importFile').files[0];
@@ -1613,13 +1669,14 @@ $('importFile').addEventListener('change',async()=>{
     if((data.schema||1)>SCHEMA)throw new Error('il backup è stato creato da una versione più recente dell\u2019app: aggiorna prima l\u2019app');
   }catch(err){alert('File non valido: '+err.message+'\nI dati esistenti non sono stati modificati.');return}
   // righe che non si possono leggere (data o importo non validi): si dice PRIMA di sostituire
-  let ok=0,bad=0,sample='';try{const n=normalize(structuredClone(data));ok=n.expenses.length+n.incomes.length;bad=Math.max(0,data.expenses.length+(Array.isArray(data.incomes)?data.incomes.length:0)-ok);
+  // righe importate ma da controllare: importi oltre il limite e giorni inesistenti (portati all'ultimo giorno del mese)
+  let ok=0,bad=0,sample='',odd='';try{const n=normalize(structuredClone(data));ok=n.expenses.length+n.incomes.length;
+    {const big=[...n.expenses,...n.incomes].filter(x=>Math.abs(x.amount)>MAX_AMT).length,fixed=[...data.expenses,...(Array.isArray(data.incomes)?data.incomes:[])].filter(x=>x&&DATE_RE.test(x.date)&&fixDay(x.date)!==x.date).length;
+      if(big||fixed)odd=`\n\n⚠ Da controllare dopo l\u2019importazione:${big?`\n· ${big} righe con importi oltre 1.000.000 €`:''}${fixed?`\n· ${fixed} righe con un giorno che non esiste (es. 31 febbraio): spostate all\u2019ultimo giorno del mese`:''}`}bad=Math.max(0,data.expenses.length+(Array.isArray(data.incomes)?data.incomes.length:0)-ok);
     if(bad){const ids=new Set([...n.expenses,...n.incomes].map(x=>x.id)),b=[...data.expenses,...(data.incomes||[])].find(x=>!x||!ids.has(x.id));sample=b?JSON.stringify(b).slice(0,90):''}}catch{}
-  if(!confirm(`Sostituire i dati attuali (${state.expenses.length} spese) con quelli del file (${data.expenses.length} spese)?`+(bad?`\n\n⚠ ${bad} righe del file non sono leggibili (data o importo non validi) e NON verranno importate.${sample?'\nEsempio: '+sample:''}`:'')+(sync?'\nLa sostituzione verrà applicata anche agli altri dispositivi sincronizzati.':'')+'\n\nI dati attuali restano salvati per 7 giorni: puoi tornare indietro.'))return;
-  const old=state;
-  await keepPreReplace();
-  replaceAll(data);
-  if(!persist()){state=old;return}
+  if(!confirm(`Sostituire i dati attuali (${state.expenses.length} spese) con quelli del file (${data.expenses.length} spese)?`+(bad?`\n\n⚠ ${bad} righe del file non sono leggibili (data o importo non validi) e NON verranno importate.${sample?'\nEsempio: '+sample:''}`:'')+odd+(sync?'\nLa sostituzione verrà applicata anche agli altri dispositivi sincronizzati.':'')+'\n\nI dati attuali restano salvati per 7 giorni: puoi tornare indietro.'))return;
+  if(!await safePreReplace())return;
+  replaceAll(data);persist();
   await migratePdfs();runRecurring();render();
   toast('Importati '+state.expenses.length+' movimenti');
 });
@@ -1972,7 +2029,8 @@ async function exportExcel(){
     const at=4+years.length;
     AN.set(0,at,'Totale',XS.labelT);
     ['B','C','D','E','F'].forEach((L2,i)=>AN.set(1+i,at,round2(AN.rows.slice(4,at).reduce((t,r)=>t+(+r[1+i].v||0),0)),XS.moneyT,`SUM(${L2}5:${L2}${at})`));
-    AN.set(6,at,'',XS.pctT,`IF(D${at+1}>0,F${at+1}/D${at+1},"")`).set(7,at,state.expenses.length,XS.intT,`SUM(H5:H${at})`).set(8,at,'',XS.labelT);
+    {const tD=round2(ac.E.reduce((t,v)=>t+v,0)),tF=round2(ac.G.reduce((t,v)=>t+v,0));AN.set(6,at,tD>0?tF/tD:'',XS.pctT,`IF(D${at+1}>0,F${at+1}/D${at+1},"")`)}
+    AN.set(7,at,state.expenses.length,XS.intT,`SUM(H5:H${at})`).set(8,at,'',XS.labelT);
     AN.cfRule(`F5:F${at+1}`,'<cfRule type="cellIs" dxfId="0" priority="PRIO" operator="lessThan"><formula>0</formula></cfRule>');
     AN.freeze={r:4};
     if(years.length){
@@ -1991,16 +2049,21 @@ async function exportExcel(){
     BU.set(0,1,`Speso nel mese in corso (${MONTHS[+cmK.slice(5)-1]} ${cmK.slice(0,4)}) e media dei 12 mesi completi precedenti.`,XS.muted);
     ['Categoria','Budget mensile','Speso questo mese','% usato','Media ultimi 12 mesi','Mesi oltre budget'].forEach((h,c)=>BU.set(c,3,h,XS.head));
     const bcats=[...state.cats].sort((a,b2)=>(state.budgets[b2]?1:0)-(state.budgets[a]?1:0)||a.localeCompare(b2,'it'));
+    // totali salvati nel file (non 0): le anteprime che non ricalcolano le formule (iPhone, Mail, pandas) mostrano i numeri veri
+    let curT=0,avgT=0,curB=0;
     bcats.forEach((c,i)=>{
       const r=4+i, rr=r+1, b=state.budgets[c]||0;
       const cur=sumBy(state.expenses,e=>e.category===c&&e.date.startsWith(cmK));
       const per=last12.map(k=>sumBy(state.expenses,e=>e.category===c&&e.date.startsWith(k)));
+      curT+=cur;avgT+=round2(per.reduce((t,v)=>t+v,0)/12);if(b)curB+=cur;
       BU.set(0,r,c,XS.text);if(b)BU.set(1,r,b,XS.money);
       BU.set(2,r,cur,XS.money).set(3,r,b?cur/b:'',XS.pct,`IF(B${rr}>0,C${rr}/B${rr},"")`);
       BU.set(4,r,round2(per.reduce((t,v)=>t+v,0)/12),XS.money).set(5,r,b?per.filter(v=>v>b).length:'',XS.int);
     });
     const bt=4+bcats.length;
-    BU.set(0,bt,'Totale',XS.labelT).set(1,bt,sum(Object.values(state.budgets)),XS.moneyT,`SUM(B5:B${bt})`).set(2,bt,0,XS.moneyT,`SUM(C5:C${bt})`).set(3,bt,'',XS.pctT,`IF(B${bt+1}>0,C${bt+1}/B${bt+1},"")`).set(4,bt,0,XS.moneyT,`SUM(E5:E${bt})`).set(5,bt,'',XS.labelT);
+    // «% usato» totale: solo le spese delle categorie che hanno un budget, diviso la somma dei budget
+    const bTot=round2(bcats.reduce((t,c)=>t+(state.budgets[c]||0),0));
+    BU.set(0,bt,'Totale',XS.labelT).set(1,bt,bTot,XS.moneyT,`SUM(B5:B${bt})`).set(2,bt,round2(curT),XS.moneyT,`SUM(C5:C${bt})`).set(3,bt,bTot>0?round2(curB)/bTot:'',XS.pctT,`IF(B${bt+1}>0,SUMIF(B5:B${bt},">0",C5:C${bt})/B${bt+1},"")`).set(4,bt,round2(avgT),XS.moneyT,`SUM(E5:E${bt})`).set(5,bt,'',XS.labelT);
     BU.cfRule(`D5:D${bt+1}`,'<cfRule type="cellIs" dxfId="1" priority="PRIO" operator="greaterThan"><formula>1</formula></cfRule>');
     BU.cfRule(`D5:D${bt}`,'<cfRule type="dataBar" priority="PRIO"><dataBar><cfvo type="num" val="0"/><cfvo type="num" val="1"/><color rgb="FFE8B84B"/></dataBar></cfRule>');
     BU.freeze={r:4};
@@ -2105,7 +2168,7 @@ async function exportExcel(){
       if(n)S.autoFilter=`A10:F${lastR}`;
       else S.set(0,first-1,'Nessun movimento registrato in questo mese.',XS.muted);
       // riepilogo per categoria + grafico
-      const cm={};list.filter(e=>e.t==='Spesa').forEach(e=>cm[e.category]=(cm[e.category]||0)+e.amount);
+      const cm=Object.create(null);list.filter(e=>e.t==='Spesa').forEach(e=>cm[e.category]=(cm[e.category]||0)+e.amount);
       const ce=Object.entries(cm).sort((a,b)=>b[1]-a[1]);
       ['Categoria','Speso','% del mese','Budget','Stato'].forEach((h,c)=>S.set(7+c,9,h,XS.head));
       ce.forEach(([cat,v],i)=>{
@@ -2155,11 +2218,11 @@ async function exportExcel(){
 
 async function resetAll(){
   if(!confirm('Cancellare TUTTI i dati e ripartire dai dati di esempio?\nSe non hai un backup recente, scaricalo prima.'+(sync?'\nVerranno cancellati anche sugli altri dispositivi sincronizzati.':'')+'\n\nPer 7 giorni potrai annullare da «Ripristina i dati di prima».'))return;
-  await keepPreReplace();replaceAll({expenses:demoExpenses()});save();toast('Dati di esempio ripristinati');
+  if(!await safePreReplace())return;replaceAll({expenses:demoExpenses()});save();toast('Dati di esempio ripristinati');
 }
 async function wipeAll(){
   if(!confirm('Cancellare TUTTI i dati e partire da zero?\nSe non hai un backup recente, scaricalo prima.'+(sync?'\nVerranno cancellati anche sugli altri dispositivi sincronizzati.':'')+'\n\nPer 7 giorni potrai annullare da «Ripristina i dati di prima».'))return;
-  await keepPreReplace();replaceAll({});save();toast('Archivio svuotato');
+  if(!await safePreReplace())return;replaceAll({});save();toast('Archivio svuotato');
 }
 
 /* ================================================================
@@ -2254,7 +2317,7 @@ function mergeStates(a,b){
     return[...mp.values()].filter(x=>!(tomb[x.id]>=x.u));
   };
   const map=name=>{
-    const r={};
+    const r=Object.create(null);
     for(const k of new Set([...Object.keys(a[name]),...Object.keys(b[name])])){
       if(k==='__proto__')continue;
       const sa=get(a.stamps,name+':'+k)||0, sb=get(b.stamps,name+':'+k)||0,va=get(a[name],k),vb=get(b[name],k);
@@ -2343,13 +2406,21 @@ async function connectSync(){
       key=await deriveKey(pass,salt);
       main=await gh('/gists',{method:'POST',token,body:{description:MAIN_DESC,public:false,files:{'README.md':{content:README},'salt.txt':{content:salt}}}});
     }
-    if(!pdf)pdf=await gh('/gists',{method:'POST',token,body:{description:PDF_DESC,public:false,files:{'README.md':{content:README}}}});
     if(remote){
       const n=state.expenses.length+state.incomes.length;
-      if(n&&!confirm(`Nel cloud ci sono già dei dati (${remote.expenses?.length||0} spese).\n\nOK = UNISCI: tieni i ${n} movimenti di questo dispositivo e aggiungi quelli del cloud (consigliato)\nAnnulla = usa solo i dati del cloud (quelli di questo dispositivo vengono sostituiti)`)){
-        state={...fromShared(remote),meta:{...state.meta,okIds:remote.okIds||[]}};persistLocal();
+      // tre scelte esplicite: chiudere la finestra (Esc, Indietro) non sostituisce MAI i dati di questo dispositivo
+      if(n){
+        const v=await choose('Nel cloud ci sono già dei dati',`<p>Nel cloud ci sono <b>${remote.expenses?.length||0} spese</b>; su questo dispositivo ci sono <b>${n} movimenti</b>.</p><p class="muted">«Unisci» tiene tutto: i movimenti di questo dispositivo e quelli del cloud.</p>`,
+          [{v:'merge',label:'Unisci (consigliato)',primary:true},{v:'replace',label:'Sostituisci con il cloud…'},{v:'no',label:'Non collegare'}]);
+        if(v!=='merge'&&v!=='replace'){toast('Collegamento annullato: non è cambiato nulla');return}
+        if(v==='replace'){
+          if(!confirm(`I ${n} movimenti di questo dispositivo verranno sostituiti da quelli del cloud.\nPer 7 giorni potrai tornare indietro da «Ripristina i dati di prima».\n\nContinuare?`)){toast('Collegamento annullato: non è cambiato nulla');return}
+          if(!await safePreReplace())return;
+          replaceAll(fromShared(remote));persistLocal();
+        }
       }
     }
+    if(!pdf)pdf=await gh('/gists',{method:'POST',token,body:{description:PDF_DESC,public:false,files:{'README.md':{content:README}}}});
     sync={token,login:user.login,gistId:main.id,pdfGistId:pdf.id,key,uploaded:[],pdfCheckedAt:0,pdfDirty:true,lastSyncAt:0};
     writeJSON(SYNC_KEY,sync);
     $('syncToken').value='';$('syncPass').value='';
@@ -2428,7 +2499,8 @@ async function syncPdfs(force){
   let localKeys=[];try{localKeys=await idb.keys()}catch{}
   const have=new Set([...localKeys,...attachments().filter(p=>p.data).map(p=>p.fid)]);
   const missing=[...refs.keys()].filter(f=>!have.has(f));
-  const stale=[...uploaded].some(f=>!refs.has(f));
+  const keep=await preReplaceFids();   // allegati della copia di 7 giorni: restano anche nel cloud
+  const stale=[...uploaded].some(f=>!refs.has(f)&&!keep.has(f));
   const needGet=force||sync.pdfDirty||stale||(missing.some(f=>f.startsWith('pdf_'))&&Date.now()-(sync.pdfCheckedAt||0)>10*60e3);
   const files={};let remoteNames=null;
   if(needGet){
@@ -2440,7 +2512,7 @@ async function syncPdfs(force){
     }
     for(const fid of remoteNames){
       if(refs.has(fid))uploaded.add(fid);
-      else{writeChunks(files,g.files,fid,'');uploaded.delete(fid)}
+      else if(!keep.has(fid)){writeChunks(files,g.files,fid,'');uploaded.delete(fid)}
     }
   }
   for(const[fid,p]of refs){
@@ -2477,6 +2549,7 @@ document.addEventListener('click',ev=>{if(!state&&ev.target.closest?.('.top,.tab
 on('backupBadge','click',()=>downloadJson(false));
 on('syncBadge','click',()=>{if(sync)syncNow(true);else{show('dati');$('syncCard').scrollIntoView({block:'start'});setTimeout(()=>$('syncToken').focus(),300)}});
 on('bannerDl','click',()=>downloadJson(false));
+on('unsavedDl','click',()=>downloadJson(false));
 on('bannerLater','click',()=>{local.snoozeUntil=Date.now()+3*864e5;writeJSON(LOCAL_KEY,local);renderBanner()});
 on('btnCsv','click',exportCsv);
 document.addEventListener('click',ev=>{if(ev.target.closest('.xlsBtn'))exportExcel()});
@@ -2558,11 +2631,13 @@ on('calendar','keydown',ev=>{
 });
 on('moves','click',ev=>{if(ev.target.closest('[data-more]')){movLimit+=MOV_PAGE;renderMoves()}});
 for(const id of['dayList','moves','hrList'])on(id,'click',ev=>{const it=ev.target.closest('button.item');if(it)openEdit(it.dataset.id)});
+on('moves','click',ev=>{if(!ev.target.closest('[data-fut-tog]'))return;local.futOpen=local.futOpen?0:1;writeJSON(LOCAL_KEY,local);renderMoves();$('moves').querySelector('[data-fut-tog]')?.focus()});
 
 // Budget per categoria e regole ricorrenti
 on('budgetList','change',ev=>{
   const c=ev.target.dataset.budget;
-  if(c!=null&&setMapValue('budgets',c,ev.target.value,ev.target,'Budget'))setTimeout(render);
+  // conferma visibile: prima il budget si salvava senza nessun messaggio
+  if(c!=null&&setMapValue('budgets',c,ev.target.value,ev.target,'Budget')){setTimeout(render);const v=state.budgets[c];toast(v?`Budget di ${c}: ${euro(v)} al mese – salvato`:`Budget di ${c} tolto`)}
 });
 on('budgetList','keydown',ev=>{if(ev.key==='Enter'&&ev.target.dataset.budget!=null)ev.target.blur()});
 on('recList','click',ev=>{
@@ -2870,7 +2945,12 @@ function takeLinkFromUrl(hash=location.hash){
 // Avviso sulla Dashboard e indicatore in alto quando il dispositivo non è collegato
 function renderDemo(){
   const E=state.expenses;   // every() si ferma al primo movimento vero: niente scansione di tutto l'archivio
-  $('demoBanner').hidden=!(E.length&&!state.incomes.length&&!local.demoKeep&&E.every(isDemo));
+  const only=E.length&&!state.incomes.length&&!local.demoKeep&&E.every(isDemo);
+  // «Tienile per ora» e poi spese vere: le spese inventate resterebbero per sempre nei totali. Avviso fisso finché non si tolgono
+  let n=0;if(!only&&local.demoKeep&&E.length){ensureIdx();if(renderDemo.k!==hrGen){renderDemo.k=hrGen;renderDemo.n=E.filter(isDemo).length}n=renderDemo.n;if(n===E.length&&!state.incomes.length)n=0}
+  $('demoBanner').hidden=!(only||n);$('demoKeep').hidden=!!n;
+  $('demoText').innerHTML=n?`Nei totali ci sono ancora <b>${n} spese di esempio</b> (inventate).`:'<b>Benvenuto!</b> Le spese che vedi sono solo un esempio per mostrarti l\'app.';
+  $('demoClear').textContent=n?'Toglile':'Inizia da zero';
 }
 // alla prima spesa vera le spese di esempio spariscono da sole (non si mescolano ai tuoi dati)
 function dropDemo(){
@@ -2880,7 +2960,8 @@ function dropDemo(){
 }
 on('demoClear','click',()=>{
   for(const e of state.expenses)if(isDemo(e))tombstone(e.id);
-  state.expenses=state.expenses.filter(e=>!isDemo(e));idxValid=false;delete local.orgAsked;autoOrgIfNew();save();toast('Fatto: ora l\u2019app è vuota e pronta per le tue spese');
+  const mixed=state.expenses.some(e=>!isDemo(e))||state.incomes.length>0;
+  state.expenses=state.expenses.filter(e=>!isDemo(e));idxValid=false;delete local.orgAsked;autoOrgIfNew();save();toast(mixed?'Fatto: ho tolto le spese di esempio, restano solo le tue':'Fatto: ora l\u2019app è vuota e pronta per le tue spese');
 });
 on('demoKeep','click',()=>{local.demoKeep=1;writeJSON(LOCAL_KEY,local);$('demoBanner').hidden=true});
 function renderSyncHint(){
@@ -3352,6 +3433,7 @@ async function wipeProfile(id){
   const suf=id==='p0'?'':'_'+id;
   for(const k of['budget_flow_download_ok_v1','budget_flow_sync_v1','budget_flow_local_v1'])
     for(const kk of[k+suf,k+suf+'_pending'])try{localStorage.removeItem(kk)}catch{}
+  {const pf='budget_flow_download_ok_v1'+suf+'_pending_',ks=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith(pf))ks.push(k)}}catch{}for(const k of ks)try{localStorage.removeItem(k)}catch{}}
   await new Promise(res=>{try{const r=indexedDB.deleteDatabase('budget_flow'+suf);r.onsuccess=r.onerror=r.onblocked=()=>res()}catch{res()}});
 }
 const reloadTo=tab=>{history.replaceState(null,'','#/'+tab);location.reload()};
@@ -3450,7 +3532,7 @@ async function renderSecurity(){
 
 
 function renderGroupCats(){
-  const by={};for(const e of expMonth())by[e.category]=(by[e.category]||0)+e.amount;
+  const by=Object.create(null);for(const e of expMonth())by[e.category]=(by[e.category]||0)+e.amount;
   const rows=sortedGroups().map(g=>{const cs=groupCats(g.id),v=round2(cs.reduce((a,c)=>a+(by[c]||0),0));return{g,v,subs:cs.map(c=>[c,by[c]||0]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1])}});
   const other=ungrouped().map(c=>[c,by[c]||0]).filter(x=>x[1]>0);
   if(other.length)rows.push({g:{id:'',name:'Altre categorie',icon:'📂',budget:0},v:round2(other.reduce((a,x)=>a+x[1],0)),subs:other.sort((a,b)=>b[1]-a[1])});
@@ -3475,6 +3557,10 @@ function renderGroupCats(){
 const hasGroups=()=>state.groups.length>0;
 const sortedGroups=()=>[...state.groups].sort((a,b)=>a.order-b.order||a.name.localeCompare(b.name,'it'));
 const grpOf=c=>{const id=state.catGroup[c];return id?state.groups.find(g=>g.id===id)||null:null};
+/* Budget di categoria ATTIVI: una regola sola per Piani, quota del giorno, avvisi, riepilogo e consigli.
+   Il budget di una categoria dentro una macrocategoria che ha già un budget resta salvato ma non conta
+   (vale quello della macrocategoria); torna attivo se si toglie il budget della macrocategoria. */
+const activeBudgets=()=>Object.entries(state.budgets).filter(([c,b])=>b>0&&!(grpOf(c)?.budget>0));
 const groupCats=id=>state.cats.filter(c=>state.catGroup[c]===id);
 const ungrouped=()=>state.cats.filter(c=>!grpOf(c));
 // Categoria senza macrocategoria: in quale andrebbe? (stesso nome, poi le regole dell'organizzazione proposta, poi "Altre spese")
@@ -3726,7 +3812,7 @@ function drawGroupColors(){
   $('budgetList').addEventListener('change',ev=>{
     const id=ev.target.dataset.gBudget;if(id==null)return;const g=state.groups.find(x=>x.id===id);
     const v=ev.target.value.trim()?parseNum(ev.target.value):0;if(Number.isNaN(v)||v<0)return invalid(ev.target,'Budget non valido');
-    g.budget=round2(v);g.u=now();save();
+    g.budget=round2(v);g.u=now();save();toast(g.budget?`Budget di ${g.name}: ${euro(g.budget)} al mese – salvato`:`Budget di ${g.name} tolto`);
   });
   $('styleGroup').addEventListener('change',ev=>{if(styleCat){setCatGroup(styleCat,ev.target.value);save();toast('Spostata in '+(grpOf(styleCat)?.name||'"Altre categorie"'))}});
 })();
@@ -3803,6 +3889,15 @@ function typicalAmount(e){
     if(own.length>=4)return{label:'“'+cap(w)+'”',med:round2(median(own)),p90:quant(own,.9),max:Math.max(...own)}}
   if(pool.length>=8){const a=pool.map(x=>x.amount);return{label:e.category,med:round2(median(a)),p90:quant(a,.9),max:Math.max(...a)}}
   return null;
+}
+// Domanda con pulsanti espliciti (al posto di confirm, dove «Annulla» sarebbe ambiguo). Esc o chiusura = '' (nessuna scelta)
+function choose(title,html,btns){
+  return new Promise(res=>{
+    const d=$('pickDlg');$('pickTitle').textContent=title;$('pickMsg').innerHTML=html;d.returnValue='';
+    $('pickBtns').replaceChildren(...btns.map(b=>{const el=document.createElement('button');el.type='button';el.textContent=b.label;if(b.primary)el.className='primary';el.addEventListener('click',()=>d.close(b.v));return el}));
+    d.addEventListener('close',()=>res(d.returnValue||''),{once:true});
+    d.showModal();
+  });
 }
 let chkResolve=null;
 function checkExpense(e){
@@ -3904,12 +3999,12 @@ function forecastWarning(c){
 function seasonTip(add,Y,M,d,dim){
   let TY=Y,TM=M,when='questo mese';
   if(d>=dim-9){TM=M%12+1;TY=M===12?Y+1:Y;when='il prossimo mese'}else if(d>7)return;
-  const per={};let yrs=0,lyT=0,baseT=0;
+  const per=Object.create(null);let yrs=0,lyT=0,baseT=0;
   for(let k=1;k<=2;k++){
     const ly=expMonth(TY-k,TM).filter(e=>!isFixedExp(e));if(!ly.length)continue;
     const bm=[];for(let j=1;j<=3;j++){const dd=new Date(TY-k,TM-1-j,1),a=expMonth(dd.getFullYear(),dd.getMonth()+1).filter(e=>!isFixedExp(e));if(a.length)bm.push(a)}
     if(bm.length<2)continue;yrs++;
-    const c1={},c0={};for(const e of ly)c1[e.category]=(c1[e.category]||0)+e.amount;
+    const c1=Object.create(null),c0=Object.create(null);for(const e of ly)c1[e.category]=(c1[e.category]||0)+e.amount;
     for(const a of bm)for(const e of a)c0[e.category]=(c0[e.category]||0)+e.amount/bm.length;
     for(const c of new Set([...Object.keys(c1),...Object.keys(c0)]))per[c]=(per[c]||0)+(c1[c]||0)-(c0[c]||0);
     lyT+=sum(ly);baseT+=bm.reduce((a,x)=>a+sum(x),0)/bm.length;
@@ -3991,7 +4086,7 @@ function budgetFixes(Y,M){
       const sugg=Math.max(10,Math.ceil(Math.max(mx*1.1,yMx)/10)*10);if(sugg<b)out.push({id,name,b,v,sugg,up:false,apply})}
   };
   for(const g of state.groups)if(g.budget)check(g.name,g.budget,new Set(groupCats(g.id)),x=>{g.budget=x;g.u=now()},'g:'+g.id);
-  for(const[c,b]of Object.entries(state.budgets))if(b)check(c,b,new Set([c]),x=>{state.budgets[c]=x;stamp('budgets',c)},'c:'+c);
+  for(const[c,b]of activeBudgets())check(c,b,new Set([c]),x=>{state.budgets[c]=x;stamp('budgets',c)},'c:'+c);
   return out.sort((a,b)=>Math.abs(b.sugg-b.b)-Math.abs(a.sugg-a.b));
 }
 function buildTips(){
@@ -4009,7 +4104,7 @@ function buildTips(){
   // categorie «a bolletta» (al massimo un pagamento al mese): la previsione giorno per giorno non ha senso
   const BILL_RX=/bollett|luce|gas\b|acqua|utenz|energia|telefon|internet|condomin|assicur|mutuo|affitt|rata/i;
   const fewPay=c=>{if(BILL_RX.test(c+' '+(grpOf(c)?.name||'')))return true;let n=0;for(let k=1;k<=3;k++){const dd=new Date(Y,M-1-k,1);for(const e of expMonth(dd.getFullYear(),dd.getMonth()+1))if(e.category===c)n++}return n>0&&n<=3};
-  for(const c of Object.keys(state.budgets)){
+  for(const[c]of activeBudgets()){
     const f=catForecast(c);if(!f)continue;if(!f.over&&f.overDay&&(fewPay(c)||(f.spent<=0&&d<=5)))continue;   // nei primi giorni, senza ancora spese, nessuna previsione
     if(f.over)add({id:`over:${c}:${cur}`,kind:'alert',icon:'⚠️',score:1000,text:`Hai già superato il budget <b>${esc(c)}</b>: finora ${euro(f.spent)} su ${euro(f.b)}${f.planned>0?` (più ${euro(f.planned)} già programmati)`:''}.`});
     else if(f.overDay){const perDay=Math.max(0,(f.b-f.spent-f.fixedLeft)/Math.max(1,f.daysLeft));
@@ -4047,11 +4142,11 @@ function buildTips(){
   const prev=[];for(let k=1;k<=3;k++){const dd=new Date(Y,M-1-k,1),py=dd.getFullYear(),pm=dd.getMonth()+1;if(expMonth(py,pm).length)prev.push([py,pm])}
   if(prev.length>=2){
     const N=prev.length,pExp=prev.flatMap(([py,pm])=>expMonth(py,pm)),varExp=pExp.filter(e=>!isFixedExp(e));
-    const byCat={};for(const e of varExp)(byCat[e.category]??=[]).push(e);
+    const byCat=Object.create(null);for(const e of varExp)(byCat[e.category]??=[]).push(e);
     const avgCat=c=>(byCat[c]||[]).reduce((a,e)=>a+e.amount,0)/N;
     // b) categorie in forte aumento questo mese
     if(d>=10){
-      const td=todayStr(),curBy={},curN={},curMx={};for(const e of expMonth(Y,M))if(e.date<=td&&!isFixedExp(e)){const c=e.category;curBy[c]=(curBy[c]||0)+e.amount;curN[c]=(curN[c]||0)+1;curMx[c]=Math.max(curMx[c]||0,e.amount)}
+      const td=todayStr(),curBy=Object.create(null),curN=Object.create(null),curMx=Object.create(null);for(const e of expMonth(Y,M))if(e.date<=td&&!isFixedExp(e)){const c=e.category;curBy[c]=(curBy[c]||0)+e.amount;curN[c]=(curN[c]||0)+1;curMx[c]=Math.max(curMx[c]||0,e.amount)}
       // il "solito" tiene conto della stagione: a dicembre spendere di più al ristorante è normale
       Object.entries(curBy).map(([c,v])=>({c,proj:v/d*dim,avg:avgCat(c)*seasonFactor(new Set([c]),Y,M)})).filter(x=>curN[x.c]>=3&&curMx[x.c]<=curBy[x.c]*.6&&x.avg>=30&&x.proj>=x.avg*1.4&&x.proj-x.avg>=30&&!state.budgets[x.c]&&!oddCats.has(x.c)&&!/mutuo|affitt|\brata|finanziam|prestit/i.test(x.c))
         .sort((a,b)=>(b.proj-b.avg)-(a.proj-a.avg)).slice(0,2)
@@ -4068,7 +4163,8 @@ function buildTips(){
     const subs=new Map();
     for(const r of state.recurring)if((r.end===''||r.end>=cur)&&(/abbonam|stream/i.test(r.category)||STREAMING.test(r.note)))subs.set(nrm(r.note||r.category),{name:r.note||r.category,amount:r.amount});
     const g=new Map();for(const e of pExp){if(e.rec||!STREAMING.test(e.note))continue;const k=nrm(e.note);(g.get(k)||g.set(k,[]).get(k)).push(e)}
-    for(const[k,arr]of g)if(!subs.has(k)&&new Set(arr.map(e=>e.date.slice(0,7))).size>=Math.min(3,N))subs.set(k,{name:arr[0].note,amount:round2(median(arr.map(e=>e.amount)))});
+    // importo dell'ULTIMO pagamento (non la mediana): dopo un rincaro il totale al mese deve essere quello di oggi
+    for(const[k,arr]of g)if(!subs.has(k)&&new Set(arr.map(e=>e.date.slice(0,7))).size>=Math.min(3,N)){const lt=arr.reduce((p,q)=>q.date>p.date?q:p);subs.set(k,{name:lt.note,amount:round2(lt.amount)})}
     if(subs.size>=2){const list=[...subs.values()],tot=round2(list.reduce((a,x)=>a+x.amount,0));
       add({id:`subs:${list.map(x=>nrm(x.name)).sort().join(',')}`,kind:'tip',icon:'📺',score:tot*12*.3,text:`Hai <b>${list.length} abbonamenti</b> per <b>${euro(tot)} al mese</b> (${euro(tot*12)} l'anno): ${list.map(x=>esc(x.name)).join(', ')}. Li usi davvero tutti?`})}
     // e) giorno della settimana in cui si spende di più
@@ -4094,7 +4190,8 @@ function buildTips(){
     }
     // h) budget mancanti: macrocategorie (se ci sono) o categorie che pesano di più.
     //    Solo spese di tutti i mesi (presenti negli ultimi 3 mesi completi): niente budget per tasse, visite, scuola o spese una tantum
-    const NOBUD=/tass|impost|bollo|salute|medic|farmac|dentist|scuol|universit|mutuo|affitt|rata|finanz|assicur|regal|viagg|vacanz/i;
+    // bollette e utenze cambiano con la stagione (gas d'inverno): un budget calcolato su pochi mesi scatterebbe ogni inverno
+    const NOBUD=/tass|impost|bollo|salute|medic|farmac|dentist|scuol|universit|mutuo|affitt|rata|finanz|assicur|regal|viagg|vacanz|bollett|utenz|luce|\bgas\b|energia/i;
     const last3=[1,2,3].map(k=>{const dd=new Date(y,m-1-k,1);return[dd.getFullYear(),dd.getMonth()+1]});
     const steady=c=>!NOBUD.test(c+' '+(grpOf(c)?.name||''))&&last3.every(([py,pm])=>expMonth(py,pm).some(e=>e.category===c&&!e.rec));
     if(hasGroups())state.groups.filter(g=>!g.budget&&!NOBUD.test(g.name)&&groupCats(g.id).some(steady)).map(g=>({g,avg:groupCats(g.id).filter(steady).reduce((a,c)=>a+avgCat(c),0)})).filter(x=>x.avg>=50).sort((a,b)=>b.avg-a.avg).slice(0,2).forEach(({g,avg})=>{
@@ -4207,12 +4304,12 @@ function monthSummary(Y,M){
   const last6=[];for(let k=1;k<=6;k++){const d=new Date(Y,M-1-k,1),v=totalMonth(d.getFullYear(),d.getMonth()+1);if(v)last6.push(v)}
   const avg6=last6.length?round2(last6.reduce((a,b)=>a+b,0)/last6.length):0;
   const K=e=>bucketOf(e.category);
-  const by={},pby={};for(const e of exps)by[K(e)]=(by[K(e)]||0)+e.amount;for(const e of pExps)pby[K(e)]=(pby[K(e)]||0)+e.amount;
-  const byCat={};for(const e of exps)byCat[e.category]=(byCat[e.category]||0)+e.amount;
+  const by=Object.create(null),pby=Object.create(null);for(const e of exps)by[K(e)]=(by[K(e)]||0)+e.amount;for(const e of pExps)pby[K(e)]=(pby[K(e)]||0)+e.amount;
+  const byCat=Object.create(null);for(const e of exps)byCat[e.category]=(byCat[e.category]||0)+e.amount;
   const cats=Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>({c,v:round2(v),p:round2(pby[c]||0)}));
   const over=[...state.groups.filter(g=>g.budget).map(g=>({c:g.name,b:g.budget,v:round2(groupCats(g.id).reduce((a,c)=>a+(byCat[c]||0),0))})),
-    ...Object.entries(state.budgets).map(([c,b])=>({c,b,v:round2(byCat[c]||0)}))].filter(x=>x.v>x.b).sort((a,b)=>b.v/b.b-a.v/a.b);
-  const budN=state.groups.filter(g=>g.budget).length+Object.keys(state.budgets).length;
+    ...activeBudgets().map(([c,b])=>({c,b,v:round2(byCat[c]||0)}))].filter(x=>x.v>x.b).sort((a,b)=>b.v/b.b-a.v/a.b);
+  const budN=state.groups.filter(g=>g.budget).length+activeBudgets().length;
   const varExps=exps.filter(e=>!isFixedExp(e)),biggest=varExps.length?varExps.reduce((a,e)=>e.amount>a.amount?e:a):null;
   const spendDays=new Set(varExps.map(e=>e.date));
   const noSpend=Math.max(0,days-spendDays.size);
@@ -4268,8 +4365,8 @@ function goalAdvice(g,info){
   const t=new Date(),key=`${hrGen}|${todayStr()}`,tm=t.getFullYear()*12+t.getMonth();
   const nOf=x=>{const[dy,dm]=x.deadline.split('-').map(Number);return dy*12+dm-1-tm+1};
   if(goalAdvice.memo?.key!==key){
-    // stesso risparmio medio del consiglio «quanto risparmi»: ultimi 3 mesi con spese, entrate meno spese
-    const prev=[];for(let k=1;k<=3;k++){const dd=new Date(t.getFullYear(),t.getMonth()-k,1),py=dd.getFullYear(),pm=dd.getMonth()+1;if(expMonth(py,pm).length)prev.push(gInc(py,pm)-totalMonth(py,pm))}
+    // risparmio medio sugli ultimi 12 mesi con spese: dentro ci sono tredicesima, vacanze e assicurazioni (3 mesi oscillavano troppo)
+    const prev=[];for(let k=1;k<=12;k++){const dd=new Date(t.getFullYear(),t.getMonth()-k,1),py=dd.getFullYear(),pm=dd.getMonth()+1;if(expMonth(py,pm).length)prev.push(gInc(py,pm)-totalMonth(py,pm))}
     const open=state.goals.filter(x=>goalSaved(x.id)<x.target);
     const need=new Map(open.filter(x=>x.deadline&&nOf(x)>0).map(x=>[x.id,goalPerMonth(x,round2(x.target-goalSaved(x.id)),nOf(x))]));
     goalAdvice.memo={key,sav:prev.length<2?null:round2(prev.reduce((a,b)=>a+b,0)/prev.length),need,first:open[0]?.id}}
@@ -4305,25 +4402,32 @@ function monthStory(S){
     else{mood=S.saved>=0?'è andato bene':'è stato un mese pesante';parts.push(S.saved>=0?`hai risparmiato <b>${euro(S.saved)}</b>`:`hai speso <b>${euro(-S.saved)}</b> più delle entrate`)}
   }else if(S.avg6){
     // mese in corso: le spese fisse (affitto, rate, bollette) arrivano in un giorno preciso; si confrontano solo le variabili, in proporzione ai giorni passati
-    let ref=S.avg6;
+    // «il solito» tiene conto della stagione (dicembre con i regali): stesso fattore degli avvisi stagionali, così non si contraddicono
+    const sf=seasonFactor(new Set(state.cats),Y,M);let ref=S.avg6*sf;
     if(S.isCur&&past.length){const td=todayStr(),fx=e=>isFixedExp(e)||e.rec;let varNow=0;for(const e of expMonth(Y,M))if(e.date<=td&&!fx(e))varNow+=e.amount;
       let varAvg=0;for(const x of past)for(const e of expMonth(x.py,x.pm))if(!fx(e))varAvg+=e.amount/past.length;
-      ref=(S.spent-varNow)+varAvg*S.days/new Date(Y,M,0).getDate()}
-    else if(S.isCur)ref=S.avg6*S.days/new Date(Y,M,0).getDate();
+      ref=(S.spent-varNow)+varAvg*sf*S.days/new Date(Y,M,0).getDate()}
+    else if(S.isCur)ref=S.avg6*sf*S.days/new Date(Y,M,0).getDate();
     const d=S.spent-ref;
     mood=S.isCur?(d<=-ref*.05?'sta andando bene':d>=ref*.1?'sta costando più del solito':'è nella media'):(d<=-ref*.05?'è andato bene':d>=ref*.1?'è costato più del solito':'è andato nella media');
     parts.push(`${S.isCur?'finora hai speso':'hai speso'} <b>${euro(S.spent)}</b>, ${Math.abs(d)<ref*.03?'in linea con':`<b class="${d<0?'pos':'neg'}">${euro(Math.abs(d))} ${d<0?'meno':'più'}</b> del`} solito${S.isCur?' a questo punto del mese':''}`);
   }else return null;
   // categorie: rispetto alla media dei mesi prima (non solo al mese prima)
   const N=past.length;
-  if(N>=2){const K=e=>bucketOf(e.category),avg={};
+  if(N>=2){const K=e=>bucketOf(e.category),avg=Object.create(null);
     // solo spese variabili: rate, affitto e bollette arrivano in un giorno preciso e falserebbero il confronto a metà mese
-    const td=todayStr(),cur={};for(const e of expMonth(Y,M))if(!isFixedExp(e)&&!e.rec&&(!S.isCur||e.date<=td))cur[K(e)]=(cur[K(e)]||0)+e.amount;
+    const td=todayStr(),cur=Object.create(null);for(const e of expMonth(Y,M))if(!isFixedExp(e)&&!e.rec&&(!S.isCur||e.date<=td))cur[K(e)]=(cur[K(e)]||0)+e.amount;
     // mediana dei mesi (non la media): una spesa una tantum (la vacanza di agosto) non fa sembrare «risparmio» tutti i mesi dopo
-    const perM={};past.forEach((x,i)=>{for(const e of expMonth(x.py,x.pm))if(!isFixedExp(e)&&!e.rec){const k=K(e);(perM[k]??=Array(N).fill(0))[i]+=e.amount}});
+    const perM=Object.create(null);past.forEach((x,i)=>{for(const e of expMonth(x.py,x.pm))if(!isFixedExp(e)&&!e.rec){const k=K(e);(perM[k]??=Array(N).fill(0))[i]+=e.amount}});
     for(const[k,a]of Object.entries(perM))avg[k]=median(a);
     const f=S.isCur?S.days/new Date(Y,M,0).getDate():1;
-    const diffs=[...new Set([...Object.keys(cur),...Object.keys(avg)])].map(c=>({c,d:round2((cur[c]||0)-(avg[c]||0)*f)}));
+    // stagione: solo per le voci che sembrano fuori dal solito si ricalcola con il fattore stagionale (regali a dicembre, bollo a gennaio)
+    // una spesa in più che c'era anche lo stesso mese dell'anno scorso (il bollo di gennaio) è «come lo scorso anno», non «più del solito»
+    const sfK=k=>seasonFactor(new Set(state.cats.filter(c=>K({category:c})===k)),Y,M);
+    let lyM=null;const lyK=k=>{if(!lyM){lyM=Object.create(null);for(const e of expMonth(Y-1,M))if(!isFixedExp(e)&&!e.rec)lyM[K(e)]=(lyM[K(e)]||0)+e.amount}return lyM[k]||0};
+    const diffs=[...new Set([...Object.keys(cur),...Object.keys(avg)])].map(c=>{let d=round2((cur[c]||0)-(avg[c]||0)*f);
+      if(Math.abs(d)>=15){const seas=avg[c]?avg[c]*sfK(c):0;d=round2((cur[c]||0)-(d>0?Math.max(seas,lyK(c)):seas)*f)}
+      return{c,d}});
     const lessA=diffs.filter(x=>x.d<=-15).sort((a,b)=>a.d-b.d),moreA=diffs.filter(x=>x.d>=15).sort((a,b)=>b.d-a.d);
     const L=a=>a.slice(0,2).map(x=>`${esc(x.c)} (${x.d>0?'+':'−'}${euro(Math.abs(x.d))})`).join(a.length>2?', ':' e ')+(a.length>2?` e altre ${a.length-2}`:'');
     if(lessA.length)parts.push(`hai speso meno del solito in <span class="pos">${L(lessA)}</span>`);
@@ -4482,8 +4586,9 @@ function renderToday(){
   const kept=parts.length?` Ho già tenuto da parte: ${parts.join(', ')}.`:'';
   const base=a.src==='budget'?' Calcolato sui budget delle categorie.':'';
   if(a.avail<=0){
-    lbl.textContent='Questo mese hai già usato tutto il disponibile';val.textContent=euro(a.avail);val.className='num neg';
-    info.textContent=`Mancano ${a.daysLeft} ${a.daysLeft===1?'giorno':'giorni'} alla fine del mese.${kept}${base}`;
+    // la cifra comprende anche le spese di oggi (prima erano escluse: il rosso sembrava più piccolo del vero)
+    lbl.textContent='Questo mese hai già usato tutto il disponibile';val.textContent=euro(round2(a.avail-a.spentToday));val.className='num neg';
+    info.textContent=`Mancano ${a.daysLeft} ${a.daysLeft===1?'giorno':'giorni'} alla fine del mese.${a.spentToday?` Comprende le spese di oggi (${euro(a.spentToday)}).`:''}${kept}${base}`;
   }else if(a.left>=0){
     lbl.textContent=a.spentToday?'Oggi puoi spendere ancora':'Oggi puoi spendere';val.textContent=euro(a.left);val.className='num pos';
     info.textContent=`Quota di oggi ${euro(a.perDay)}${a.spentToday?`, già spesi ${euro(a.spentToday)}`:''} · ${a.daysLeft} ${a.daysLeft===1?'giorno':'giorni'} alla fine del mese.${kept}${base}`;
@@ -4512,7 +4617,9 @@ function parseAsk(raw){
   if(!plabel){
     const yr=(q.match(/\b(19|20)\d{2}\b/)||[])[0];
     const ms=[];W.forEach(w=>{const i=MESI_IT.indexOf(w);if(i>=0)ms.push(i+1)});
-    const lastOcc=M=>M>M0?Y0-1:Y0;
+    // «dicembre scorso», «lo scorso natale», «dicembre dell'anno scorso»: l'ultimo già concluso (a dicembre = quello dell'anno prima)
+    const prevY=has(/\b(anno scorso|scorso anno)\b/),prevOcc=has(/\bscors[oa]\b/);
+    const lastOcc=M=>prevY?Y0-1:prevOcc?(M>=M0?Y0-1:Y0):M>M0?Y0-1:Y0;
     if(ms.length>=2){const Ya=yr?+yr:lastOcc(ms[0]),Yb=yr?+yr:(ms[1]>=ms[0]?Ya:Ya+1);per(monthRange(Ya,ms[0])[0],monthRange(Yb,ms[1])[1],`da ${MESI_IT[ms[0]-1]} a ${MESI_IT[ms[1]-1]} ${Yb}`)}
     else if(ms.length===1&&has(/\b(da|dal|dall) /)&&has(new RegExp('\\bda[l]? '+MESI_IT[ms[0]-1]))){const Ya=yr?+yr:lastOcc(ms[0]);per(monthRange(Ya,ms[0])[0],today,`da ${MESI_IT[ms[0]-1]} ${Ya} a oggi`)}
     else if(ms.length===1){const Ya=yr?+yr:lastOcc(ms[0]);const[a,b]=monthRange(Ya,ms[0]);per(a,b,`${aMon(MESI_IT[ms[0]-1])} ${Ya}`)}
@@ -4586,15 +4693,35 @@ function renderAsk(a){
   else if(a.op==='avg'){const mm=Math.max(1,months.size);ans=`${cap(per)} ${what?'per '+what+' ':''}spendi in media <b>${euro(tot/mm)}</b> al mese (${euro(tot/n)} a spesa).`}
   else if(a.op==='max'){const mx=exp.reduce((b,e)=>e.amount>b.amount?e:b);ans=`La spesa più cara ${what?'per '+what+' ':''}${per}: <b>${euro(mx.amount)}</b> il ${itDate(mx.date)} · ${esc(mx.note||mx.category)}.`}
   else if(a.op==='top'){
-    const by={};for(const e of exp)by[e.category]=(by[e.category]||0)+e.amount;const top=Object.entries(by).sort((x,y2)=>y2[1]-x[1]);
+    const by=Object.create(null);for(const e of exp)by[e.category]=(by[e.category]||0)+e.amount;const top=Object.entries(by).sort((x,y2)=>y2[1]-x[1]);
     ans=`${cap(per)} hai speso di più in <b>${esc(top[0][0])}</b>: ${euro(top[0][1])} (${pct1(top[0][1]/tot*100)} del totale).`;
     extra=`<div class="askBars">${top.slice(0,5).map(([c,v])=>`<div><span>${esc(c)}</span><i style="width:${(v/top[0][1]*100).toFixed(1)}%;background:${catColor(c)}"></i><span class="num">${euro(v)}</span></div>`).join('')}</div>`;
-  }else ans=`${cap(per)} ${what?'per '+what+' ':''}hai speso <b>${euro(tot)}</b> in ${n} ${n===1?'spesa':'spese'}.`;
-  // confronto con il periodo precedente della stessa durata
-  if(a.kind==='exp'&&n&&a.from&&a.op!=='max'){
-    const d1=new Date(a.from+'T12:00:00'),d2=new Date(a.to+'T12:00:00'),days=Math.round((d2-d1)/864e5)+1,p1=new Date(d1);p1.setDate(p1.getDate()-days);const p2=new Date(d1);p2.setDate(p2.getDate()-1);
-    const prev=askMatch({...a,from:isoDate(p1),to:isoDate(p2)}).exp,pt=sum(prev);
-    if(pt){const dd=(tot-pt)/pt*100;cmp=`${dd>=0?'+':''}${dd.toFixed(0)}% rispetto al periodo precedente (${euro(pt)})`}
+  }else{
+    // periodo che comprende oggi: «speso finora» e «in programma» separati, come in Home e Movimenti
+    const td=todayStr(),futT=a.to>td?sum(exp.filter(e=>e.date>td)):0;
+    ans=futT>0&&futT<tot?`${cap(per)} ${what?'per '+what+' ':''}hai speso <b>${euro(round2(tot-futT))}</b> finora, più <b>${euro(futT)}</b> in programma (totale ${euro(tot)} in ${n} ${n===1?'spesa':'spese'}).`
+      :futT>0?`${cap(per)} ${what?'per '+what+' ':''}hai <b>${euro(tot)}</b> di spese in programma (${n} ${n===1?'spesa':'spese'}).`
+      :`${cap(per)} ${what?'per '+what+' ':''}hai speso <b>${euro(tot)}</b> in ${n} ${n===1?'spesa':'spese'}.`;
+  }
+  // confronto con il periodo precedente (un mese intero: il mese prima). Se il periodo comprende oggi si confronta lo STESSO tratto
+  // (es. 1–20 dicembre contro 1–20 novembre), con la stessa regola di Home e Analisi
+  if(a.kind==='exp'&&n&&a.from&&a.op!=='max'&&a.from<=todayStr()){
+    const td=todayStr(),d1=new Date(a.from+'T12:00:00'),d2=new Date(a.to+'T12:00:00'),days=Math.round((d2-d1)/864e5)+1;
+    // mese (anche solo «questo mese», fino a oggi) o anno solare: si confronta con il mese / l'anno prima
+    const isMonth=a.from.slice(8)==='01'&&a.from.slice(0,7)===a.to.slice(0,7);
+    const isYear=!isMonth&&a.from.slice(5)==='01-01'&&a.from.slice(0,4)===a.to.slice(0,4);
+    const cut=a.to>td?td:a.to;   // le spese in programma non entrano nel confronto
+    let p1,p2,pe;
+    if(isMonth){p1=new Date(d1.getFullYear(),d1.getMonth()-1,1);p2=new Date(d1.getFullYear(),d1.getMonth(),0);pe=new Date(p1.getFullYear(),p1.getMonth(),Math.min(+cut.slice(8),p2.getDate()))}
+    else if(isYear){p1=new Date(d1.getFullYear()-1,0,1);p2=new Date(d1.getFullYear()-1,11,31);pe=new Date(p1.getFullYear(),+cut.slice(5,7)-1,+cut.slice(8))}
+    else{p1=new Date(d1);p1.setDate(p1.getDate()-days);p2=new Date(d1);p2.setDate(p2.getDate()-1);pe=new Date(p1);pe.setDate(pe.getDate()+Math.round((new Date(cut+'T12:00:00')-d1)/864e5))}
+    // mese o anno già finito: si confrontano interi (novembre intero contro ottobre intero)
+    if(a.to<=td&&((isMonth&&+a.to.slice(8)===new Date(d2.getFullYear(),d2.getMonth()+1,0).getDate())||(isYear&&a.to.slice(5)==='12-31')))pe=p2;
+    const pTo=isoDate(pe<p2?pe:p2),part=isoDate(pe)<isoDate(p2);
+    const curT=a.to>td?sum(exp.filter(e=>e.date<=td)):tot;
+    const pt=sum(askMatch({...a,from:isoDate(p1),to:pTo}).exp);
+    if(pt&&curT){const dd=(curT-pt)/pt*100;const ref=part?'allo stesso periodo '+(isMonth?'del mese prima':isYear?'dell\u2019anno prima':'del periodo precedente'):isMonth?'al mese prima':isYear?'all\u2019anno prima':'al periodo precedente';
+      cmp=`${dd>=0?'+':''}${dd.toFixed(0)}% rispetto ${ref} (${euro(pt)}${part?` contro ${euro(curT)} finora`:''})`}
   }
   if(a.kind==='exp'&&a.op!=='top'&&months.size>=2&&months.size<=24){
     const by={};for(const e of exp){const k=e.date.slice(0,7);by[k]=(by[k]||0)+e.amount}
@@ -4801,7 +4928,7 @@ let warmT=0;function warmSearch(){if(warmT)return;warmT=1;
   idle(step,{timeout:2000})}
 const nrmNote=e=>{const c=nrmCache.get(e);if(c&&c.u===e.u)return c.v;const v=nrm(e.note+' '+(e.category||''));nrmCache.set(e,{u:e.u,v});return v};
 function learnLater(){if(learnT)return;learnT=1;(window.requestIdleCallback||setTimeout)(()=>{learnT=0;if(learnStale&&learnIdx){learnIdx=null;learnCats()}},{timeout:1500})}
-const learnAdd=(idx,e)=>{if(!e.note)return;for(const w of new Set(words(e.note))){let mp=idx.get(w);if(!mp)idx.set(w,mp={});mp[e.category]=(mp[e.category]||0)+1}};
+const learnAdd=(idx,e)=>{if(!e.note)return;for(const w of new Set(words(e.note))){let mp=idx.get(w);if(!mp)idx.set(w,mp=Object.create(null));mp[e.category]=(mp[e.category]||0)+1}};
 function learnCats(){
   const E=state.expenses;
   if(learnIdx&&learnArr===E&&E.length>=learnN){
@@ -4816,7 +4943,7 @@ function learnCats(){
 // Prima impara dalle spese già inserite (stesso negozio = stessa categoria), poi usa le parole chiave
 function suggestCat(text){
   text=String(text||'');if(!text.trim())return'';
-  const idx=learnCats(),sc={};
+  const idx=learnCats(),sc=Object.create(null);
   for(const w of words(text)){const mp=idx.get(w);if(!mp)continue;const tot=Object.values(mp).reduce((a,b)=>a+b,0);
     for(const[c,n]of Object.entries(mp))sc[c]=(sc[c]||0)+n/tot*(tot>=2?1:.7)}
   const best=Object.entries(sc).filter(([c])=>state.cats.includes(c)).sort((a,b)=>b[1]-a[1])[0];
@@ -5073,7 +5200,7 @@ function buildTxs(){
     t.sel=!t.dup;
   }
   // stesso negozio, categoria sconosciuta: lo chiedo una volta sola
-  const grp={};
+  const grp=Object.create(null);
   for(const t of txs)if(t.doubt==='Categoria da controllare'&&!t.dup){const k=words(t.note).slice(0,2).join(' ');if(k)(grp[k]||(grp[k]=[])).push(t)}
   Object.entries(grp).filter(([,l])=>l.length>=2).sort((a,b)=>b[1].length-a[1].length).slice(0,6).forEach(([k,l])=>{
     const id='mer:'+k,a=impAsk({id,kind:'cat',title:`Non so dove mettere «${l[0].note}»: dove lo metto?`,def:'c:'+fallback});
@@ -5453,7 +5580,7 @@ function doImport(){
   }
   // budget del file
   if(imp.budPlan){
-    const bc={},bg={};
+    const bc=Object.create(null),bg=Object.create(null);
     for(const b of imp.budPlan){const t=b.t;if(t.g)bg[t.g.id]=round2((bg[t.g.id]||0)+b.amount);else if(t.cat&&state.cats.includes(t.cat))bc[t.cat]=round2((bc[t.cat]||0)+b.amount)}
     for(const[c,v]of Object.entries(bc)){budPrev.b[c]=state.budgets[c];state.budgets[c]=v;stamp('budgets',c)}
     for(const[id,v]of Object.entries(bg)){const g=state.groups.find(x=>x.id===id);if(g){budPrev.g[id]=g.budget;g.budget=v;g.u=now()}}
@@ -5634,7 +5761,7 @@ function renderGraphs(){
   const exps=P.months.flatMap(([Y,M])=>expMonth(Y,M));
   const spent=sum(exps), inc=round2(P.months.reduce((s2,[Y,M])=>s2+gInc(Y,M),0)), saved=round2(inc-spent);
   const bk=gKey();$('gMode').hidden=!hasGroups();document.querySelectorAll('#gMode button').forEach(b=>b.classList.toggle('on',b.dataset.gm===(local.gDetail?'detail':'macro')));
-  const cats={};for(const e of exps){const k=bk(e.category);cats[k]=(cats[k]||0)+e.amount}
+  const cats=Object.create(null);for(const e of exps){const k=bk(e.category);cats[k]=(cats[k]||0)+e.amount}
   const top=Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];
   const today=todayStr();
   const days=P.months.reduce((n,[Y,M])=>{const k=ym(Y,M),dim=new Date(Y,M,0).getDate();return n+(k<today.slice(0,7)?dim:k===today.slice(0,7)?+today.slice(8):0)},0);
@@ -5781,11 +5908,11 @@ function gSave(P){
 }
 function gStack(P){
   const id='gStack',W=gW(id),H=240,L=44,top=10,bottom=22,n=P.trend.length;
-  const bk=gKey(),tot={};for(const[Y,M]of P.trend)for(const e of expMonth(Y,M)){const k=bk(e.category);tot[k]=(tot[k]||0)+e.amount}
+  const bk=gKey(),tot=Object.create(null);for(const[Y,M]of P.trend)for(const e of expMonth(Y,M)){const k=bk(e.category);tot[k]=(tot[k]||0)+e.amount}
   const topC=Object.entries(tot).sort((a,b)=>b[1]-a[1]).slice(0,5).map(e=>e[0]);
   if(!topC.length){gEmpty(id,'Nessuna spesa in questo periodo.');$('gStackLeg').innerHTML='';gAvgLeg('gStackAvg',[]);return}
   const keys=[...topC,...(Object.keys(tot).length>5?['__altre']:[])],col=c=>c==='__altre'?'var(--faint)':bucketColor(c),nm=c=>c==='__altre'?'Altre':c;
-  const data=P.trend.map(([Y,M])=>{const o={};for(const e of expMonth(Y,M)){const k=bk(e.category),c=topC.includes(k)?k:'__altre';o[c]=(o[c]||0)+e.amount}return o});
+  const data=P.trend.map(([Y,M])=>{const o=Object.create(null);for(const e of expMonth(Y,M)){const k=bk(e.category),c=topC.includes(k)?k:'__altre';o[c]=(o[c]||0)+e.amount}return o});
   const sa=gAvgOf(P,(Y,M)=>totalMonth(Y,M));gAvgLeg('gStackAvg',[sa&&{...sa,label:'Media spese',cls:''}]);
   gTable(id,['Mese',...keys.map(nm)],P.trend.map(([Y,M],i)=>[`${MONTHS[M-1]} ${Y}`,ym(Y,M),...keys.map(k=>round2(data[i][k]||0))]));
   const hi=gNice(Math.max(sa?sa.v:0,...data.map(o=>Object.values(o).reduce((a,b)=>a+b,0)))),ph=H-top-bottom,Yv=v=>top+ph*(1-v/hi),gw=(W-L)/n,bw=Math.max(6,Math.min(34,gw*.6));
@@ -5802,9 +5929,11 @@ function gStack(P){
   $(id).innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Spese per categoria mese per mese">${svg}</svg>`;
   $('gStackLeg').innerHTML=keys.map(c=>`<span><i style="background:${col(c)}"></i>${esc(nm(c))}</span>`).join('');
 }
+// giorno della prima spesa registrata: i giorni prima non contano nella media (l'app non c'era ancora)
+function gWeekFirst(){const k=hrGen;if(gWeekFirst.k!==k){gWeekFirst.k=k;let f='9999';for(const e of state.expenses)if(e.date<f)f=e.date;gWeekFirst.v=f}return gWeekFirst.v}
 function gWeek(P){
   const id='gWeek',W=gW(id),H=190,L=44,top=10,bottom=22,today=todayStr(),tot=[0,0,0,0,0,0,0],cnt=[0,0,0,0,0,0,0];
-  for(const[Y,M]of P.months){const dim=new Date(Y,M,0).getDate();for(let d=1;d<=dim;d++){const date=`${ym(Y,M)}-${pad(d)}`;if(date>today)break;const w=(new Date(Y,M-1,d).getDay()+6)%7;cnt[w]++;tot[w]+=byDate.get(date)?.items.filter(e=>!isFixedExp(e)).reduce((s2,e)=>s2+e.amount,0)||0}}
+  for(const[Y,M]of P.months){const dim=new Date(Y,M,0).getDate();for(let d=1;d<=dim;d++){const date=`${ym(Y,M)}-${pad(d)}`;if(date>today)break;if(date<gWeekFirst())continue;const w=(new Date(Y,M-1,d).getDay()+6)%7;cnt[w]++;tot[w]+=byDate.get(date)?.items.filter(e=>!isFixedExp(e)).reduce((s2,e)=>s2+e.amount,0)||0}}
   const avg=tot.map((t,i)=>cnt[i]?round2(t/cnt[i]):0);
   if(!avg.some(v=>v)){gEmpty(id,'Nessuna spesa variabile in questo periodo.');return}
   const hi=gNice(Math.max(...avg)),ph=H-top-bottom,Yv=v=>top+ph*(1-v/hi),gw=(W-L)/7,bw=Math.min(40,gw*.6),mx=avg.indexOf(Math.max(...avg));
@@ -5842,7 +5971,8 @@ function gWeek(P){
   $('gPeriod').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;gPer=b.dataset.p;local.gPer=gPer;writeJSON(LOCAL_KEY,local);hide();renderGraphs()});
   const nav=dl=>{hide();if(gPer==='y'){year+=dl;renderGraphs()}else goMonth(dl)};
   $('gPrev').addEventListener('click',()=>nav(-1));$('gNext').addEventListener('click',()=>nav(1));
-  let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(curTab==='graf'&&state)try{renderGraphs()}catch(err){logError(err,'grafici')}},150)});
+  // solo se cambia la LARGHEZZA: la barra degli indirizzi o la tastiera che compaiono cambiano solo l'altezza
+  let rt,rw=innerWidth;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(innerWidth===rw)return;rw=innerWidth;if(curTab==='graf'&&state)try{renderGraphs()}catch(err){logError(err,'grafici')}},150)});
   document.addEventListener('click',ev=>{const b=ev.target.closest('[data-goto-tab]');if(b)show(b.dataset.gotoTab)});
 })();
 
@@ -5992,7 +6122,7 @@ function healthScore(){
         good:'hai una buona riserva',bad:`la riserva copre solo ${mesiTxt(months)}`,
         tip:`Per avere 3 mesi di riserva ti mancano circa <b>${euro(Math.max(0,3*sp-reserve))}</b>: crea un obiettivo «Fondo emergenze» e versa un po' ogni mese.`});
       // 4) budget rispettati nei mesi scorsi
-      const bl=[...Object.entries(state.budgets).filter(([,b])=>b>0).map(([c,b])=>({cs:new Set([c]),b})),...state.groups.filter(g=>g.budget>0).map(g=>({cs:new Set(groupCats(g.id)),b:g.budget}))];
+      const bl=[...activeBudgets().map(([c,b])=>({cs:new Set([c]),b})),...state.groups.filter(g=>g.budget>0).map(g=>({cs:new Set(groupCats(g.id)),b:g.budget}))];
       let ok=0,tot=0;for(const[py,pm]of prev){const a=expMonth(py,pm);for(const x of bl){tot++;if(a.reduce((s,e)=>x.cs.has(e.category)?s+e.amount:s,0)<=x.b+.005)ok++}}
       parts.push({k:'bud',name:'Budget rispettati',max:20,pts:tot?20*ok/tot:null,
         txt:tot?`${ok} su ${tot} negli ultimi ${N===1?'mese':N+' mesi'}`:'Non calcolato: imposta un budget per le categorie principali (scheda Piani)',
@@ -6191,7 +6321,7 @@ function renderTagCard(){
 }
 function tagSummaryHtml(q,exp){
   if(!exp.length)return'';
-  const by={};for(const e of exp){const k=bucketOf(e.category);by[k]=round2((by[k]||0)+e.amount)}
+  const by=Object.create(null);for(const e of exp){const k=bucketOf(e.category);by[k]=round2((by[k]||0)+e.amount)}
   const tot=sum(exp),dates=exp.map(e=>e.date).sort(),days=Math.round((new Date(dates.at(-1))-new Date(dates[0]))/864e5)+1;
   const top=Object.entries(by).sort((a,b)=>b[1]-a[1]);
   const nm=exp.find(e=>e.tag&&e.tag.toLowerCase()===q.slice(1))?.tag||q.slice(1);
@@ -6203,10 +6333,10 @@ function tagSummaryHtml(q,exp){
 function renderYoY(){
   const Y=year,py=Y-1,nowD=new Date(),cur=Y===nowD.getFullYear(),end=cur?todayStr().slice(5):'12-31';
   const inP=(e,yy)=>e.date>=`${yy}-01-01`&&e.date<=`${yy}-${end}`;
-  const A={},B={},subA={},subB={};
+  const A=Object.create(null),B=Object.create(null),subA=Object.create(null),subB=Object.create(null);
   for(const e of state.expenses){
     const yy=+e.date.slice(0,4);if(yy!==Y&&yy!==py)continue;if(!inP(e,yy))continue;
-    const k=bucketOf(e.category),T=yy===Y?A:B,S=yy===Y?subA:subB;T[k]=(T[k]||0)+e.amount;(S[k]??={})[e.category]=(S[k][e.category]||0)+e.amount;
+    const k=bucketOf(e.category),T=yy===Y?A:B,S=yy===Y?subA:subB;T[k]=(T[k]||0)+e.amount;(S[k]??=Object.create(null))[e.category]=(S[k][e.category]||0)+e.amount;
   }
   $('yoyTitle').textContent=`${Y} contro ${py}: dove spendi di più o di meno`;
   $('yoyHint').textContent=cur?`Dal 1° gennaio al ${itDate(todayStr()).replace(/\/\d+$/,'')}, a confronto con lo stesso periodo del ${py}.`:`Anno intero ${Y} a confronto con il ${py}.`;
@@ -6693,7 +6823,7 @@ function parseQuick(raw){
   const src=String(raw||'').replace(/€/g,' euro ').replace(/(\d)\s*(euro|eur)\b/gi,'$1 euro').replace(/\s+/g,' ').trim();
   if(!src)return null;
   const tk=src.split(' '),low=tk.map(t=>t.toLowerCase().replace(/[.,;:!?]+$/,'').replace(/[àá]/g,'a').replace(/[èé]/g,'e').replace(/[ìí]/g,'i').replace(/[òó]/g,'o').replace(/[ùú]/g,'u'));
-  const used=new Set(),T=new Date();let date='';
+  const used=new Set(),T=new Date();let date='',badDate='';
   const numAt=i=>{const w=low[i];if(w==null)return null;if(/^\d+(?:[.,]\d{1,2})?$/.test(w)||/^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(w))return{v:parseNum(w),d:true,dec:/[.,]\d{1,2}$/.test(w)};const n=wordNum(w);return n!=null?{v:n,d:false}:null};
   // data
   for(let i=0;i<low.length;i++){const w=low[i];
@@ -6701,16 +6831,17 @@ function parseQuick(raw){
     // «il 15»: giorno del mese in corso (o del mese scorso, se il 15 deve ancora venire)
     else if(w==='il'&&/^\d{1,2}$/.test(low[i+1]||'')&&+low[i+1]>=1&&+low[i+1]<=31&&!/^(euro|eur|euri)$/.test(low[i+2]||'')&&!MESI_IT.includes(low[i+2]||'')){
       let dd=new Date(T.getFullYear(),T.getMonth(),+low[i+1]);if(dd>T)dd=new Date(T.getFullYear(),T.getMonth()-1,+low[i+1]);
-      if(dd.getDate()===+low[i+1]){date=isoDate(dd);used.add(i);used.add(i+1)}}
+      if(dd.getDate()===+low[i+1]){date=isoDate(dd);used.add(i);used.add(i+1)}
+      else if(!badDate){badDate='il '+low[i+1];used.add(i);used.add(i+1)}}
     else if(w==='ieri'){date=isoDate(new Date(T.getFullYear(),T.getMonth(),T.getDate()-1));used.add(i);if(low[i-1]==="l'altro"||low[i-1]==='altro'){date=isoDate(new Date(T.getFullYear(),T.getMonth(),T.getDate()-2));used.add(i-1);if(low[i-2]==='l')used.add(i-2)}}
     else if(w==='altroieri'||w==="l'altroieri"||w==='avantieri'){date=isoDate(new Date(T.getFullYear(),T.getMonth(),T.getDate()-2));used.add(i)}
     else if(WEEK_IT.includes(w)){const back=(T.getDay()-WEEK_IT.indexOf(w)+7)%7;date=isoDate(new Date(T.getFullYear(),T.getMonth(),T.getDate()-back));used.add(i);if(['lunedi','martedi','mercoledi','giovedi','venerdi','sabato','domenica'].includes(w)&&['scorso','scorsa'].includes(low[i+1]))used.add(i+1)}
     else{const mi=MESI_IT.indexOf(w);
       if(mi>=0&&i>0&&/^\d{1,2}$/.test(low[i-1])&&+low[i-1]>=1&&+low[i-1]<=31){let Y=T.getFullYear();const dd=new Date(Y,mi,+low[i-1]);if(dd>T)Y--;
-        date=`${Y}-${pad(mi+1)}-${pad(+low[i-1])}`;used.add(i);used.add(i-1);if(low[i-2]==='il')used.add(i-2)}
+        const rd=realDate(Y,mi+1,+low[i-1]);if(rd)date=rd;else if(!badDate)badDate=low[i-1]+' '+w;used.add(i);used.add(i-1);if(low[i-2]==='il')used.add(i-2)}
       else{const m=w.match(/^(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?$/);
         if(m&&+m[2]>=1&&+m[2]<=12&&+m[1]>=1&&+m[1]<=31){let Y=m[3]?(m[3].length===2?2000+ +m[3]:+m[3]):T.getFullYear();if(!m[3]&&new Date(Y,+m[2]-1,+m[1])>T)Y--;
-          date=`${Y}-${pad(+m[2])}-${pad(+m[1])}`;used.add(i)}}}}
+          const rd=realDate(Y,+m[2],+m[1]);if(rd)date=rd;else if(!badDate)badDate=w;used.add(i)}}}}
   // importo: prima quello vicino a "euro", poi un numero scritto in cifre, poi in lettere
   const cands=[];
   for(let i=0;i<low.length;i++){
@@ -6723,10 +6854,14 @@ function parseQuick(raw){
     else if(/^cent/.test(low[j]||'')&&!euroMk){v=v/100;take.push(j)}
     if(!euroMk&&!n.d&&/^(un|una|uno)$/.test(low[i]))continue;  // "una pizza": non è un importo
     if(n.d&&/^\d{1,2}$/.test(low[i])&&low[i-1]==='il'&&!euroMk)continue;
-    cands.push({v:round2(v),take,score:(euroMk?2:0)+(n.d?1:0)+(n.dec?.5:0)});   // «2 caffè 2,40»: vince l'importo con i decimali
+    // un intero seguito da «persone», «biglietti», «pizze»… è una quantità, non l'importo («pizza 4 persone 60» = 60 €)
+    const qty=!euroMk&&!n.dec&&QTY_RX.test(low[Math.max(...take)+1]||'');
+    cands.push({v:round2(v),take,score:(euroMk?2:0)+(n.d?1:0)+(n.dec?.5:0)-(qty?.6:0)});   // «2 caffè 2,40»: vince l'importo con i decimali
   }
-  cands.sort((a,b)=>b.score-a.score);
+  // a parità vince il numero più grande (le quantità sono piccole: «spesa 45 corso 2»); il dubbio resta segnalato in «alt»
+  cands.sort((a,b)=>b.score-a.score||b.v-a.v);
   const best=cands[0];if(best)best.take.forEach(k=>used.add(k));
+  const alt=best&&!(best.score>=2)&&cands.find(c=>c!==best&&c.score===best.score&&c.v!==best.v);
   // entrata o spesa
   const kind=low.some(w=>/^(ricevut[oia]|incassat[oia]|entrata|stipendio|rimborso|accredito|bonifico)$/.test(w))&&!low.some(w=>/^(speso|pagat[oia]|spesa)$/.test(w))?'inc':'exp';
   // conto: "con la carta", "in contanti", "col bancomat"
@@ -6742,8 +6877,9 @@ function parseQuick(raw){
   let note=rest.join(' ').replace(/[,;:]+$/,'').trim();
   if(note)note=note[0].toUpperCase()+note.slice(1);
   const ch=chainOf(note),cat=kind==='exp'&&note?(guessCategory(note)||(ch?catForKw(ch.kw):'')):'';
-  return{amount:best?best.v:null,date,note:note.slice(0,80),cat,acc,kind};
+  return{amount:best?best.v:null,date,note:note.slice(0,80),cat,acc,kind,...(alt?{alt:alt.v}:{}),...(badDate&&!date?{badDate}:{})};
 }
+const QTY_RX=/^(persone|persona|pers|biglietti|biglietto|pizze|birre|birra|caffe|cappuccini|cornetti|brioche|panini|bambini|adulti|amici|ospiti|coperti|ingressi|posti|pezzi|pezzo|pz|porzioni|bottiglie|confezioni|pacchi|scatole|ore|giorni|notti|mesi|settimane|volte|kg|chili|grammi|gr|litri|lt)$/;
 // Applica la frase al modulo di aggiunta
 function applyQuick(text,force){
   const q=parseQuick(text);if(!q||!(q.amount>0))return false;
@@ -6754,10 +6890,11 @@ function applyQuick(text,force){
   if(q.cat&&q.kind==='exp'&&!catTouched){$('aCat').value=q.cat;$('aCat').dataset.prev=q.cat;$('aCat').classList.add('sugg');setTimeout(()=>$('aCat').classList.remove('sugg'),1200)}
   if(q.acc&&!$('aAccWrap').hidden&&[...$('aAcc').options].some(o=>o.value===q.acc))$('aAcc').value=q.acc;
   const parts=[euro(q.amount),q.kind==='inc'?'entrata':q.cat||'',q.note,q.date&&q.date!==todayStr()?itDate(q.date):''].filter(Boolean);
-  $('aQuickHint').textContent='✓ Ho capito: '+parts.join(' · ')+' — controlla e premi Aggiungi';$('aQuickHint').hidden=false;
+  $('aQuickHint').textContent='✓ Ho capito: '+parts.join(' · ')+(q.alt!=null?` (${numIn(q.alt)} non è l\u2019importo? se sbaglio, correggi)`:'')+(q.badDate?` · ⚠ la data «${q.badDate}» non esiste: correggila`:'')+' — controlla e premi Aggiungi';$('aQuickHint').hidden=false;
   clearTimeout(applyQuick.t);applyQuick.t=setTimeout(()=>{$('aQuickHint').hidden=true},6000);
   try{sizeAmt();renderCatPick();updAddBtn();renderFreq?.()}catch{}   // riquadri, pulsante e importo mostrano subito quello che ho capito
-  return true;
+  applyQuick.doubt=q.alt!=null||q.badDate?q:null;
+  return q;
 }
 // Dettatura con il microfono (dove il browser la offre: Chrome su Android e computer, Safari)
 const SpeechRec=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -6798,7 +6935,7 @@ function renderMini(){
   $('mvDate').textContent=new Date().toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
   if(!a){$('mvLabel').textContent='Spesi oggi';$('mvVal').textContent=euro(spent);$('mvVal').className='num';
     $('mvInfo').textContent='Inserisci lo stipendio o i budget per sapere quanto puoi spendere ogni giorno.'}
-  else if(a.avail<=0){$('mvLabel').textContent='Disponibile del mese finito';$('mvVal').textContent=euro(a.avail);$('mvVal').className='num neg';$('mvInfo').textContent=`Spesi oggi ${euro(spent)}`}
+  else if(a.avail<=0){$('mvLabel').textContent='Disponibile del mese finito';$('mvVal').textContent=euro(round2(a.avail-a.spentToday));$('mvVal').className='num neg';$('mvInfo').textContent=`Spesi oggi ${euro(spent)}`}
   else if(a.left>=0){$('mvLabel').textContent=a.spentToday?'Oggi puoi spendere ancora':'Oggi puoi spendere';$('mvVal').textContent=euro(a.left);$('mvVal').className='num pos';
     $('mvInfo').textContent=`Quota di oggi ${euro(a.perDay)} · spesi ${euro(spent)}`}
   else{$('mvLabel').textContent='Oggi hai superato la quota di';$('mvVal').textContent=euro(-a.left);$('mvVal').className='num neg';
@@ -6809,6 +6946,9 @@ async function miniAdd(ev){
   ev.preventDefault();
   const q=parseQuick($('mvText').value);
   if(!q||!(q.amount>0)){$('mvHint').textContent='Scrivi anche l’importo, es. "12 euro bar" o "ieri 20 benzina".';$('mvText').focus();return}
+  // stessi controlli del pannello Aggiungi: importo massimo e data che esiste
+  if(q.amount>MAX_AMT){$('mvHint').textContent='Importo troppo alto: al massimo 1.000.000 €.';$('mvText').focus();return}
+  if(q.badDate){$('mvHint').textContent=`La data «${q.badDate}» non esiste: correggila.`;$('mvText').focus();return}
   const e={id:newId(),date:q.date||todayStr(),amount:q.amount,note:q.note,u:now()};
   let kind='expenses';
   if(q.kind==='inc')kind='incomes';
@@ -6919,7 +7059,8 @@ function storeOf0(e){
 let storeAll=false;
 function renderStores(){
   if(!$('storeList'))return;
-  const P=gPeriod(),exps=P.months.flatMap(([Y,M])=>expMonth(Y,M));
+  // solo le visite già fatte: le spese in programma (data futura) non sono visite al negozio
+  const td=todayStr(),P=gPeriod(),exps=P.months.flatMap(([Y,M])=>expMonth(Y,M)).filter(e=>e.date<=td);
   const by=new Map();
   for(const e of exps){const s=storeOf(e);if(!s)continue;const k=nrm(s);let x=by.get(k);if(!x){x={name:s,tot:0,n:0,last:'',days:new Set()};by.set(k,x)}
     x.tot+=e.amount;x.n++;x.days.add(e.date);if(e.date>x.last)x.last=e.date}
@@ -7254,7 +7395,7 @@ function renderHomeRecent(){
     :'<div class="empty">I movimenti che aggiungi appariranno qui.</div>';
 }
 function budPins(){
-  const all=[...Object.entries(state.budgets).filter(([,b])=>b>0).map(([c,b])=>({k:'c:'+c,name:c,b,col:catColor(c),v:catMonth(c)})),
+  const all=[...activeBudgets().map(([c,b])=>({k:'c:'+c,name:c,b,col:catColor(c),v:catMonth(c)})),
     ...(hasGroups()?sortedGroups().filter(g=>g.budget>0).map(g=>({k:'g:'+g.id,name:(g.icon?g.icon+' ':'')+g.name,b:g.budget,col:groupColor(g),v:groupCats(g.id).reduce((t,c)=>t+catMonth(c),0)})):[])];
   const pin=homeOpt().bud;
   if(Array.isArray(pin)&&pin.length){const L=pin.map(k=>all.find(x=>x.k===k)).filter(Boolean);if(L.length)return{all,list:L}}
@@ -7410,6 +7551,11 @@ function openAdd(date,noFocus){
   if(date&&DATE_RE.test(date))$('aDate').value=date;
   else if(!addIsOpen()&&Date.now()-(openAdd.closedAt||0)>10*60e3&&$('aDate').value!==(sel||todayStr())){$('aDate').value=sel||todayStr();renderFreq.dirty=true}   // dopo un po' si riparte dal giorno scelto, non da una data vecchia
   if(addInline()){if(curTab!=='dash')show('dash');$('quickAdd').scrollIntoView({behavior:SMOOTH(),block:'center'});if(!noFocus)setTimeout(()=>$('aAmount').focus({preventScroll:true}),350);return}
+  {const sh=$('addSheet');   // pannello che si sta ancora chiudendo (animazione o Indietro in corso): il tocco su «+» lo riapre, non va perso
+    if(!sh.hidden&&!sh.classList.contains('open')){
+      clearTimeout(closeAdd.t);
+      if(sh.dataset.closing&&Date.now()-sh.dataset.closing<1500){openAdd.reopen=[date,noFocus];clearTimeout(openAdd.rt);openAdd.rt=setTimeout(reopenAdd,600);return}
+      delete sh.dataset.closing;sh.hidden=true}}
   if(addIsOpen()){if(!noFocus)$('aAmount').focus({preventScroll:true});return}
   addRet=document.activeElement;
   if(!catTouched&&!$('aNote').value.trim()&&addKind!=='inc'){const fx=/mutuo|affitt|rata|finanz|prestit|bollett|abbonam|assicur|acqua|luce|gas\b/i,full=c=>c+' '+(grpOf(c)?.name||''),c=recentCats()[0]||state.cats.find(c=>/supermerc|aliment|spesa/i.test(full(c))&&!fx.test(full(c)))||state.cats.find(c=>!fx.test(full(c)))||state.cats[0];
@@ -7422,7 +7568,11 @@ function openAdd(date,noFocus){
   $('addPanel').scrollTop=0;
   if(!noFocus)setTimeout(()=>$('aAmount').focus({preventScroll:true}),60);
 }
-window.addEventListener('popstate',()=>{if(addIsOpen()&&!history.state?.sheet)closeAdd()});
+// riapertura chiesta mentre «Indietro» (della chiusura) era ancora in corso: si riapre quando è arrivato
+function reopenAdd(){clearTimeout(openAdd.rt);const r=openAdd.reopen;openAdd.reopen=null;const sh=$('addSheet');delete sh.dataset.closing;
+  if(r&&!sh.classList.contains('open')){sh.hidden=true;openAdd(...r)}}
+window.addEventListener('popstate',()=>{if($('addSheet').dataset.closing){delete $('addSheet').dataset.closing;if(openAdd.reopen)reopenAdd();return}
+  if(addIsOpen()&&!history.state?.sheet)closeAdd()});
 // tabelle che scorrono di lato: raggiungibili da tastiera e con un nome per i lettori di schermo
 function a11yTables(root=document){for(const w of root.querySelectorAll('.tableWrap:not([role])')){const t=w.querySelector('table');
   const nm=w.closest('details')?.previousElementSibling?.closest('.card,section')?.querySelector('h2,h3')?.textContent||w.closest('.card,section')?.querySelector('h2,h3')?.textContent||'Tabella';
@@ -7433,11 +7583,14 @@ function sheetInert(on){for(const el of document.body.children){if(el.id==='addS
   if(on){if(!el.inert){el.inert=true;el.dataset.sheetInert=1}}else if(el.dataset.sheetInert){el.inert=false;delete el.dataset.sheetInert}}}
 function closeAdd(quiet){
   const sh=$('addSheet');if(sh.hidden)return;openAdd.closedAt=Date.now();
-  if(history.state?.sheet){if(quiet)history.replaceState(null,'',location.hash);else{sh.dataset.closing=1;history.back()}}
+  if(history.state?.sheet){if(quiet)history.replaceState(null,'',location.hash);else{sh.dataset.closing=Date.now();history.back()}}
   sh.classList.remove('open');document.body.classList.remove('addOpen');sheetInert(false);
   const done=()=>{if(!sh.classList.contains('open'))sh.hidden=true};
-  if(quiet||matchMedia('(prefers-reduced-motion:reduce)').matches)done();else setTimeout(done,230);
-  if(!quiet&&addRet?.isConnected&&addRet.focus)try{addRet.focus({preventScroll:true})}catch{}
+  clearTimeout(closeAdd.t);
+  if(quiet||matchMedia('(prefers-reduced-motion:reduce)').matches)done();else closeAdd.t=setTimeout(done,230);
+  // il fuoco torna dove era (o sul «+»), non sulla pagina intera
+  const ret=addRet?.isConnected&&addRet!==document.body&&addRet.focus?addRet:$('navAdd');
+  if(!quiet&&ret&&ret.offsetParent!==null)try{ret.focus({preventScroll:true})}catch{}
   addRet=null;
 }
 on('navAdd','click',()=>openAdd());
@@ -7942,7 +8095,10 @@ function renderBudSum(){
     return`<div class="bsRow"><div class="bsHd"><span class="bsNm"><span class="av" style="--c:${x.col}" aria-hidden="true">${esc(x.ic)}</span>${esc(x.nm)}</span><span class="num"><b>${euro(x.v)}</b> <span class="muted">di ${euro(x.b)}</span></span></div>
       <div class="bsTr" role="progressbar" aria-label="${esc(x.nm)}: speso ${Math.round(p*100)}% del budget" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100,Math.round(p*100))}"><i style="width:${Math.min(p,1)*100}%;background:${col}"></i>${mark}</div>${txt}</div>`}).join('');
 }
-document.addEventListener('click',ev=>{if(ev.target.closest('#bsEdit,#bsFirst')){const c=document.querySelector('#budget>.budEdit');c.scrollIntoView({block:'start',behavior:SMOOTH()});setTimeout(()=>(c.querySelector('input[data-g-budget]')||c.querySelector('input[data-budget]')||c.querySelector('#newCat'))?.focus({preventScroll:true}),400)}});
+document.addEventListener('click',ev=>{if(ev.target.closest('#bsEdit,#bsFirst')){const c=document.querySelector('#budget>.budEdit');c.scrollIntoView({block:'start',behavior:SMOOTH()});setTimeout(()=>{   // il cursore va sul primo gruppo/categoria di spese variabili, non su «Mutuo» o «Affitto»
+    const fx=/mutuo|affitt|\brata|finanz|prestit|condomin|bollett|assicur|tass|impost/i,ins=[...c.querySelectorAll('input[data-g-budget],input[data-budget]')];
+    const nm=el=>el.dataset.budget!=null?el.dataset.budget+' '+(grpOf(el.dataset.budget)?.name||''):(state.groups.find(g=>g.id===el.dataset.gBudget)?.name||'');
+    (ins.find(el=>!fx.test(nm(el))&&!(el.dataset.budget!=null&&fixedCats().has(el.dataset.budget)))||ins[0]||c.querySelector('#newCat'))?.focus({preventScroll:true})},400)}});
 
 // ---------- Avvio ----------
 /* Avvio protetto: ogni passaggio è separato, così un errore non lascia l'app a metà.
@@ -7975,6 +8131,7 @@ $('bootCopy').addEventListener('click',async()=>{const t=diagReport().text+'\n\n
   step('importi nascosti',()=>{$('privStart').checked=!!local.privStart;setPriv(!!local.privStart,true)});
   step('ai',renderAi);
   const linkHash=/^#\/collega\//.test(location.hash)?location.hash:'';  // letto prima che show() cambi l'indirizzo
+  tipsLater=true;   // i consigli si calcolano subito dopo il primo disegno: l'app compare prima
   try{show(linkHash?'dati':(hashTab()||lpref('start')))}catch(err){bootFail(err);return}
   $('boot').hidden=true;document.documentElement.classList.remove('booting');
   if(linkHash)step('link di collegamento',()=>takeLinkFromUrl(linkHash));
@@ -7983,5 +8140,6 @@ $('bootCopy').addEventListener('click',async()=>{const t=diagReport().text+'\n\n
   step('promemoria',()=>{renderRem();remWrite();remSchedule();setTimeout(remCheck,2500)});
   migratePdfs().catch(err=>logError(err,'allegati')).then(()=>{syncSt.lastAuto=Date.now();syncNow()});
   setTimeout(()=>checkUpdate(),3000);
+  setTimeout(()=>{try{warmSearch()}catch{}},2000);   // le domande dalla Home trovano il testo già pronto (lavoro a pezzi nei momenti liberi)
   abLoad().then(()=>setTimeout(()=>abTick().catch(()=>{}),8000)).catch(()=>{});
 })();

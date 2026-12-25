@@ -1,14 +1,13 @@
 {
-  "version": "2026.12.60",
+  "version": "2026.12.61",
   "date": "25/12/2026",
   "notes": [
-    "Dati ancora più al sicuro: due schede aperte non perdono mai le modifiche, un salvataggio non riuscito viene ritentato da solo",
-    "Importare un backup o svuotare tutto si può annullare per 7 giorni con «Ripristina i dati di prima»; l'app avvisa prima se alcune righe del backup non sono leggibili",
-    "Corretto: modificando una spesa con una categoria non più in elenco, la categoria non si cancella più",
-    "Aggiunta più comoda sul telefono: tastierino sempre tutto visibile, categorie in una riga che scorre",
-    "Frasi veloci più furbe: «1.250 euro», «2 caffè 2,40», «il 15», «bolletta gas»; Movimenti con le spese future in alto («In programma»)",
-    "Avvisi più giusti: niente falsi abbonamenti (un iPhone non lo è), niente consigli di abbassare il budget bollette prima dell'inverno, niente previsioni assurde a inizio mese",
-    "Domande in italiano capite meglio: «quanto costa Netflix», «regali a Natale», «quanto mi costa la palestra al mese»",
-    "Accessibilità: tabelle dei numeri sotto i grafici, testo grande senza tagli, colori dei grafici ben visibili nel tema chiaro, tastiera e lettori di schermo"
+    "Revisione di 7 esperti con opinioni diverse e un giudice: corretti tutti i bug che hanno trovato",
+    "Collegando la sincronizzazione, «Annulla» non cancella più i dati del dispositivo: ora scegli tra Unisci, Sostituisci (con copia di sicurezza) e Non collegare",
+    "Copie d'emergenza unite e mai sostituite; il ripristino riporta anche foto e cedolini; barra rossa se lo spazio è pieno e le modifiche non si salvano",
+    "Frasi veloci: «pizza 4 persone 60» ora è 60 €, date inesistenti rifiutate; categorie con nomi particolari non bloccano più la Home",
+    "Numeri giusti: riquadro di oggi, «speso finora» e «in programma» separati, negozi senza spese future, totali dell'Excel, spese di esempio rimaste segnalate con «Toglile»",
+    "Avvisi più coerenti: dicembre e le spese annuali non sembrano più spese «fuori dal solito», risparmio per gli obiettivi su 12 mesi, «lo scorso dicembre» capito bene",
+    "Più facile da usare: pulsanti più grandi sul telefono, contrasto migliore nel tema scuro, menu con le parole anche in orizzontale, conferma quando salvi un budget"
   ]
 }

@@ -42,6 +42,7 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
+| **2026.12.61** | Revisione con 7 esperti in confronto e un giudice: sincronizzazione che non cancella più i dati con «Annulla», copie d'emergenza unite, ripristino con allegati, avviso a spazio pieno, frasi veloci con quantità («pizza 4 persone 60»), date impossibili rifiutate, numeri coerenti tra Home, domande ed Excel, avvisi più giusti, accessibilità sul telefono |
 | **2026.12.60** | Revisione con 5 esperti: due schede e salvataggi senza perdite, importazione e azzeramento annullabili per 7 giorni, categoria non più persa in modifica, tastierino sempre visibile, frasi veloci e domande capite meglio, avvisi più giusti, «In programma» nei Movimenti, accessibilità (tabelle dei grafici, testo grande, contrasto) |
 | **2026.12.59** | Revisione con 7 esperti: niente perdita di dati (salvataggi, due schede, backup vecchi), esempi riconosciuti con certezza, tasto Indietro, avvisi più precisi, grafici e accessibilità |
 | **2026.12.58** | Spese annuali da accantonare, abbonamenti nuovi, obiettivi realistici, correzioni dalla revisione (categoria proposta, esempi, mese nei Movimenti) |
