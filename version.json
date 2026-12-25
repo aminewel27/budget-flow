@@ -1,9 +1,13 @@
 {
-  "version": "2026.12.57",
-  "date": "24/12/2026",
+  "version": "2026.12.58",
+  "date": "25/12/2026",
   "notes": [
-    "Avvisi più intelligenti: spese fuori dal solito (es. una bolletta molto più alta del normale) e budget da aggiustare quando sono irrealistici, con un tocco",
-    "Riepilogo: il mese in una frase, rispetto alla tua media",
-    "Mutuo: confronto tra «ricalcola la rata» e «accorcia la durata» e quanto rende ogni 1.000 € versati"
+    "Spese che arrivano una volta l'anno (bollo, assicurazione…): l'app ti avvisa prima e ti dice quanto mettere da parte",
+    "Abbonamenti nuovi segnalati, con «Rendila ricorrente»",
+    "Obiettivi: consiglio realistico in base a quanto risparmi davvero",
+    "Aggiunta più sicura: la categoria proposta è l'ultima che usi (non più il mutuo) e si vede sul pulsante; anno visibile per date di altri anni; «12,» accettato; importi assurdi rifiutati",
+    "Movimenti: frecce per cambiare mese",
+    "Primo avvio più pulito: niente promemoria backup senza dati tuoi; le spese di esempio spariscono alla prima spesa vera",
+    "Avvisi senza doppioni"
   ]
 }

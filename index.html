@@ -102,7 +102,7 @@ header.top{position:sticky;top:0;z-index:15;display:flex;align-items:center;gap:
   .brand>div:last-child{min-width:0}
   .badges{gap:6px}
   .badge{padding:5px 9px;font-size:11.5px}
-  .iconBtn{width:34px;height:34px}
+  .iconBtn{width:40px;height:40px}
 }
 @media(max-width:380px){header.top .brand h1{display:none}header.top{padding:10px 12px}}
 
@@ -1166,6 +1166,9 @@ body.addOpen{overflow:hidden}
 .lnCmp{width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;margin:0;font-size:14px}.lnCmp th,.lnCmp td{padding:7px 8px;text-align:left;border-bottom:1px solid var(--border);white-space:normal;position:static;background:none}.lnCmp tr>:first-child{width:24%}.lnCmp tbody tr:last-child>*{border-bottom:0}
 .lnCmp thead th{font-size:12.5px;color:var(--muted);font-weight:600}.lnCmp thead th.on{color:var(--text)}.lnCmp tbody th{color:var(--muted);font-weight:500}.lnCmp small{display:block;color:var(--muted);font-size:12px}
 .lnCmpW{margin:10px 0 6px;overflow:visible}
+.movNav{margin:-4px 0 10px}.movNav h2{font-size:18px;margin:0 6px}
+.tip .small,#upMore,#tipsMore{min-height:40px}
+.gAdv{margin:4px 0 8px;font-size:13.5px;line-height:1.45}
 .lnTip2{font-size:13.5px;line-height:1.5;margin:6px 0 10px}
 .lnAdj{font-size:13.5px;background:var(--accent-soft);border-radius:10px;padding:8px 10px;margin:8px 0 0}
 .lnDates{font-size:12.5px}.lnChg{font-size:13.5px}.lnSpan{margin:2px 0 0;font-size:14px}
@@ -1666,6 +1669,11 @@ body.addOpen{overflow:hidden}
 <section id="mov" class="tab">
   <div class="subnav" role="group" aria-label="Movimenti"><button data-sub="mov">Lista</button><button data-sub="cal">Calendario</button></div>
   <div class="card">
+    <div class="monthNav movNav" id="movNav">
+      <button class="navBtn" id="movPrev" aria-label="Mese precedente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+      <h2 id="movMonth" aria-live="polite"></h2>
+      <button class="navBtn" id="movNext" aria-label="Mese successivo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    </div>
     <div class="row">
       <button class="xlsBtn small" title="Scarica tutti i movimenti e i riepiloghi in Excel"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg>Excel</button>
       <input id="search" type="search" placeholder="Cerca o chiedi, es. spese Amazon di ottobre" style="flex:2;min-width:180px" aria-label="Cerca movimenti">
@@ -2280,7 +2288,7 @@ body.addOpen{overflow:hidden}
 <input id="eCamPicker" type="file" accept="image/*" capture="environment" hidden>
 <input id="importFile" type="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=2026.12.57"></script>
+<script src="app.js?v=2026.12.58"></script>
 <script>/* se lo script non è arrivato (aggiornamento a metà senza rete) */if(typeof APP_VERSION==="undefined"){var b=document.getElementById("boot");if(b){b.hidden=false;b.innerHTML='<p style="max-width:22em;text-align:center;line-height:1.5">Aggiornamento non completato: collegati a internet e riapri l’app. I tuoi dati sono al sicuro sul telefono.</p><button type="button" onclick="location.reload()" style="margin-top:12px">Riprova</button>'}addEventListener("online",function(){location.reload()})}</script>
 </body>
 </html>
