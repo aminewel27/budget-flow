@@ -28,7 +28,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.62';
+const APP_VERSION='2026.12.63';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -179,7 +179,9 @@ const PREF_OK={accent2:v=>v===''||HEX_RE.test(v),bg:v=>['plain','tint','dots','g
   title:v=>typeof v==='string'&&v.length<=24,subtitle:v=>typeof v==='string'&&v.length<=40,
   accent:v=>v===''||HEX_RE.test(v),hero:v=>['gradient','solid','soft'].includes(v),radius:v=>['s','m','l'].includes(v),
   icons:v=>['emoji','initial'].includes(v),photo:v=>['low','normal','high'].includes(v),
-  needCats:v=>Array.isArray(v)&&v.length<=500&&v.every(x=>typeof x==='string'&&x.length<=80),nsGoal:v=>Number.isInteger(v)&&v>=1&&v<=7};
+  needCats:v=>Array.isArray(v)&&v.length<=500&&v.every(x=>typeof x==='string'&&x.length<=80),nsGoal:v=>Number.isInteger(v)&&v>=1&&v<=7,
+  budSince:v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length<=2000&&Object.values(v).every(x=>Number.isFinite(x)),
+  closed:v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length<=40&&Object.entries(v).every(([k,x])=>/^\d{4}-\d{2}$/.test(k)&&!!x&&typeof x==='object')};
 const LOCAL_DEF={theme:'auto',scale:'1',density:'comfort',motion:'on',nav:'labels',start:'dash',keys:'off'};
 const pref=k=>state?.prefs?.[k]||PREF_DEF[k];
 const lpref=k=>local[k]||LOCAL_DEF[k];
@@ -269,6 +271,10 @@ function normalize(src){
 }
 
 const stamp=(map,k)=>{state.stamps[map+':'+k]=now()};
+/* quando è cambiata la cifra di un budget (id «g:…» o «c:…»): serve ai consigli di fine mese per non giudicare
+   un budget appena cambiato con i mesi in cui valeva un'altra cifra. Sta nelle preferenze, quindi passa con la sincronizzazione e il backup */
+function markBud(id){const o={},lim=Date.now()-400*864e5;for(const[k,v]of Object.entries(state.prefs.budSince||{}))if(v>lim)o[k]=v;o[id]=now();state.prefs.budSince=o;stamp('prefs','budSince')}
+const budSince=id=>{const o=state.prefs&&state.prefs.budSince;return o&&Object.prototype.hasOwnProperty.call(o,id)?+o[id]||0:0};
 const tombstone=id=>{state.tomb[id]=now()};
 
 // ---------- Persistenza locale ----------
@@ -1060,8 +1066,10 @@ function renderBackupBadge(){
 function renderBanner(){
   const last=state.meta.lastBackupAt, changed=state.meta.lastChangeAt||'';
   const days=last?(Date.now()-Date.parse(last))/864e5:Infinity, ok=syncOk(), limit=ok?90:sync?30:7;
-  const show=days>limit&&changed>(last||'')&&!(local.snoozeUntil>Date.now())&&!(ok&&!last)&&!(!last&&fewOwn());
+  // se è già aperto l'avviso del backup automatico (permesso da rinnovare) non se ne mostra un secondo sullo stesso tema
+  const show=days>limit&&changed>(last||'')&&!(local.snoozeUntil>Date.now())&&!(ok&&!last)&&!(!last&&fewOwn())&&$('abBanner').hidden;
   $('backupBanner').hidden=!show;
+  $('bannerAuto').hidden=!(show&&abSupported()&&!abDir);
   if(show)$('bannerText').textContent=last
     ?`Ultimo backup ${Math.floor(days)} giorni fa e da allora hai fatto modifiche. Scarica una copia di sicurezza.`
     :'Non hai ancora mai scaricato un backup dei tuoi dati. Ti basta un clic.';
@@ -2065,7 +2073,7 @@ async function exportExcel(){
       if(sub)BU.set(6,r,`Sotto-limite dentro «${grpOf(c).name}» (non si somma)`,XS.muted);
       BU.set(0,r,c,XS.text);if(b)BU.set(1,r,b,XS.money);
       BU.set(2,r,cur,XS.money).set(3,r,b?cur/b:'',XS.pct,`IF(B${rr}>0,C${rr}/B${rr},"")`);
-      BU.set(4,r,round2(per.reduce((t,v)=>t+v,0)/12),XS.money).set(5,r,b?per.filter(v=>v>b).length:'',XS.int);
+      BU.set(4,r,round2(per.reduce((t,v)=>t+v,0)/12),XS.money).set(5,r,b?per.filter((v,j)=>v>(sub?b:budAt('c:'+c,last12[j],b))).length:'',XS.int);
     });
     const bt=4+bcats.length;
     // «% usato» totale: solo le spese delle categorie che hanno un budget, diviso la somma dei budget
@@ -2082,7 +2090,7 @@ async function exportExcel(){
         const cur=round2(cs.reduce((t,c)=>t+curBy.get(c).cur,0)),per=last12.map((_,j)=>cs.reduce((t,c)=>t+curBy.get(c).per[j],0));
         gBt+=g.budget;gCt+=cur;
         BU.set(0,r,g.name,XS.text).set(1,r,g.budget,XS.money).set(2,r,cur,XS.money,refs('C')).set(3,r,cur/g.budget,XS.pct,`IF(B${rr}>0,C${rr}/B${rr},"")`)
-          .set(4,r,round2(cs.reduce((t,c)=>t+avgBy.get(c),0)),XS.money,refs('E')).set(5,r,per.filter(v=>v>g.budget+.005).length,XS.int).set(6,r,cs.join(', '),XS.muted);
+          .set(4,r,round2(cs.reduce((t,c)=>t+avgBy.get(c),0)),XS.money,refs('E')).set(5,r,per.filter((v,j)=>v>budAt('g:'+g.id,last12[j],g.budget)+.005).length,XS.int).set(6,r,cs.join(', '),XS.muted);
       });
       const tB=round2(bTot+gBt),tC=round2(curB+gCt),ft=gL;
       BU.set(0,ft,'Totale complessivo dei budget',XS.labelT).set(1,ft,tB,XS.moneyT,`B${bt+1}+SUM(B${gF}:B${gL})`)
@@ -2578,6 +2586,7 @@ on('backupBadge','click',()=>downloadJson(false));
 on('syncBadge','click',()=>{if(sync)syncNow(true);else{show('dati');$('syncCard').scrollIntoView({block:'start'});setTimeout(()=>$('syncToken').focus(),300)}});
 on('bannerDl','click',()=>downloadJson(false));
 on('unsavedDl','click',()=>downloadJson(false));
+on('bannerAuto','click',()=>{show('dati');$('abPick').click()});
 on('bannerLater','click',()=>{local.snoozeUntil=Date.now()+3*864e5;writeJSON(LOCAL_KEY,local);renderBanner()});
 on('btnCsv','click',exportCsv);
 document.addEventListener('click',ev=>{if(ev.target.closest('.xlsBtn'))exportExcel()});
@@ -2665,7 +2674,7 @@ on('moves','click',ev=>{if(!ev.target.closest('[data-fut-tog]'))return;local.fut
 on('budgetList','change',ev=>{
   const c=ev.target.dataset.budget;
   // conferma visibile: prima il budget si salvava senza nessun messaggio
-  if(c!=null&&setMapValue('budgets',c,ev.target.value,ev.target,isSubLimit(c)?'Sotto-limite':'Budget')){setTimeout(render);const v=state.budgets[c],g=isSubLimit(c)?grpOf(c):null,w=g?'Sotto-limite':'Budget';
+  if(c!=null&&setMapValue('budgets',c,ev.target.value,ev.target,isSubLimit(c)?'Sotto-limite':'Budget')){markBud('c:'+c);setTimeout(render);const v=state.budgets[c],g=isSubLimit(c)?grpOf(c):null,w=g?'Sotto-limite':'Budget';
     toast(v?`${w} di ${c}: ${euro(v)} al mese – salvato`+(g&&v>=g.budget?` · è più alto del budget del gruppo «${g.name}» (${euro(g.budget)}): non avviserà prima del gruppo`:''):`${w} di ${c} tolto`)}
 });
 on('budgetList','keydown',ev=>{if(ev.key==='Enter'&&ev.target.dataset.budget!=null)ev.target.blur()});
@@ -2918,14 +2927,61 @@ document.addEventListener('keydown',ev=>{
 // Una volta sola (2026.12.62): i budget di sottocategoria dentro un gruppo con budget prima non contavano, ora sono sotto-limiti e avvisano
 function subLimNotice(){
   if(local.subLimSeen)return;
-  if(document.querySelector('dialog[open]')||addIsOpen()||LK.locked||!$('lockScr').hidden){setTimeout(()=>{try{subLimNotice()}catch{}},5000);return}
   const list=Object.entries(state.budgets).filter(([c,b])=>b>0&&isSubLimit(c));
+  // niente da dire: si segna subito come visto, anche se in quel momento è aperta un'altra finestra (per esempio la guida rapida)
+  if(!list.length){local.subLimSeen=1;writeJSON(LOCAL_KEY,local);return}
+  if(document.querySelector('dialog[open]')||addIsOpen()||LK.locked||!$('lockScr').hidden){setTimeout(()=>{try{subLimNotice()}catch{}},5000);return}
   local.subLimSeen=1;writeJSON(LOCAL_KEY,local);
-  if(!list.length)return;
   const rows=list.map(([c,b])=>`<li><b>${esc(c)}</b> ${euro(b)} — dentro «${esc(grpOf(c).name)}» (${euro(grpOf(c).budget)})</li>`).join('');
   choose('Novità: i sotto-limiti',`<p>Questi budget sono di sottocategorie che stanno in un gruppo con il suo budget. Prima non contavano; da ora sono <b>sotto-limiti</b>: ti avvisano quando li superi, ma non si sommano al budget del gruppo.</p><ul>${rows}</ul><p class="muted">Se non ti servono, cancellali in Piani (lascia vuoto il campo «Sotto-limite €»).</p>`,
     [{v:'ok',label:'Ho capito',primary:true},{v:'go',label:'Apri Piani'}]).then(v=>{if(v==='go')show('budget')});
 }
+// ---------- Guida rapida alla prima apertura (2026.12.63): 4 schermate, si rivede da Impostazioni → Versione ----------
+const isPCui=()=>!matchMedia('(pointer:coarse)').matches;
+function tourSteps(){
+  const pc=isPCui(),ab=abSupported(),demo=state.expenses.some(isDemo);
+  return[
+    {ico:'👋',t:'Benvenuto in Budget Flow',h:`<p>Ti mostro in quattro passi le cose principali. ${demo?'Le spese che vedi ora sono <b>solo un esempio</b>: spariscono da sole quando aggiungi la prima spesa vera (o con <b>Inizia da zero</b>).':'Per iniziare basta aggiungere la prima spesa: ti mostro come.'}</p><p class="muted small">I tuoi dati restano su questo dispositivo: nessuno li vede, nemmeno chi ha fatto l'app.</p>`},
+    {ico:'＋',t:'Aggiungi una spesa',h:`<ul><li>${pc?'Clicca <b>＋ Aggiungi</b> nel menu':'Tocca <b>＋ Aggiungi</b> al centro del menu in basso'}.</li><li>Scrivi l'importo e scegli la categoria. Puoi anche scrivere una frase, per esempio <b>«pizza 25»</b>.</li><li>Lo <b>stipendio</b> va nel campo in alto della Home.</li></ul>`},
+    {ico:'📅',t:'Quanto puoi spendere',h:`<ul><li>La <b>Home</b> ti dice quanto ti resta nel mese e quanto puoi spendere <b>oggi</b>.</li><li>In <b>Piani</b> metti un budget ai gruppi (Spesa, Casa, Svago…), gli obiettivi di risparmio e le spese che si ripetono.</li><li>A inizio mese l'app ti fa vedere <b>com'è andato il mese</b> e ti aiuta a sistemare i budget del mese nuovo.</li></ul>`},
+    {ico:'🛟',t:'Non perdere i dati',h:`<ul><li>Fai ogni tanto un <b>backup</b>: Impostazioni → Backup (primo riquadro).</li>${ab?'<li>Sul computer può farlo <b>da solo</b>: scegli una cartella (anche di OneDrive o Google Drive) e l\'app ci salva una copia ogni settimana.</li>':''}<li>Per avere le stesse spese su telefono e PC: Impostazioni → <b>Usa su più dispositivi</b>.</li></ul>`,act:ab&&!abDir?{label:'Scegli la cartella del backup',fn:()=>{tourDone();$('tourDlg').close();show('dati');$('abPick').click()}}:null}
+  ];
+}
+let tourI=0;
+function tourRender(){
+  const st=tourSteps(),x=st[tourI];
+  $('tourIco').textContent=x.ico;$('tourTitle').textContent=x.t;$('tourBody').innerHTML=x.h;
+  if(x.act){const b=document.createElement('button');b.type='button';b.textContent=x.act.label;b.style.marginTop='8px';b.addEventListener('click',x.act.fn);$('tourBody').append(b)}
+  $('tourDots').innerHTML=st.map((_,i)=>`<i class="${i===tourI?'on':''}"></i>`).join('');
+  $('tourStep').textContent=`Passo ${tourI+1} di ${st.length}`;
+  $('tourBack').hidden=tourI===0;$('tourSkip').hidden=tourI===st.length-1;
+  $('tourNext').textContent=tourI===st.length-1?'Inizia':'Avanti';
+  $('tourNext').classList.add('primary');
+  $('tourLive').textContent=tourRender.quiet?'':`Passo ${tourI+1} di ${st.length}: ${x.t}. ${$('tourBody').textContent}`;
+}
+let tourOpener=null;
+function openTour(){tourOpener=document.activeElement;tourI=0;tourRender.quiet=true;tourRender();tourRender.quiet=false;if(!$('tourDlg').open)$('tourDlg').showModal();$('tourNext').focus()}
+function tourDone(){local.tourDone=1;writeJSON(LOCAL_KEY,local)}
+// solo a chi apre l'app per la prima volta (nessun dato suo): chi la usa già non la vede
+function tourAuto(){
+  if(local.tourDone)return;
+  const fresh=!state.incomes.length&&state.expenses.every(isDemo)&&!state.groups.some(g=>g.budget>0)&&!Object.values(state.budgets).some(b=>b>0)&&!sync;
+  if(!fresh){tourDone();return}
+  if(document.querySelector('dialog[open]')||addIsOpen()||LK.locked||!$('lockScr').hidden){setTimeout(()=>{try{tourAuto()}catch{}},4000);return}
+  openTour();
+}
+(()=>{
+  $('tourNext').addEventListener('click',()=>{if(tourI>=tourSteps().length-1){tourDone();$('tourDlg').close();return}tourI++;tourRender();$('tourNext').focus()});
+  $('tourBack').addEventListener('click',()=>{if(tourI>0){tourI--;tourRender();$('tourBack').hidden?$('tourNext').focus():$('tourBack').focus()}});
+  $('tourSkip').addEventListener('click',()=>{tourDone();$('tourDlg').close()});
+  $('tourDlg').addEventListener('cancel',()=>tourDone());
+  // «vista» solo quando la persona la chiude (Salta, Inizia, Esc, pulsante della cartella), non se la chiude il blocco con PIN; poi il fuoco torna dove serve
+  $('tourDlg').addEventListener('close',()=>{
+    const o=tourOpener;tourOpener=null;$('tourLive').textContent='';
+    setTimeout(()=>{if(document.querySelector('dialog[open]')||(document.activeElement&&document.activeElement!==document.body))return;
+      const t=o&&o!==document.body&&o.isConnected&&o.getClientRects().length?o:$('navAdd');t?.focus?.()},0)});
+  $('btnTour').addEventListener('click',openTour);
+})();
 // Scorciatoie da tastiera sul computer: spente all'inizio (chi detta a voce o usa un lettore di schermo non le fa scattare per sbaglio)
 const KEY_TABS=['dash','mov','graf','budget','dati'];
 function keyHints(){
@@ -3902,7 +3958,7 @@ function drawGroupColors(){
   $('budgetList').addEventListener('change',ev=>{
     const id=ev.target.dataset.gBudget;if(id==null)return;const g=state.groups.find(x=>x.id===id);
     const v=ev.target.value.trim()?parseNum(ev.target.value):0;if(Number.isNaN(v)||v<0)return invalid(ev.target,'Budget non valido');
-    const subB=subSet();g.budget=round2(v);g.u=now();const subTxt=subChangeTxt(subB);save();toast((g.budget?`Budget di ${g.name}: ${euro(g.budget)} al mese – salvato`:`Budget di ${g.name} tolto`)+subTxt);
+    const subB=subSet();g.budget=round2(v);g.u=now();markBud('g:'+g.id);const subTxt=subChangeTxt(subB);save();toast((g.budget?`Budget di ${g.name}: ${euro(g.budget)} al mese – salvato`:`Budget di ${g.name} tolto`)+subTxt);
   });
   $('styleGroup').addEventListener('change',ev=>{if(styleCat){setCatGroup(styleCat,ev.target.value);save();toast('Spostata in '+(grpOf(styleCat)?.name||'"Altre categorie"'))}});
 })();
@@ -4166,18 +4222,24 @@ function oddSpends(Y,M){
 function budgetFixes(Y,M){
   const months=[];for(let k=1;k<=3;k++){const dd=new Date(Y,M-1-k,1),py=dd.getFullYear(),pm=dd.getMonth()+1;if(expMonth(py,pm).length)months.push([py,pm])}
   if(months.length<3)return[];
+  // un budget cambiato (o creato) dopo l'inizio dei 3 mesi non si giudica ancora: i mesi prima avevano un'altra cifra
+  const from=new Date(months[2][0],months[2][1]-1,1).getTime()+7*864e5;
   const spentIn=cs=>months.map(([py,pm])=>round2(expMonth(py,pm).reduce((a,e)=>cs.has(e.category)?a+e.amount:a,0)));
-  const out=[],check=(name,b,cs,apply,id)=>{
+  const out=[],check=(name,b,cs,apply,id,since)=>{
+    if(since>from)return;
     const v=spentIn(cs),md=median(v),mx=Math.max(...v);
     if(v.every(x=>x>b)&&md>=b*1.1&&md-b>=15){const sugg=Math.ceil(md/10)*10;out.push({id,name,b,v,sugg,up:true,apply})}
     else if(v.every(x=>x<b*.6)&&b-mx>=20){
       // le bollette cambiano con la stagione: non si consiglia di abbassare se nell'ultimo anno un mese è arrivato vicino al budget
-      let yMx=0;for(let k=1;k<=12;k++){const dd=new Date(Y,M-1-k,1),py=dd.getFullYear(),pm=dd.getMonth()+1;yMx=Math.max(yMx,expMonth(py,pm).reduce((a,e)=>cs.has(e.category)?a+e.amount:a,0))}
+      let yMx=0,older=0;for(let k=1;k<=12;k++){const dd=new Date(Y,M-1-k,1),py=dd.getFullYear(),pm=dd.getMonth()+1,s=expMonth(py,pm).reduce((a,e)=>cs.has(e.category)?a+e.amount:a,0);yMx=Math.max(yMx,s);if(k>3)older+=s}
       if(yMx>=b*.9)return;
-      const sugg=Math.max(10,Math.ceil(Math.max(mx*1.1,yMx)/10)*10);if(sugg<b)out.push({id,name,b,v,sugg,up:false,apply})}
+      // categoria nuova (nessuna spesa prima dei 3 mesi): troppo presto per dire che il budget è troppo alto
+      if(!(older>0)&&v[v.length-1]<=0)return;
+      // margine del 10% anche sul mese più caro dell'ultimo anno (bollette d'inverno)
+      const sugg=Math.max(10,Math.ceil(Math.max(mx,yMx)*1.1/10)*10);if(sugg<b)out.push({id,name,b,v,sugg,up:false,apply})}
   };
-  for(const g of state.groups)if(g.budget)check(g.name,g.budget,new Set(groupCats(g.id)),x=>{g.budget=x;g.u=now()},'g:'+g.id);
-  for(const[c,b]of activeBudgets())check(c,b,new Set([c]),x=>{state.budgets[c]=x;stamp('budgets',c)},'c:'+c);
+  for(const g of state.groups)if(g.budget)check(g.name,g.budget,new Set(groupCats(g.id)),x=>{g.budget=x;g.u=now();markBud('g:'+g.id)},'g:'+g.id,budSince('g:'+g.id));
+  for(const[c,b]of activeBudgets())check(c,b,new Set([c]),x=>{state.budgets[c]=x;stamp('budgets',c);markBud('c:'+c)},'c:'+c,budSince('c:'+c));
   return out.sort((a,b)=>Math.abs(b.sugg-b.b)-Math.abs(a.sugg-a.b));
 }
 function buildTips(){
@@ -4292,12 +4354,12 @@ function buildTips(){
     const steady=c=>!NOBUD.test(c+' '+(grpOf(c)?.name||''))&&last3.every(([py,pm])=>expMonth(py,pm).some(e=>e.category===c&&!e.rec));
     if(hasGroups())state.groups.filter(g=>!g.budget&&!NOBUD.test(g.name)&&groupCats(g.id).some(steady)).map(g=>({g,avg:groupCats(g.id).filter(steady).reduce((a,c)=>a+avgCat(c),0)})).filter(x=>x.avg>=50).sort((a,b)=>b.avg-a.avg).slice(0,2).forEach(({g,avg})=>{
       const sugg=Math.max(10,Math.floor(avg*.9/10)*10);
-      tipActs.set('gbud:'+g.id,()=>{g.budget=sugg;g.u=now();save();toast(`Budget ${g.name}: ${euro(sugg)} al mese`)});
+      tipActs.set('gbud:'+g.id,()=>{g.budget=sugg;g.u=now();markBud('g:'+g.id);save();toast(`Budget ${g.name}: ${euro(sugg)} al mese`)});
       add({id:'gbud:'+g.id,kind:'tip',icon:'🎯',score:35,act:`Imposta ${euro(sugg)}`,text:`<b>${esc(g.name)}</b> non ha un budget: in media spendi ${euro(avg)} al mese (spese variabili). Un limite un po' più basso ti aiuta a risparmiare circa ${euro((avg-sugg)*12)} l'anno.`});
     });
     else Object.keys(byCat).filter(c=>!state.budgets[c]&&avgCat(c)>=50&&steady(c)).sort((a,b)=>avgCat(b)-avgCat(a)).slice(0,2).forEach(c=>{
       const sugg=Math.max(10,Math.floor(avgCat(c)*.9/10)*10);
-      tipActs.set('bud:'+c,()=>{state.budgets[c]=sugg;stamp('budgets',c);save();toast(`Budget ${c}: ${euro(sugg)} al mese`)});
+      tipActs.set('bud:'+c,()=>{state.budgets[c]=sugg;stamp('budgets',c);markBud('c:'+c);save();toast(`Budget ${c}: ${euro(sugg)} al mese`)});
       add({id:'bud:'+c,kind:'tip',icon:'🎯',score:30,act:`Imposta ${euro(sugg)}`,text:`<b>${esc(c)}</b> non ha un budget: in media spendi ${euro(avgCat(c))} al mese. Un limite un po' più basso ti aiuta a risparmiare circa ${euro((avgCat(c)-sugg)*12)} l'anno.`});
     });
   }
@@ -4403,8 +4465,9 @@ function monthSummary(Y,M){
   const by=Object.create(null),pby=Object.create(null);for(const e of exps)by[K(e)]=(by[K(e)]||0)+e.amount;for(const e of pExps)pby[K(e)]=(pby[K(e)]||0)+e.amount;
   const byCat=Object.create(null);for(const e of exps)byCat[e.category]=(byCat[e.category]||0)+e.amount;
   const cats=Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>({c,v:round2(v),p:round2(pby[c]||0)}));
-  const over=[...state.groups.filter(g=>g.budget).map(g=>({c:g.name,b:g.budget,v:round2(groupCats(g.id).reduce((a,c)=>a+(byCat[c]||0),0))})),
-    ...activeBudgets().map(([c,b])=>({c,b,v:round2(byCat[c]||0)}))].filter(x=>x.v>x.b).sort((a,b)=>b.v/b.b-a.v/a.b);
+  // mese già chiuso: si usano i budget in vigore allora (fotografia della chiusura), non quelli di oggi
+  const over=[...state.groups.filter(g=>g.budget).map(g=>({c:g.name,b:budAt('g:'+g.id,key,g.budget),v:round2(groupCats(g.id).reduce((a,c)=>a+(byCat[c]||0),0))})),
+    ...activeBudgets().map(([c,b])=>({c,b:budAt('c:'+c,key,b),v:round2(byCat[c]||0)}))].filter(x=>x.v>x.b).sort((a,b)=>b.v/b.b-a.v/a.b);
   const budN=state.groups.filter(g=>g.budget).length+activeBudgets().length;
   const varExps=exps.filter(e=>!isFixedExp(e)),biggest=varExps.length?varExps.reduce((a,e)=>e.amount>a.amount?e:a):null;
   const spendDays=new Set(varExps.map(e=>e.date));
@@ -4590,17 +4653,120 @@ function summaryImage(S){
   return c;
 }
 let sumYM=null;
-function openSummary(Y,M){
+// ---------- Chiusura del mese (2026.12.63): riepilogo del mese finito + budget del mese nuovo da confermare ----------
+let sumClosing=false,closeArmed=false;
+const closeDraft=new Map();
+// mesi chiusi e budget in vigore in quei mesi: stanno in state.prefs.closed, quindi passano con la sincronizzazione
+const ownKey=(o,k)=>!!o&&typeof o==='object'&&Object.prototype.hasOwnProperty.call(o,k);
+const closedInfo=key=>{const c=state.prefs&&state.prefs.closed;return ownKey(c,key)?c[key]:null};
+function budAt(id,key,cur){const b=closedInfo(key)?.b;const v=ownKey(b,id)?+b[id]:NaN;return v>0?v:cur}
+function getBudById(id){
+  if(id.startsWith('g:')){const g=state.groups.find(g=>String(g.id)===id.slice(2));return g?(g.budget||0):undefined}
+  const c=id.slice(2);return ownKey(state.budgets,c)?state.budgets[c]:undefined;
+}
+function closeRows(){
+  const t=new Date(),Y=t.getFullYear(),M=t.getMonth()+1,[pY,pM]=prevMonthKey();
+  const byIn=(yy,mm)=>{const o=Object.create(null);for(const e of expMonth(yy,mm))o[e.category]=(o[e.category]||0)+e.amount;return o};
+  const by=byIn(pY,pM),d1=new Date(pY,pM-2,1),d2=new Date(pY,pM-3,1),b1=byIn(d1.getFullYear(),d1.getMonth()+1),b2=byIn(d2.getFullYear(),d2.getMonth()+1);
+  const fx=new Map();try{for(const x of budgetFixes(Y,M))fx.set(x.id,x)}catch(err){logError(err,'chiusura del mese')}
+  const rows=[],sumOf=(o,cs)=>round2(cs.reduce((a,c)=>a+(o[c]||0),0));
+  for(const g of state.groups)if(g.budget>0){const cs=groupCats(g.id);rows.push({id:'g:'+g.id,name:g.name,grp:true,b:g.budget,v:sumOf(by,cs),p2:sumOf(b1,cs)+sumOf(b2,cs)})}
+  for(const[c,b]of activeBudgets())rows.push({id:'c:'+c,name:c,b,v:round2(by[c]||0),p2:round2((b1[c]||0)+(b2[c]||0))});
+  for(const r of rows){const x=fx.get(r.id);r.fix=x||null;r.sugg=x?x.sugg:r.b}
+  return rows;
+}
+function setBudById(id,x){
+  if(id.startsWith('g:')){const g=state.groups.find(g=>String(g.id)===id.slice(2));if(g){g.budget=x;g.u=now();markBud(id)}}
+  else{const c=id.slice(2);state.budgets[c]=x;stamp('budgets',c);markBud(id)}
+}
+function closeHtml(){
+  const t=new Date(),mon=MONTHS[t.getMonth()].toLowerCase(),[,pM]=prevMonthKey(),pmon=MONTHS[pM-1].toLowerCase(),rows=closeRows();
+  if(!rows.length)return `<section class="closeBud" id="closeBud"><h4>Budget di ${mon}</h4><p class="muted">Non hai ancora budget. Con un budget per gruppo l'app ti avvisa prima di sforare e ti dice quanto puoi spendere ogni giorno.</p><button type="button" id="closeSetBud">Imposta i budget in Piani</button></section>`;
+  const nFix=rows.filter(r=>r.fix).length;
+  const why=r=>{const v=r.fix.v.slice().reverse().map(euro).join(', ');return r.fix.up?`Hai speso più del previsto per 3 mesi di fila (${v}).`:`Negli ultimi 3 mesi ne hai usato poco (${v}).`};
+  return `<section class="closeBud" id="closeBud"><h4>Budget di ${mon}</h4><p class="muted small">Nei campi ci sono i budget di adesso: se non li tocchi restano uguali.${nFix?` Per ${nFix===1?'una voce':nFix+' voci'} ti propongo una cifra diversa (✎): premi «Usa» se ti va bene.`:''} Poi premi <b>Conferma</b>.</p>`
+    +(nFix>1?`<p><button type="button" class="small" id="closeUseAll">✎ Usa tutte le proposte (${nFix})</button></p>`:'')
+    +rows.map(r=>{const once=!r.fix&&r.v>3*r.b&&r.p2<r.b;
+      return `<div class="cbRow" data-row="${esc(r.id)}"><div class="cbName"><b>${esc(r.name)}</b>${r.grp?'<span class="muted small cbKind">gruppo</span>':''}<span class="muted small">A ${pmon}: ${euro(r.v)} di ${euro(r.b)}${r.v>r.b?' · <span class="neg">superato</span>':''}</span>`
+      +(once?`<span class="small muted">Sembra una spesa che capita di rado (nei 2 mesi prima: ${euro(r.p2)}): se è annuale non serve alzare il budget del mese.</span>`:'')
+      +(r.fix?`<span class="small cbWhy">✎ Proposta: ${euro(r.sugg)} invece di ${euro(r.b)}. ${why(r)}</span><button type="button" class="small cbUse" data-close-use="${esc(r.id)}" data-sugg="${numIn(r.sugg)}" data-b="${numIn(r.b)}">Usa ${euro(r.sugg)}</button>`:'')
+      +`</div><span class="cbIn"><input class="num" data-close="${esc(r.id)}" data-b0="${r.b}" value="${numIn(r.b)}" inputmode="decimal" enterkeyhint="next" placeholder="${numIn(r.b)}" aria-label="Budget di ${mon} per ${esc(r.name)}${r.grp?' (gruppo)':''}, in euro"><span aria-hidden="true">€</span></span></div>`}).join('')
+    +`<p class="small cbTot" id="closeTot"></p></section>`;
+}
+// conta i budget che cambiano, aggiorna i pulsanti «Usa» e il totale (mentre scrivi)
+function closeRefresh(){
+  const box=$('closeBud');if(!box)return;
+  const [pY,pM]=prevMonthKey(),inc=gInc(pY,pM),mon=MONTHS[new Date().getMonth()].toLowerCase();
+  let n=0,tot=0;const inps=[...box.querySelectorAll('input[data-close]')];if(!inps.length)return;
+  for(const inp of inps){
+    const b0=+inp.dataset.b0,raw=inp.value.trim(),v=raw?parseNum(raw):b0,val=v>0&&v<=1e7?round2(v):b0,ch=Math.abs(val-b0)>=0.005;
+    if(ch)n++;tot+=val;inp.closest('.cbRow')?.classList.toggle('cbChanged',ch);
+    const u=box.querySelector(`[data-close-use="${CSS.escape(inp.dataset.close)}"]`);
+    if(u){const used=raw&&Math.abs(val-parseNum(u.dataset.sugg))<0.005;u.textContent=used?`Rimetti ${euro(parseNum(u.dataset.b))}`:`Usa ${euro(parseNum(u.dataset.sugg))}`;u.dataset.used=used?'1':''}
+  }
+  if(inps.length)inps[inps.length-1].setAttribute('enterkeyhint','done');
+  tot=round2(tot);
+  $('closeTot').innerHTML=`Totale budget di ${mon}: <b class="num">${euro(tot)}</b>`+(inc?` · entrate di ${MONTHS[pM-1].toLowerCase()} ${euro(inc)} · ${tot>inc+.005?`<span class="neg">i budget superano le entrate di ${euro(tot-inc)}</span>`:`restano <b class="num">${euro(inc-tot)}</b>`}`:'');
+  $('sumDoClose').textContent=n?`✓ Conferma e chiudi il mese (${n===1?'1 budget cambia':n+' budget cambiano'})`:'✓ Conferma e chiudi il mese';
+}
+function applyClose(){
+  const rows=new Map(closeRows().map(r=>[r.id,r])),old=[],fixKept=[];let bad=0,skipped=0,lost=0;
+  for(const inp of $('sumBody').querySelectorAll('input[data-close]')){
+    const r=rows.get(inp.dataset.close),touched=inp.value!==inp.defaultValue;
+    if(!r){if(touched&&inp.value.trim())lost++;continue}
+    if(!inp.value.trim())continue;
+    const v=parseNum(inp.value);if(!(v>0)||v>1e7){bad++;inp.setAttribute('aria-invalid','true');continue}
+    inp.removeAttribute('aria-invalid');
+    // campo non toccato ma budget cambiato nel frattempo (sincronizzazione, altra scheda): resta quello nuovo
+    if(!touched&&Math.abs(r.b-(+inp.dataset.b0))>=0.005){skipped++;continue}
+    if(Math.abs(round2(v)-r.b)>=0.005)old.push([r.id,r.b,round2(v)]);
+    else if(r.fix)fixKept.push(r);
+  }
+  if(bad){toast(bad===1?'Una cifra non è valida: correggila o lascia il campo vuoto':`${bad} cifre non valide: correggile o lascia i campi vuoti`);$('sumBody').querySelector('[aria-invalid="true"]')?.focus();return}
+  const key=ym(...prevMonthKey());
+  // fotografia dei budget del mese chiuso (prima delle modifiche): il riepilogo di quel mese non cambia più
+  const snap={};for(const r of rows.values())snap[r.id]=r.b;
+  const closed={};for(const[k,x]of Object.entries(state.prefs.closed||{}).sort().slice(-23))closed[k]=x;
+  closed[key]={t:Date.now(),b:snap};state.prefs.closed=closed;stamp('prefs','closed');
+  const bs0={...(state.prefs.budSince||{})};
+  for(const[id,,v]of old)setBudById(id,v);
+  // proposta vista e non accettata: l'avviso «Porta a …» non la ripete fino alla prossima chiusura
+  if(fixKept.length){local.tipHide={...(local.tipHide||{})};for(const r of fixKept)local.tipHide[`bfix:${r.id}:${r.b}`]=Date.now()+35*864e5}
+  local.sumSeen=key;local.monthClosed=key;writeJSON(LOCAL_KEY,local);
+  save();closeDraft.clear();closeArmed=false;
+  $('sumDlg').close();renderSumReady();
+  const [,pM]=prevMonthKey(),extra=(skipped?` · ${skipped===1?'un budget era già stato cambiato altrove: lasciato com\'è':skipped+' budget già cambiati altrove: lasciati come sono'}`:'')+(lost?` · ${lost===1?'un budget non esiste più: cifra non applicata':lost+' budget non esistono più: cifre non applicate'}`:'');
+  toast((old.length?`${MONTHS[pM-1]} chiuso: ${old.length===1?'un budget aggiornato':old.length+' budget aggiornati'}`:extra?`${MONTHS[pM-1]} chiuso`:`${MONTHS[pM-1]} chiuso: budget confermati`)+extra,
+    old.length?{label:'Annulla',fn:()=>{
+      // si rimette la cifra di prima solo dove c'è ancora quella messa dalla chiusura: le modifiche fatte dopo restano
+      let kept=0;for(const[id,b,v]of old){const cur=getBudById(id);if(cur!==undefined&&Math.abs(cur-v)<0.005){setBudById(id,b);if(bs0[id])state.prefs.budSince[id]=bs0[id];else delete state.prefs.budSince[id]}else kept++}
+      stamp('prefs','budSince');
+      save();toast(kept?`Budget di prima ripristinati, tranne ${kept===1?'uno cambiato':kept+' cambiati'} nel frattempo`:'Budget di prima ripristinati')}}:undefined);
+}
+function openSummary(Y,M,closing){
   sumYM=[Y,M];const S=monthSummary(Y,M);
   $('sumTitle').textContent=`Riepilogo di ${MONTHS[M-1].toLowerCase()} ${Y}${S.isCur?' (finora)':''}`;
   $('sumBody').innerHTML=summaryHtml(S);
+  const[pY,pM]=prevMonthKey(),isPrev=Y===pY&&M===pM;sumClosing=!!closing&&isPrev;
+  if(sumClosing){
+    $('sumBody').insertAdjacentHTML('beforeend',closeHtml());
+    for(const inp of $('sumBody').querySelectorAll('input[data-close]'))if(closeDraft.has(inp.dataset.close))inp.value=closeDraft.get(inp.dataset.close);
+    closeRefresh();
+  }else{
+    $('sumDoClose').textContent='✓ Conferma e chiudi il mese';
+    // il mese appena finito si può chiudere anche da qui (dopo il 10, o dopo aver nascosto la card)
+    if(isPrev&&!closedInfo(ym(pY,pM))&&local.monthClosed!==ym(pY,pM)&&S.n)$('sumBody').insertAdjacentHTML('beforeend',`<p class="closeStart"><button type="button" id="closeStart">Chiudi ${MONTHS[pM-1].toLowerCase()} e prepara i budget di ${MONTHS[new Date().getMonth()].toLowerCase()}</button></p>`);
+  }
+  $('sumDoClose').hidden=!sumClosing||!$('closeBud')?.querySelector('input');$('sumClose').textContent=sumClosing?'Più tardi':'Chiudi';
+  $('sumClose').classList.toggle('primary',!sumClosing||$('sumDoClose').hidden);
+  $('sumDlg').classList.toggle('closing',sumClosing&&!$('sumDoClose').hidden);
   const t=new Date();$('sumNext').disabled=Y>t.getFullYear()||(Y===t.getFullYear()&&M>=t.getMonth()+1);
   if(!$('sumDlg').open)$('sumDlg').showModal();
 }
 function prevMonthKey(){const t=new Date(),d=new Date(t.getFullYear(),t.getMonth()-1,1);return[d.getFullYear(),d.getMonth()+1]}
 function renderSumReady(){
   const t=new Date(),[pY,pM]=prevMonthKey(),key=ym(pY,pM),isCur=y===t.getFullYear()&&m===t.getMonth()+1;
-  const show=isCur&&t.getDate()<=10&&local.sumSeen!==key&&expMonth(pY,pM).length>0;
+  const show=isCur&&t.getDate()<=10&&local.sumSeen!==key&&!closedInfo(key)&&expMonth(pY,pM).length>0;
   $('sumReady').hidden=!show;if(!show)return;
   const S=monthSummary(pY,pM);
   $('sumReadyTitle').textContent=`Com'è andato ${MONTHS[pM-1].toLowerCase()}?`;
@@ -4608,13 +4774,31 @@ function renderSumReady(){
   $('sumReadyInfo').innerHTML=st?st.html:esc(`Speso ${euro(S.spent)}${S.saved!=null?` · ${S.saved>=0?'risparmiato':'oltre le entrate'} ${euro(Math.abs(S.saved))}`:''}. Guarda il riepilogo completo.`);
 }
 (()=>{
-  const seen=()=>{local.sumSeen=ym(...prevMonthKey());writeJSON(LOCAL_KEY,local);$('sumReady').hidden=true};
-  $('sumReadyOpen').addEventListener('click',()=>{seen();openSummary(...prevMonthKey())});
+  const seen=()=>{const prev=local.sumSeen;local.sumSeen=ym(...prevMonthKey());writeJSON(LOCAL_KEY,local);$('sumReady').hidden=true;
+    toast('Nascosto fino al mese prossimo. Puoi chiudere il mese anche da «Riepilogo del mese»',{label:'Annulla',fn:()=>{local.sumSeen=prev??null;writeJSON(LOCAL_KEY,local);renderSumReady();$('sumReadyOpen').focus()}})};
+  const startClose=()=>{closeDraft.clear();closeArmed=true;openSummary(...prevMonthKey(),true);$('closeBud')?.querySelector('input,button')?.focus()};
+  $('sumReadyOpen').addEventListener('click',()=>{closeDraft.clear();closeArmed=true;openSummary(...prevMonthKey(),true)});
+  $('sumDoClose').addEventListener('click',applyClose);
+  $('sumBody').addEventListener('click',ev=>{
+    if(ev.target.closest('#closeSetBud')){local.sumSeen=ym(...prevMonthKey());writeJSON(LOCAL_KEY,local);$('sumDlg').close();renderSumReady();show('budget');return}
+    if(ev.target.closest('#closeStart')){startClose();return}
+    const u=ev.target.closest('[data-close-use]');
+    if(u){const inp=$('sumBody').querySelector(`input[data-close="${CSS.escape(u.dataset.closeUse)}"]`);if(!inp)return;
+      inp.value=u.dataset.used?u.dataset.b:u.dataset.sugg;closeDraft.set(inp.dataset.close,inp.value);closeRefresh();return}
+    if(ev.target.closest('#closeUseAll')){for(const b of $('sumBody').querySelectorAll('[data-close-use]')){const inp=$('sumBody').querySelector(`input[data-close="${CSS.escape(b.dataset.closeUse)}"]`);if(inp){inp.value=b.dataset.sugg;closeDraft.set(inp.dataset.close,inp.value)}}closeRefresh()}
+  });
+  $('sumBody').addEventListener('input',ev=>{if(ev.target.matches('input[data-close]')){closeDraft.set(ev.target.dataset.close,ev.target.value);closeRefresh()}});
+  // Invio passa al campo dopo (come in un modulo); sull'ultimo porta su «Conferma», che si preme apposta
+  $('sumBody').addEventListener('keydown',ev=>{
+    if(ev.key!=='Enter'||!ev.target.matches('input[data-close]'))return;ev.preventDefault();
+    const L=[...$('sumBody').querySelectorAll('input[data-close]')],i=L.indexOf(ev.target);
+    if(i>=0&&i<L.length-1){L[i+1].focus();L[i+1].select?.()}else if(!$('sumDoClose').hidden)$('sumDoClose').focus();
+  });
   $('sumReadyClose').addEventListener('click',seen);
-  $('btnSummary').addEventListener('click',()=>openSummary(y,m));
+  $('btnSummary').addEventListener('click',()=>{closeArmed=false;openSummary(y,m)});
   $('sumClose').addEventListener('click',()=>$('sumDlg').close());
-  $('sumPrev').addEventListener('click',()=>{const d=new Date(sumYM[0],sumYM[1]-2,1);openSummary(d.getFullYear(),d.getMonth()+1)});
-  $('sumNext').addEventListener('click',()=>{const d=new Date(sumYM[0],sumYM[1],1);openSummary(d.getFullYear(),d.getMonth()+1)});
+  $('sumPrev').addEventListener('click',()=>{const d=new Date(sumYM[0],sumYM[1]-2,1);openSummary(d.getFullYear(),d.getMonth()+1,closeArmed)});
+  $('sumNext').addEventListener('click',()=>{const d=new Date(sumYM[0],sumYM[1],1);openSummary(d.getFullYear(),d.getMonth()+1,closeArmed)});
   $('sumImg').addEventListener('click',async()=>{
     const S=monthSummary(...sumYM),c=summaryImage(S),name=`budget-flow-${S.key}.png`;
     const blob=await new Promise(r=>c.toBlob(r,'image/png'));c.width=c.height=0;if(!blob){toast('Non riesco a creare l’immagine');return}
@@ -4921,7 +5105,7 @@ async function abWrite(interactive){
   if(!abDir||abBusy)return false;abBusy=true;
   try{
     let perm=await abDir.queryPermission({mode:'readwrite'});
-    if(perm!=='granted'){if(!interactive){$('abBanner').hidden=false;return false}perm=await abDir.requestPermission({mode:'readwrite'})}
+    if(perm!=='granted'){if(!interactive){$('abBanner').hidden=false;renderBanner();return false}perm=await abDir.requestPermission({mode:'readwrite'})}
     if(perm!=='granted'){toast('Permesso non concesso: il backup automatico riproverà più tardi');return false}
     const{text}=await backupJsonText();
     const pre='budget_flow_backup_'+(PSUF?nrm(PROFILE.name).replace(/ /g,'-')+'_':'');
@@ -4956,14 +5140,15 @@ async function renderAutoBackup(){
     try{const dir=await window.showDirectoryPicker({id:'budget-flow-backup',mode:'readwrite',startIn:'documents'});
       abDir=dir;await idb.kv.put('autoBackupDir',dir);local.ab={...(local.ab||{}),freq:$('abFreq').value};writeJSON(LOCAL_KEY,local);
       await abWrite(true);renderAutoBackup();
-    }catch(err){if(err?.name!=='AbortError'){logError(err,'cartella backup');toast('Non riesco a usare questa cartella: '+(err.message||err))}}
+    }catch(err){if(err?.name!=='AbortError'){logError(err,'cartella backup');toast('Non riesco a usare questa cartella: '+(err.message||err))}
+      else if(!abDir)toast('Nessuna cartella scelta. Puoi farlo quando vuoi da qui, «Backup automatico»')}
   });
   $('abNow').addEventListener('click',()=>abWrite(true));
   $('abFreq').addEventListener('change',ev=>{local.ab={...(local.ab||{}),freq:ev.target.value};writeJSON(LOCAL_KEY,local);renderAutoBackup()});
   $('abOff').addEventListener('click',async()=>{if(!confirm('Disattivare il backup automatico? I file già salvati restano nella cartella.'))return;
     abDir=null;await idb.kv.del('autoBackupDir').catch(()=>{});delete local.ab;writeJSON(LOCAL_KEY,local);renderAutoBackup();toast('Backup automatico disattivato')});
   $('abBannerGo').addEventListener('click',()=>abWrite(true));
-  $('abBannerLater').addEventListener('click',()=>{$('abBanner').hidden=true;local.ab={...(local.ab||{}),snooze:Date.now()+6*3600e3};writeJSON(LOCAL_KEY,local)});
+  $('abBannerLater').addEventListener('click',()=>{$('abBanner').hidden=true;local.ab={...(local.ab||{}),snooze:Date.now()+6*3600e3};writeJSON(LOCAL_KEY,local);renderBanner()});
   setInterval(()=>{abTick().catch(()=>{})},30*60e3);
 })();
 
@@ -5684,8 +5869,8 @@ function doImport(){
   if(imp.budPlan){
     const bc=Object.create(null),bg=Object.create(null);
     for(const b of imp.budPlan){const t=b.t;if(t.g)bg[t.g.id]=round2((bg[t.g.id]||0)+b.amount);else if(t.cat&&state.cats.includes(t.cat))bc[t.cat]=round2((bc[t.cat]||0)+b.amount)}
-    for(const[c,v]of Object.entries(bc)){budPrev.b[c]=state.budgets[c];state.budgets[c]=v;stamp('budgets',c)}
-    for(const[id,v]of Object.entries(bg)){const g=state.groups.find(x=>x.id===id);if(g){budPrev.g[id]=g.budget;g.budget=v;g.u=now()}}
+    for(const[c,v]of Object.entries(bc)){budPrev.b[c]=state.budgets[c];state.budgets[c]=v;stamp('budgets',c);markBud('c:'+c)}
+    for(const[id,v]of Object.entries(bg)){const g=state.groups.find(x=>x.id===id);if(g){budPrev.g[id]=g.budget;g.budget=v;g.u=now();markBud('g:'+id)}}
   }
   // ricordo le risposte: la prossima volta non chiedo di nuovo
   local.xlsMap=local.xlsMap||{};
@@ -8285,5 +8470,6 @@ $('bootCopy').addEventListener('click',async()=>{const t=diagReport().text+'\n\n
   setTimeout(()=>checkUpdate(),3000);
   setTimeout(()=>{try{warmSearch()}catch{}},2000);   // le domande dalla Home trovano il testo già pronto (lavoro a pezzi nei momenti liberi)
   setTimeout(()=>{try{subLimNotice()}catch(err){logError(err,'avviso sotto-limiti')}},1500);
-  abLoad().then(()=>setTimeout(()=>abTick().catch(()=>{}),8000)).catch(()=>{});
+  setTimeout(()=>{try{tourAuto()}catch(err){logError(err,'guida rapida')}},900);
+  abLoad().then(()=>{try{renderBanner()}catch{}setTimeout(()=>abTick().catch(()=>{}),8000)}).catch(()=>{});
 })();

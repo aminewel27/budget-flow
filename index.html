@@ -315,6 +315,7 @@ a.linkBtn:hover{background:var(--surface-2)}
 .sumReady{display:flex;gap:12px;align-items:center;padding:14px 16px;background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
 .sumReady .srTxt{flex:1;min-width:0;display:grid}
 .sumReady .srTxt span{font-size:0.8125rem}
+@media(max-width:600px){.sumReady{flex-wrap:wrap}#sumReadyOpen{order:3;flex:1 0 100%}}
 .upCard .item .when{font-size:0.75rem;color:var(--muted)}
 .upCard .item .when.soon{color:var(--warn-ink,var(--warn));font-weight:600}
 .upBtns{margin-top:10px}
@@ -873,6 +874,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
 /* ---------- Excel ---------- */
 .xlsTop{height:38px;padding:0 12px;border-radius:12px;gap:6px;font-size:0.8125rem;color:#15803D}
 .xlsTop svg.i{width:17px;height:17px}
+html[data-theme="dark"] .xlsTop{color:#4ade80}@media(prefers-color-scheme:dark){html:not([data-theme="light"]) .xlsTop{color:#4ade80}}
 .xlsCard{border:1.5px solid color-mix(in srgb,#16A34A 35%,var(--border))}
 .xlsHead{display:flex;gap:14px;align-items:flex-start}
 .xlsHead .chip{flex:none;margin:0}
@@ -1270,6 +1272,30 @@ details.foldForm>summary{cursor:pointer;list-style:none;display:inline-flex;alig
 details.foldForm>summary::-webkit-details-marker{display:none}
 details.foldForm[open]>summary{margin-bottom:10px}
 .subNote{margin:4px 0 8px}
+.closeBud{margin-top:18px;padding-top:14px;border-top:1px solid var(--border)}
+.closeBud h4{margin:0 0 4px}
+.cbRow{display:grid;grid-template-columns:1fr 7.5em;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)}
+.cbRow:last-child{border-bottom:0}
+.cbName{display:grid;min-width:0}
+.cbName b{overflow-wrap:anywhere}
+.cbWhy{color:var(--accent);font-weight:600}
+.cbRow input{text-align:right;min-width:0;width:100%}
+.cbIn{display:flex;align-items:center;gap:4px}
+.cbKind{font-style:italic}
+.cbUse{justify-self:start;margin-top:4px}
+.cbRow.cbChanged input{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.cbTot{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--border)}
+.closeStart{margin-top:16px}
+#sumDlg.closing .sheetBtns{position:sticky;bottom:-22px;z-index:2;background:var(--surface);margin:10px 0 -22px;padding:12px 0 22px;border-top:1px solid var(--border)}
+@media(max-width:640px){#sumDlg.closing .sheet{max-height:calc(92vh - 2px)}#sumDlg.closing .sheetBtns{bottom:calc(-18px - env(safe-area-inset-bottom));margin-bottom:calc(-18px - env(safe-area-inset-bottom));padding-bottom:calc(18px + env(safe-area-inset-bottom))}#sumDlg.closing #sumDoClose{order:-1;flex:1 0 100%}}
+.tour{text-align:center;max-width:440px;margin:0 auto}
+.tourIco{font-size:3rem;line-height:1;margin:6px 0 4px}
+#tourBody{text-align:left;min-height:7.5em}
+#tourBody ul{padding-left:1.2em;margin:.4em 0}
+.tourDots{display:flex;gap:6px;justify-content:center;margin:12px 0 2px}
+.tourDots i{width:8px;height:8px;border-radius:50%;background:var(--border)}
+.tourDots i.on{background:var(--accent);width:22px;border-radius:4px}
+.tour .sheetBtns{justify-content:space-between}
 </style>
 <style id="userStyle"></style>
 </head>
@@ -1368,6 +1394,7 @@ details.foldForm[open]>summary{margin-bottom:10px}
 <div class="banner" id="backupBanner" hidden>
   <span id="bannerText"></span>
   <button class="primary small" id="bannerDl">Scarica ora</button>
+  <button class="small" id="bannerAuto" hidden>Salva da solo ogni settimana</button>
   <button class="ghost small" id="bannerLater">Più tardi</button>
 </div>
 
@@ -1402,8 +1429,8 @@ details.foldForm[open]>summary{margin-bottom:10px}
   <div class="card sumReady" id="sumReady" hidden>
     <span class="chip" style="--c:var(--accent)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span>
     <div class="srTxt"><b id="sumReadyTitle"></b><span class="muted" id="sumReadyInfo"></span></div>
-    <button class="primary small" id="sumReadyOpen">Apri</button>
-    <button class="ghost small" id="sumReadyClose" aria-label="Chiudi">✕</button>
+    <button class="primary small" id="sumReadyOpen">Chiudi il mese</button>
+    <button class="ghost small" id="sumReadyClose" aria-label="Nascondi fino al mese prossimo" title="Nascondi fino al mese prossimo">✕</button>
   </div>
   <div class="card upCard" id="upCard" hidden>
     <div class="cardHead"><h3>In arrivo nei prossimi 7 giorni</h3><span class="muted num" id="upTotal"></span></div>
@@ -1960,7 +1987,7 @@ details.foldForm[open]>summary{margin-bottom:10px}
   <div class="card" id="verCard">
     <div class="cardHead"><h3>Versione e aggiornamenti</h3><span class="muted num" id="verLabel"></span></div>
     <p class="muted" id="verInfo"></p>
-    <div class="row"><button id="btnCheckUpd">Controlla aggiornamenti</button><button class="primary" id="btnApplyUpd" hidden>Aggiorna ora</button><a class="btn linkBtn" id="guideLink" href="https://aminewel27.github.io/budget-flow/guide/Guida_completa.pdf" target="_blank" rel="noopener">📖 Guida completa (PDF)</a></div>
+    <div class="row"><button id="btnTour">👋 Guida rapida</button><button id="btnCheckUpd">Controlla aggiornamenti</button><button class="primary" id="btnApplyUpd" hidden>Aggiorna ora</button><a class="btn linkBtn" id="guideLink" href="https://aminewel27.github.io/budget-flow/guide/Guida_completa.pdf" target="_blank" rel="noopener">📖 Guida completa (PDF)</a></div>
   </div>
   <div class="card" id="diagCard">
     <div class="cardHead"><h3>Diagnostica</h3><span class="muted" id="diagCount"></span></div>
@@ -2151,7 +2178,18 @@ details.foldForm[open]>summary{margin-bottom:10px}
       <button class="navBtn" id="sumNext" aria-label="Mese successivo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
     </div>
     <div id="sumBody"></div>
-    <div class="sheetBtns"><button id="sumImg">🖼 Immagine</button><button id="sumPdf">PDF</button><button class="primary" id="sumClose">Chiudi</button></div>
+    <div class="sheetBtns"><button id="sumImg">🖼 Immagine</button><button id="sumPdf">PDF</button><button id="sumClose">Chiudi</button><button class="primary" id="sumDoClose" hidden>✓ Conferma e chiudi il mese</button></div>
+  </div>
+</dialog>
+<dialog id="tourDlg" aria-labelledby="tourTitle" aria-describedby="tourBody">
+  <div class="sheet tour">
+    <div class="tourIco" id="tourIco" aria-hidden="true"></div>
+    <h3 id="tourTitle"></h3>
+    <div id="tourBody"></div>
+    <p class="sr" id="tourLive" aria-live="polite"></p>
+    <div class="tourDots" id="tourDots" aria-hidden="true"></div>
+    <p class="muted small" id="tourStep"></p>
+    <div class="sheetBtns"><button class="ghost" id="tourSkip">Salta</button><button id="tourBack">Indietro</button><button class="primary" id="tourNext">Avanti</button></div>
   </div>
 </dialog>
 <dialog id="icsDlg" aria-labelledby="icsTitle">
@@ -2376,7 +2414,7 @@ details.foldForm[open]>summary{margin-bottom:10px}
 <input id="eCamPicker" type="file" accept="image/*" capture="environment" hidden>
 <input id="importFile" type="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=2026.12.62"></script>
+<script src="app.js?v=2026.12.63"></script>
 <script>/* se lo script non è arrivato (aggiornamento a metà senza rete) */if(typeof APP_VERSION==="undefined"){var b=document.getElementById("boot");if(b){b.hidden=false;b.innerHTML='<p style="max-width:22em;text-align:center;line-height:1.5">Aggiornamento non completato: collegati a internet e riapri l’app. I tuoi dati sono al sicuro sul telefono.</p><button type="button" onclick="location.reload()" style="margin-top:12px">Riprova</button>'}addEventListener("online",function(){location.reload()})}</script>
 </body>
 </html>
