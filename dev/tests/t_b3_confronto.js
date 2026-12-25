@@ -1,0 +1,50 @@
+// Confronto con la copia di prima (esperto B3): stessa sequenza di azioni sull'archivio inventato (~11.000 spese)
+// nella versione nuova e in quella vecchia; dopo ogni azione l'HTML delle schede e i dati devono essere identici.
+// Uso: OLD=/percorso/vecchia/index.html node dev/tests/t_b3_confronto.js   (senza copia vecchia: controllo saltato)
+const {chromium,devices}=require('playwright'),path=require('path'),fs=require('fs'),{gen}=require('./gen');
+const NEW=process.env.APP||path.resolve(__dirname,'../../index.html'),OLD=process.env.OLD||path.resolve(__dirname,'../../../old/index.html');
+if(!fs.existsSync(OLD)){console.log('copia vecchia non trovata ('+OLD+'): confronto saltato\nTUTTO OK');process.exit(0)}
+async function open(b,file){
+  const c=await b.newContext(devices['Pixel 7']);const p=await c.newPage();
+  await p.clock.setFixedTime(new Date('2026-12-20T12:00:00'));
+  // identificativi prevedibili, uguali nelle due copie
+  await p.addInitScript(()=>{let n=0;crypto.randomUUID=()=>'b3-'+(++n).toString(36);let s=11;Math.random=()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff}});
+  p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));p.on('dialog',d=>d.accept());
+  await p.goto('file://'+file);
+  await p.waitForFunction(()=>typeof state!=='undefined'&&state&&document.getElementById('boot').hidden);
+  await p.waitForTimeout(800);await p.evaluate(()=>{if($('tourDlg').open)$('tourDlg').close()});
+  return p;
+}
+(async()=>{const b=await chromium.launch();let fail=0;const ok=(n,c,x='')=>{console.log((c?'OK  ':'FAIL')+' '+n+(x?'  '+x:''));if(!c)fail++};
+  const P=[await open(b,NEW),await open(b,OLD)],d=gen();
+  for(const p of P)await p.evaluate(async d=>{state=normalize(d);idxValid=false;show('dash');render()},d);
+  // fotografia: HTML delle schede principali + dati serializzati come per la sincronizzazione
+  const snap=p=>p.evaluate(()=>{const o={};const H=id=>{const e=$(id);return e?e.innerHTML.replace(/\s+/g,' '):''};
+    const cur=curTab;
+    show('dash');renderTips();o.home=H('dash');
+    show('mov');o.mov=H('moves')+'|'+$('movSummary').textContent;
+    show('graf');o.graf=H('graf');show('anno');o.anno=H('anno');show('budget');o.piani=H('budget');show(cur);
+    o.dati=stable(shared(state));o.tips=(renderTips.tips||[]).map(t=>t.text).join('§');return o});
+  const steps=[
+    ['apertura',()=>{}],
+    ['spesa aggiunta (pannello +)',async()=>{show('dash');openAdd(undefined,true);$('aAmount').value='23,40';$('aNote').value='pizzeria b3';await addQuick()}],
+    ['spesa modificata',()=>{const e=state.expenses[state.expenses.length-40];openEdit(e.id);$('eAmount').value='77,70';$('eNote').value='modificata b3';saveExpense()}],
+    ['spesa eliminata',()=>{removeItem(state.expenses[state.expenses.length-60].id,true)}],
+    ['ricerca in Movimenti',()=>{show('mov');$('search').value='pizza';renderMoves()}],
+    ['ricerca svuotata e mese precedente',()=>{$('search').value='';goMonth(-1)}],
+    ['ritorno al mese corrente',()=>{goMonth(1);show('dash')}],
+    ['anno precedente in Analisi',()=>{year--;show('anno')}],
+    ['unione con un altro dispositivo',()=>{const r=structuredClone(shared(state));r.expenses=r.expenses.slice(0,-3);r.expenses.push({id:'rem-b3',date:'2026-12-19',amount:12.5,category:'Varie',note:'remota',u:now()});
+      const rem=fromShared(JSON.parse(JSON.stringify(r)));const before=stable(shared(state));state=mergeStates(state,rem);applyRecurring();const mine=stable(shared(state));persistLocal();
+      window.__sync=[mine!==before,mine===stable(shared(rem)),mine.length].join('|');year++;render()}],
+    ['spesa in data futura',async()=>{show('dash');openAdd('2026-12-28',true);$('aAmount').value='5,10';$('aNote').value='futura b3';await addQuick()}],
+  ];
+  for(const[n,f]of steps){
+    for(const p of P){await p.evaluate(`(async()=>{await (${f.toString()})()})()`);await p.waitForTimeout(250)}
+    const[a,o]=await Promise.all(P.map(snap));
+    const diff=Object.keys(o).filter(k=>a[k]!==o[k]);
+    ok(n+': schede e dati uguali alla versione di prima',!diff.length,diff.join(', ')||`(${Object.keys(o).length} parti, dati ${o.dati.length} caratteri)`);
+  }
+  const sy=await Promise.all(P.map(p=>p.evaluate(()=>window.__sync)));ok('sincronizzazione: stesse decisioni (cambiato, da caricare) e stesso testo',sy[0]===sy[1],sy.join(' / '));
+  ok('nessun errore di pagina',!P[0].errs.length&&!P[1].errs.length,P[0].errs.concat(P[1].errs).join(' | '));
+  console.log(fail?`FALLITI: ${fail}`:'TUTTO OK');await b.close();process.exit(fail?1:0)})();

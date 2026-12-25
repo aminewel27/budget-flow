@@ -605,7 +605,7 @@ select.sugg{box-shadow:0 0 0 3px var(--accent-soft);transition:box-shadow .3s}
 .gLeg .r span{overflow:hidden;overflow-wrap:anywhere;line-height:1.25}
 .gLeg .r em{font-style:normal;color:var(--muted);font-size:0.75rem;min-width:44px;text-align:right}
 .gHead{flex-wrap:wrap;row-gap:10px}
-@media(max-width:560px){.gHead .spacer{display:none}.gHead #gPeriod{order:9;width:100%}.gHead #gPeriod button{flex:1;padding:7px 6px}.gHead h2{flex:1;text-align:center}}
+@media(max-width:560px){.gHead .spacer{display:none}.gHead #gPeriod{order:9;width:100%}.gHead #gPeriod button{flex:1;padding:7px 6px}.gHead h2{flex:1;text-align:center;min-width:min-content}.gHead #gMode{order:8;width:100%}.gHead #gMode button{flex:1;padding:7px 6px}}
 .gKpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:14px}
 .gKpis div{background:var(--surface-2);border-radius:var(--radius-sm);padding:10px 12px;min-width:0}
 .gKpis span{display:block;font-size:0.75rem;color:var(--muted)}
@@ -695,14 +695,14 @@ td input{padding:6px 9px;max-width:110px;text-align:right;border-radius:9px;min-
 /* ---------- Finestre e notifiche ---------- */
 dialog{padding:0;border:0;background:transparent;color:var(--text);width:calc(100% - 32px);max-width:600px;max-height:calc(100% - 32px);overflow:visible}
 dialog::backdrop{background:rgba(8,10,20,.55);backdrop-filter:blur(4px)}
-.sheet{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:22px;box-shadow:0 30px 60px -20px rgba(0,0,0,.5);animation:pop .22s cubic-bezier(.2,.8,.2,1);max-height:calc(100vh - 40px);overflow:auto}
+.sheet{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:22px;box-shadow:0 30px 60px -20px rgba(0,0,0,.5);animation:pop .22s cubic-bezier(.2,.8,.2,1);max-height:calc(100vh / var(--zoom,1) - 40px);overflow:auto}
 @keyframes pop{from{transform:translateY(16px) scale(.98);opacity:0}to{transform:none;opacity:1}}
 .sheet h3{margin:0 0 16px;font-size:1.125rem}
 .sheetBtns{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 .sheetBtns .push{margin-right:auto}
 @media(max-width:640px){
-  dialog{width:100%;max-width:none;margin:auto 0 0;max-height:92vh}
-  .sheet{border-radius:24px 24px 0 0;padding:14px 18px calc(18px + env(safe-area-inset-bottom));animation:slide .25s cubic-bezier(.2,.8,.2,1)}
+  dialog{width:100%;max-width:none;margin:auto 0 0;max-height:calc(92vh / var(--zoom,1))}
+  .sheet{max-height:calc(92vh / var(--zoom,1));border-radius:24px 24px 0 0;padding:14px 18px calc(18px + env(safe-area-inset-bottom));animation:slide .25s cubic-bezier(.2,.8,.2,1)}
   .sheet::before{content:"";display:block;width:40px;height:5px;border-radius:99px;background:var(--border-strong);margin:0 auto 14px}
   @keyframes slide{from{transform:translateY(100%)}to{transform:none}}
   .sheetBtns button{flex:1 1 auto}
@@ -1082,7 +1082,7 @@ html[data-hero="soft"] .mStrip button.fut i{border-color:var(--border)}html[data
 /* pannello che si sta chiudendo (animazione): non intercetta più i tocchi, così il «+» toccato subito lo riapre (e non si preme «Aggiungi» per sbaglio) */
 .addSheet:not(.open){pointer-events:none}
 .addBack{position:absolute;inset:0;background:rgba(6,10,30,.55);opacity:0;transition:opacity .2s}
-.addPanel{position:relative;width:min(640px,100%);max-height:92dvh;overflow:auto;background:var(--surface);border-radius:24px 24px 0 0;
+.addPanel{position:relative;width:min(640px,100%);max-height:calc(92dvh / var(--zoom,1));overflow:auto;background:var(--surface);border-radius:24px 24px 0 0;
   padding:8px 0 env(safe-area-inset-bottom);transform:translateY(100%);transition:transform .25s ease;box-shadow:0 -18px 50px rgba(0,0,0,.35);overscroll-behavior:contain}
 .addSheet.open .addBack{opacity:1}.addSheet.open .addPanel{transform:none}
 .addGrip{width:44px;height:5px;border-radius:99px;background:var(--surface-3);margin:4px auto 0}
@@ -1287,7 +1287,7 @@ details.foldForm[open]>summary{margin-bottom:10px}
 .cbTot{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--border)}
 .closeStart{margin-top:16px}
 #sumDlg.closing .sheetBtns{position:sticky;bottom:-22px;z-index:2;background:var(--surface);margin:10px 0 -22px;padding:12px 0 22px;border-top:1px solid var(--border)}
-@media(max-width:640px){#sumDlg.closing .sheet{max-height:calc(92vh - 2px)}#sumDlg.closing .sheetBtns{bottom:calc(-18px - env(safe-area-inset-bottom));margin-bottom:calc(-18px - env(safe-area-inset-bottom));padding-bottom:calc(18px + env(safe-area-inset-bottom))}#sumDlg.closing #sumDoClose{order:-1;flex:1 0 100%}}
+@media(max-width:640px){#sumDlg.closing .sheet{max-height:calc(92vh / var(--zoom,1) - 2px)}#sumDlg.closing .sheetBtns{bottom:calc(-18px - env(safe-area-inset-bottom));margin-bottom:calc(-18px - env(safe-area-inset-bottom));padding-bottom:calc(18px + env(safe-area-inset-bottom))}#sumDlg.closing #sumDoClose{order:-1;flex:1 0 100%}}
 .tour{text-align:center;max-width:440px;margin:0 auto}
 .tourIco{font-size:3rem;line-height:1;margin:6px 0 4px}
 #tourBody{text-align:left;min-height:7.5em}
@@ -2414,7 +2414,7 @@ details.foldForm[open]>summary{margin-bottom:10px}
 <input id="eCamPicker" type="file" accept="image/*" capture="environment" hidden>
 <input id="importFile" type="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=2026.12.65"></script>
+<script src="app.js?v=2026.12.66"></script>
 <script>/* se lo script non è arrivato (aggiornamento a metà senza rete) */if(typeof APP_VERSION==="undefined"){var b=document.getElementById("boot");if(b){b.hidden=false;b.innerHTML='<p style="max-width:22em;text-align:center;line-height:1.5">Aggiornamento non completato: collegati a internet e riapri l’app. I tuoi dati sono al sicuro sul telefono.</p><button type="button" onclick="location.reload()" style="margin-top:12px">Riprova</button>'}addEventListener("online",function(){location.reload()})}</script>
 </body>
 </html>

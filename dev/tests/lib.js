@@ -8,6 +8,7 @@ async function boot(b){
   p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));p.on('dialog',d=>d.accept());
   await p.goto('file://'+APP);
   await p.waitForFunction(()=>typeof state!=='undefined'&&state&&document.getElementById('boot').hidden);
+  await p.evaluate(()=>{local.tourDone=1;writeJSON(LOCAL_KEY,local)});   // guida rapida segnata come vista: parte 900 ms dopo l'avvio, dopo la chiusura qui sotto (800 ms), e coprirebbe i clic
   await p.waitForTimeout(800);await p.evaluate(()=>{if($('tourDlg').open)$('tourDlg').close()});
   // dati sintetici puliti: due gruppi, spese 2025-2026
   await p.evaluate(()=>{
@@ -50,6 +51,7 @@ async function openApp(b,ver,dev='Pixel 7'){
   p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));p.on('dialog',d=>d.accept());
   await p.goto('file://'+APP);
   await p.waitForFunction(()=>typeof state!=='undefined'&&state&&document.getElementById('boot').hidden);
+  await p.evaluate(()=>{local.tourDone=1;writeJSON(LOCAL_KEY,local)});   // guida rapida segnata come vista: parte 900 ms dopo l'avvio, dopo la chiusura qui sotto (800 ms), e coprirebbe i clic
   await p.waitForTimeout(800);await p.evaluate(()=>{if($('tourDlg').open)$('tourDlg').close()});
   return p;
 }

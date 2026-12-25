@@ -314,7 +314,7 @@ Il file contiene:
 - **Movimenti**: tutte le spese ed entrate in una tabella con filtri;
 - un foglio per ogni mese, con elenco, stato del budget e grafico.
 
-Le colonne in euro sono **formule**: se aggiungi righe nel foglio Movimenti o Stipendi, i riepiloghi si aggiornano da soli. Con **Esporta CSV** ottieni un file semplice con tutti i movimenti.
+Le colonne in euro sono **formule**: se aggiungi righe nel foglio Movimenti o Stipendi, i riepiloghi si aggiornano da soli. Con **Esporta CSV** ottieni un file semplice con tutti i movimenti; se lo reimporti, note, rimborsi ed etichette tornano come erano (il conto solo se esiste già con lo stesso nome).
 
 !!(excel_pc.jpg) Impostazioni → Scarica i tuoi dati in Excel (computer)
 

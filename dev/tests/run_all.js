@@ -16,6 +16,11 @@ const T=[
  ['t_monkey.js','250 azioni casuali × 3: barre = budget del gruppo',r=>{const L=r.out.match(/\{"catNonInElenco".*?\}/g)||[];return L.length>=2&&L.every(x=>/"barreVsBudgetGruppo":0/.test(x)&&/"errori":0/.test(x))}],
  ['t_avvisi.js','etichette degli avvisi uguali alle barre',r=>/"avvisi":\[[^\]]*\(senza gruppo\)/.test(r.out)&&/\[\]\s*$/.test(r.out)],
  ['t_nomi.js','nomi di categoria strani',r=>!/"__proto__"/.test(r.out)&&/\[\]\s*$/.test(r.out)],
+ ['t_b1_dati.js','dati: ricorrenti saltate e pagate in anticipo, note del CSV, ripristino dei mutui, «ieri» col cambio d\'ora',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_b2_ui.js','interfaccia: testo grande (pannello + e finestre), nome del mese in Analisi',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_csv_bf.js','CSV di Budget Flow reimportato: rimborsi, note, etichette, conto esistente; file delle banche come prima',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_b3_equiv.js','velocità: risultati identici alle versioni di prima (sincronizzazione, Home, Analisi, ricerca)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_b3_confronto.js','velocità: schede e dati uguali alla copia vecchia (se presente, OLD=...)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
 ];
 let fail=0;const t0=Date.now();
 for(const[f,d,chk]of T){const s=Date.now(),r=run(f),ok=chk(r);if(!ok)fail++;

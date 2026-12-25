@@ -18,6 +18,23 @@ const {chromium,openApp}=require('./lib'),{gen}=require('./gen');
     ['spesa eliminata',()=>{state.expenses=state.expenses.filter(e=>e.id!=='tX1');tombstone('tX1');idxValid=false;save()}],
   ];
   for(const[n,f]of steps){await p.evaluate(`(${f.toString()})()`);await p.waitForTimeout(150);const r=await cmp();ok(n+': memoria = calcolo da zero',r.same,`${r.n} consigli`)}
+  // consigli rimandati di 60 ms dopo modifica ed eliminazione (scelta dell'utente): dopo l'attesa quelli MOSTRATI devono essere
+  // uguali al calcolo da zero, anche se subito dopo il gesto si cambia scheda o mese (lettura della pagina senza ridisegnare)
+  const dom=(wait)=>p.evaluate(async w=>{await new Promise(r=>setTimeout(r,w));const shown=$('tipsCard').hidden?'':[...$('tipsList').querySelectorAll('p')].map(x=>x.textContent).join('§');
+    const save=[renderTips.k,renderTips.st,renderTips.tips,renderTips.acts,tipActs];renderTips.k=null;const tips=buildTips();[renderTips.k,renderTips.st,renderTips.tips,renderTips.acts,tipActs]=save;
+    const d=document.createElement('div');const want=(tipsAll?tips:tips.slice(0,3)).map(t=>{d.innerHTML=t.text;return d.textContent}).join('§');
+    return{same:shown===want,curTab,n:tips.length}},wait);
+  await p.evaluate(()=>{state.expenses.push({id:'tE1',date:todayStr(),amount:350,category:'Ristorante',note:'cena prova',u:now()},{id:'tE2',date:todayStr(),amount:260,category:'Ristorante',note:'cena prova 2',u:now()});idxValid=false;show('dash');save()});await p.waitForTimeout(150);
+  const edit=v=>`openEdit('tE1');$('eAmount').value='${v}';saveExpense()`;
+  const late=[
+    ['spesa modificata (finestra Modifica)',`show('dash');${edit('900')}`,150],
+    ['modifica e subito Analisi e ritorno',`show('dash');${edit('40')};show('graf');show('dash')`,150],
+    ['modifica e subito mese precedente e ritorno',`show('dash');${edit('700')};goMonth(-1);goMonth(1)`,150],
+    ['modifica da Movimenti e ritorno immediato alla Home',`show('mov');${edit('55')};show('dash')`,0],
+    ['spesa eliminata dalla Home',`show('dash');removeItem('tE2',true)`,150],
+    ['eliminata da Movimenti e ritorno immediato alla Home',`show('mov');removeItem('tE1',true);show('dash')`,0],
+  ];
+  for(const[n,f,w]of late){await p.evaluate(f);const r=await dom(w);ok(n+': consigli mostrati = calcolo da zero'+(w?' dopo '+w+' ms':' subito'),r.same,`${r.n} consigli, scheda ${r.curTab}`)}
   // velocità: ritorno alla Home con i consigli in memoria
   const t=await p.evaluate(()=>{const T=[];for(let i=0;i<8;i++){show('graf');const a=performance.now();show('dash');T.push(performance.now()-a)}T.sort((a,b)=>a-b);return T[4]});
   console.log('ritorno alla Home (mediana PC): '+t.toFixed(1)+' ms');

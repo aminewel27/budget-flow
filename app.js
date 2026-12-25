@@ -28,7 +28,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.65';
+const APP_VERSION='2026.12.66';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -170,7 +170,7 @@ let byDate=new Map(), incByDate=new Map();
 let local=readJSON(LOCAL_KEY)||{};
 let sync=readJSON(SYNC_KEY);
 
-const LIST_KEYS=['expenses','incomes','recurring','goals','goalMoves','groups','accounts','transfers','debts','docs'];
+const LIST_KEYS=['loans','expenses','incomes','recurring','goals','goalMoves','groups','accounts','transfers','debts','docs'];   // elenchi con id: il ripristino di un backup li sostituisce anche sugli altri dispositivi (mutui compresi)
 const KNOWN_KEYS=['loans','expenses','incomes','recurring','goals','goalMoves','groups','accounts','transfers','debts','docs','catGroup','cats','salary','budgets','payslips','prefs','catStyle','stamps','tomb','meta','schema','okIds'];
 const HEX_RE=/^#[0-9a-f]{6}$/i;
 const PREF_DEF={accent:'',hero:'gradient',radius:'m',icons:'emoji',photo:'normal',accent2:'',bg:'plain',card:'shadow',font:'inter',logo:'happy',logoImg:'',title:'',subtitle:''};
@@ -360,7 +360,10 @@ function save(){persist();render();remSoon()}
 // Le "lapidi" delle cose eliminate servono alla sincronizzazione: dopo 400 giorni non servono più
 function pruneTombs(){
   const limit=Date.now()-400*864e5;
-  for(const[k,v]of Object.entries(state.tomb))if(v<limit)delete state.tomb[k];
+  // le lapidi dei mesi saltati di una ricorrente («r_<regola>_<mese>») restano finché la regola esiste:
+  // senza, dopo 400 giorni applyRecurring ricreerebbe la spesa eliminata (e i totali di quel mese cambierebbero da soli)
+  const rules=new Set(state.recurring.map(r=>r.id));
+  for(const[k,v]of Object.entries(state.tomb))if(v<limit&&!(k.startsWith('r_')&&rules.has(k.slice(2,-8))))delete state.tomb[k];
 }
 async function loadState(){
   let saved=null;myRev=readRev();
@@ -459,12 +462,14 @@ async function migratePdfs(){
 
 // ---------- Query ----------
 let idxN='',idxValid=false, monthExp=new Map(), monthInc=new Map(), catCount=new Map();
+// id delle spese nate da una ricorrente («r_<regola>_<mese>»), anche se poi spostate in un altro mese (es. affitto pagato in anticipo)
+let recIds=new Set();
 let healthMemo=null,nsMemo=null,stripTyp=null,suspMemo=null,recMemo=null;   // calcoli della Dashboard: si rifanno quando cambiano i dati
 function buildIndex(){
-  byDate=new Map();incByDate=new Map();monthExp=new Map();monthInc=new Map();catCount=new Map();
+  byDate=new Map();incByDate=new Map();monthExp=new Map();monthInc=new Map();catCount=new Map();recIds=new Set();
   const add=(map,e)=>{let d=map.get(e.date);if(!d){d={total:0,items:[]};map.set(e.date,d)}d.total+=e.amount;d.items.push(e)};
   const push=(map,k,e)=>{let a=map.get(k);if(!a)map.set(k,a=[]);a.push(e)};
-  for(const e of state.expenses){add(byDate,e);push(monthExp,e.date.slice(0,7),e);catCount.set(e.category,(catCount.get(e.category)||0)+1)}
+  for(const e of state.expenses){add(byDate,e);push(monthExp,e.date.slice(0,7),e);catCount.set(e.category,(catCount.get(e.category)||0)+1);if(e.id.startsWith('r_'))recIds.add(e.id)}
   for(const e of state.incomes){add(incByDate,e);push(monthInc,e.date.slice(0,7),e)}
   idxValid=true;idxN=state.expenses.length+'/'+state.incomes.length;healthMemo=null;nsMemo=null;stripTyp=null;suspMemo=null;recMemo=null;
   // solo spese aggiunte in coda (aggiunta rapida): le parole imparate e il testo per le domande si aggiornano, senza rifare tutto
@@ -567,7 +572,7 @@ function applyRecurring(){
 }
 // Ricorrenti di questo mese che devono ancora arrivare (non già registrate, non saltate): stessa regola ovunque
 function recLeft(ok=()=>true){
-  const today=todayStr(),cur=today.slice(0,7),[Y,M]=cur.split('-').map(Number),dim=new Date(Y,M,0).getDate(),have=new Set(expMonth(Y,M).map(e=>e.id));
+  const today=todayStr(),cur=today.slice(0,7),[Y,M]=cur.split('-').map(Number),dim=new Date(Y,M,0).getDate();ensureIdx();const have=recIds;   // anche se spostata in un altro mese: è già pagata
   return round2(state.recurring.reduce((a,r)=>{const id=`r_${r.id}_${cur}`;
     return r.start<=cur&&(!r.end||r.end>=cur)&&ok(r)&&`${cur}-${pad(Math.min(r.day,dim))}`>today&&!state.tomb[id]&&!have.has(id)?a+r.amount:a},0));
 }
@@ -910,8 +915,11 @@ function renderYearCompare(){
   const nowD=new Date();
   if(year===nowD.getFullYear()){
     // stesso periodo dei due anni: dal 1° gennaio a oggi (come «dove spendi di più o di meno»)
-    const end=todayStr().slice(5),inP=yy=>e=>e.date>=`${yy}-01-01`&&e.date<=`${yy}-${end}`;
-    const a=sum(state.expenses.filter(inP(year))), b=sum(state.expenses.filter(inP(py)));
+    // un solo giro sull'archivio, limiti preparati una volta (prima: due giri con le date ricostruite per ogni spesa);
+    // le somme si fanno nello stesso ordine di prima, quindi il risultato è identico
+    const end=todayStr().slice(5),a0=`${year}-01-01`,a1=`${year}-${end}`,b0=`${py}-01-01`,b1=`${py}-${end}`;let sa=0,sb=0;
+    for(const e of state.expenses){const d=e.date;if(d>=a0&&d<=a1)sa+=e.amount;if(d>=b0&&d<=b1)sb+=e.amount}
+    const a=round2(sa), b=round2(sb);
     txt+=` — Dal 1° gennaio a oggi: ${euro(a)} contro ${euro(b)}${delta(a,b)}`;
   }
   $('cmpSummary').textContent=txt;
@@ -1292,7 +1300,8 @@ function removeItem(id,silent){
   const linked=state.debts.filter(d=>d.exp===id&&!d.settled);
   state[kind].splice(i,1);tombstone(id);
   if(linked.length){state.debts=state.debts.filter(d=>!linked.includes(d));linked.forEach(d=>tombstone(d.id))}
-  idxValid=false;save();
+  idxValid=false;if(curTab==='dash')tipsLater=true;   // come dopo un'aggiunta: i consigli si aggiornano 60 ms dopo (il gesto finisce prima); da altre schede si ricalcolano al ritorno
+  save();
   if(!silent)toast(kind==='incomes'?'Entrata eliminata':'Spesa eliminata',{label:'Annulla',fn:()=>{if(state[kind].some(x=>x.id===e.id))return;e.u=now();state[kind].splice(i,0,e);for(const d of linked){d.u=now();state.debts.push(d)}idxValid=false;save()}});
 }
 function openEdit(id){
@@ -1335,7 +1344,7 @@ function saveExpense(){
   if(e.split?.paid==='me')for(const d of state.debts)if(d.exp===e.id&&!d.settled&&(d.acc!==e.acc||d.date!==e.date)){if(e.acc)d.acc=e.acc;else delete d.acc;d.date=e.date;d.u=now()}
   idxValid=false;
   if(kind==='expenses'&&$('eCat').value&&$('eCat').value!==NEW_CAT)e.category=$('eCat').value;   // un campo vuoto non cancella mai la categoria
-  closeModal();save();toast(kind==='incomes'?'Entrata aggiornata':'Spesa aggiornata',{label:'Annulla',fn:()=>{const x=state[kind].find(v=>v.id===before.id);if(!x)return;for(const k of Object.keys(x))if(!(k in before))delete x[k];Object.assign(x,before,{u:now()});for(const b of debtsBefore){const d=state.debts.find(v=>v.id===b.id);if(d)Object.assign(d,b,{u:now()})}idxValid=false;save();toast('Modifica annullata')}});
+  closeModal();if(curTab==='dash')tipsLater=true;save();toast(kind==='incomes'?'Entrata aggiornata':'Spesa aggiornata',{label:'Annulla',fn:()=>{const x=state[kind].find(v=>v.id===before.id);if(!x)return;for(const k of Object.keys(x))if(!(k in before))delete x[k];Object.assign(x,before,{u:now()});for(const b of debtsBefore){const d=state.debts.find(v=>v.id===b.id);if(d)Object.assign(d,b,{u:now()})}idxValid=false;save();toast('Modifica annullata')}});
 }
 function duplicateExpense(){
   const{e,kind}=findItem($('eId').value);if(!e)return;
@@ -1514,7 +1523,7 @@ function parseReceiptText(text){
   }
   if(total==null){const all=lines.flatMap(amountsIn);if(all.length)total=Math.max(...all)}
   let date='';
-  const tomorrow=isoDate(new Date(Date.now()+864e5));
+  const tomorrow=isoDate((n0=>new Date(n0.getFullYear(),n0.getMonth(),n0.getDate()+1))(new Date()));
   for(const l of lines){
     const mt=l.match(/\b(\d{1,2})\s?[\/.\-]\s?(\d{1,2})\s?[\/.\-]\s?(\d{4}|\d{2})\b/);
     if(!mt)continue;
@@ -2466,7 +2475,19 @@ function shared(s){
   return{...rest,loans:byId(s.loans||[]),expenses:byId(expenses),incomes:byId(s.incomes),recurring:byId(s.recurring),goals:byId(s.goals),goalMoves:byId(s.goalMoves),groups:byId(s.groups),accounts:byId(s.accounts),transfers:byId(s.transfers),debts:byId(s.debts),docs:byId(s.docs.map(d=>d.file?.data?{...d,file:{fid:d.file.fid,size:d.file.size,name:d.file.name,mime:d.file.mime}}:d)),cats:[...s.cats].sort(),
     payslips,okIds:[...s.meta.okIds].sort(),schema:SCHEMA};
 }
-const stable=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort(([p],[q])=>p<q?-1:p>q?1:0)):x);
+const stableRef=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort(([p],[q])=>p<q?-1:p>q?1:0)):x);
+/* Stesso testo di stableRef, circa il doppio più veloce (a ogni sincronizzazione si serializza tutto l'archivio 3 volte:
+   ~190 ms su un telefono lento con 11.000 spese): prima una copia con le chiavi in ordine, poi JSON.stringify senza
+   funzione di sostituzione. Casi insoliti (toJSON, BigInt, chiave «__proto__», riferimenti circolari): si usa stableRef. */
+const STABLE_BAIL={};
+const stableCopy=x=>{
+  if(x===null||typeof x!=='object'){if(typeof x==='bigint')throw STABLE_BAIL;return x}
+  if(typeof x.toJSON==='function')throw STABLE_BAIL;
+  if(Array.isArray(x)){const n=x.length,a=new Array(n);for(let i=0;i<n;i++)a[i]=stableCopy(x[i]);return a}
+  const ks=Object.keys(x).sort(),r={};
+  for(let i=0;i<ks.length;i++){const k=ks[i];if(k==='__proto__')throw STABLE_BAIL;r[k]=stableCopy(x[k])}
+  return r};
+const stable=v=>{let c;try{c=stableCopy(v)}catch{return stableRef(v)}return JSON.stringify(c)};
 const fromShared=r=>normalize({...r,meta:{okIds:r.okIds}});
 
 // --- Collegamento ---
@@ -2892,7 +2913,7 @@ const DOW=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
 function upcomingOn(date){
   if(date<=todayStr())return[];
   const k=date.slice(0,7),[Y,M]=k.split('-').map(Number),dim=new Date(Y,M,0).getDate();
-  return state.recurring.filter(r=>r.start<=k&&(!r.end||r.end>=k)&&`${k}-${pad(Math.min(r.day,dim))}`===date&&!state.tomb[`r_${r.id}_${k}`]);
+  return state.recurring.filter(r=>r.start<=k&&(!r.end||r.end>=k)&&`${k}-${pad(Math.min(r.day,dim))}`===date&&!state.tomb[`r_${r.id}_${k}`]&&(ensureIdx(),!recIds.has(`r_${r.id}_${k}`)));
 }
 function renderCalTab(){
   const dim=new Date(y,m,0).getDate(), first=(new Date(y,m-1,1).getDay()+6)%7, today=todayStr();
@@ -4182,7 +4203,7 @@ function forecastFor(cs,b){
   const W=Math.max(7,dim-d),rate=hn?(nVar<4?usual:(variable+usual*W)/(d+W)):variable/Math.max(d,1);
   const extra={};
   for(const e of exps)if(e.date>today){const dd=+e.date.slice(8);extra[dd]=(extra[dd]||0)+e.amount}
-  for(const r of state.recurring)if(has(r.category)&&r.start<=cur&&(!r.end||r.end>=cur)){const dd=Math.min(r.day,dim);if(dd>d&&!state.tomb[`r_${r.id}_${cur}`]&&!exps.some(e=>e.id===`r_${r.id}_${cur}`))extra[dd]=(extra[dd]||0)+r.amount}
+  ensureIdx();for(const r of state.recurring)if(has(r.category)&&r.start<=cur&&(!r.end||r.end>=cur)){const dd=Math.min(r.day,dim);if(dd>d&&!state.tomb[`r_${r.id}_${cur}`]&&!recIds.has(`r_${r.id}_${cur}`))extra[dd]=(extra[dd]||0)+r.amount}
   // spese fisse inserite a mano (es. mutuo): se questo mese non c'è ancora e nessuna ricorrente la copre, arriva come al solito
   for(const c of fixedIn){if(exps.some(e=>e.category===c)||state.recurring.some(r=>r.category===c&&r.start<=cur&&(!r.end||r.end>=cur)))continue;
     const f=fx.get(c),dd=Math.min(dim,Math.max(d+1,f.day));if(dd>d)extra[dd]=(extra[dd]||0)+f.amount}
@@ -4232,7 +4253,7 @@ function seasonTip(add,Y,M,d,dim){
 function priceUps(Y,M){
   const td=todayStr(),recent=isoDate(new Date(Date.now()-45*864e5)),by=new Map();
   for(let k=13;k>=0;k--){const dd=new Date(Y,M-1-k,1);for(const e of expMonth(dd.getFullYear(),dd.getMonth()+1)){
-    if(e.rec||e.date>td||!(e.amount>0))continue;const n=nrm(e.note);if(n.length<3)continue;
+    if(e.rec||e.date>td||!(e.amount>0))continue;const n=e.note?oddNrm(e):nrm(e.note);if(n.length<3)continue;   // nome normalizzato in memoria (stesso risultato di nrm)
     const key=n+'|'+e.category;let a=by.get(key);if(!a)by.set(key,a=[]);a.push(e)}}
   const mi=d=>+d.slice(0,4)*12+ +d.slice(5,7),out=[];
   for(const arr of by.values()){
@@ -4552,11 +4573,14 @@ function monthSummary(Y,M){
   return{Y,M,key,isCur,spent,inc,saved:inc?round2(inc-spent):null,prevSpent,avg6,cats,over,biggest,noSpend,days,variable,fixed,avgDay,avgDayVar,goalIn,ups,downs,n:exps.length,pM,pY,budN,subOver};
 }
 // ---- 2. Spese che tornano una volta l'anno (bollo, assicurazione, TARI…): quanto mettere da parte prima che arrivino
+// nome senza l'anno («RC auto 2025» = «RC auto 2026»): dipende solo dalla nota, si calcola una volta per nome (prima: due
+// espressioni regolari per ognuna delle ~7.000 spese di 3 anni a ogni modifica)
+const yrNrmC=new Map(),yrNrm=e=>{const k=e.note||'';let v=yrNrmC.get(k);if(v===undefined){if(yrNrmC.size>5000)yrNrmC.clear();v=oddNrm(e).replace(/\b(19|20)\d{2}\b/g,'').replace(/\s+/g,' ').trim();yrNrmC.set(k,v)}return v};
 function yearlySpends(){
   const key=`${hrGen}|${todayStr()}`;if(yearlySpends.memo?.key===key)return yearlySpends.memo.v;
   const t=new Date(),Y=t.getFullYear(),M=t.getMonth()+1,td=todayStr(),by=new Map();
   for(let k=0;k<=36;k++){const dd=new Date(Y,M-1-k,1);for(const e of expMonth(dd.getFullYear(),dd.getMonth()+1)){
-    if(!e.note)continue;const n=oddNrm(e).replace(/\b(19|20)\d{2}\b/g,'').replace(/\s+/g,' ').trim();if(n.length<3)continue;(by.get(n)||by.set(n,[]).get(n)).push(e)}}   // «RC auto 2025» e «RC auto 2026» sono la stessa spesa
+    if(!e.note)continue;const n=yrNrm(e);if(n.length<3)continue;(by.get(n)||by.set(n,[]).get(n)).push(e)}}   // «RC auto 2025» e «RC auto 2026» sono la stessa spesa
   const out=[];
   for(const[n,arr]of by){
     // tutte le volte che compare quel nome devono essere grosse, non ricorrenti e con importi simili (±35%)
@@ -4570,7 +4594,7 @@ function yearlySpends(){
     const last=past[past.length-1],[ly,lm]=last.date.split('-').map(Number),nextM=ly*12+lm-1+12,curM=Y*12+M-1,inM=nextM-curM;
     if(inM<1||inM>8)continue;
     if(arr.some(e=>e.date>td))continue;   // già programmata
-    let planned=false;for(let k=1;k<=inM+1&&!planned;k++){const dd=new Date(Y,M-1+k,1);planned=expMonth(dd.getFullYear(),dd.getMonth()+1).some(e=>e.note&&oddNrm(e).replace(/\b(19|20)\d{2}\b/g,'').replace(/\s+/g,' ').trim()===n)}if(planned)continue;
+    let planned=false;for(let k=1;k<=inM+1&&!planned;k++){const dd=new Date(Y,M-1+k,1);planned=expMonth(dd.getFullYear(),dd.getMonth()+1).some(e=>e.note&&yrNrm(e)===n)}if(planned)continue;
     // importo atteso: l'ultimo, più il rincaro medio se gli importi salgono di anno in anno
     const amts=past.slice(-3).map(e=>e.amount);let gr=amts.length>=2&&amts[amts.length-1]>amts[0]?Math.min(1.25,(amts[amts.length-1]/amts[0])**(1/(amts.length-1))):1;if(gr<1.05)gr=1;   // piccoli ritocchi non sono una tendenza
     const amt=round2(Math.max(...amts,amts[amts.length-1]*gr)),per=Math.ceil(amt/inM);
@@ -5264,16 +5288,22 @@ let srchCache=new WeakMap();
 const searchText=e=>{const c=srchCache.get(e);if(c&&c.u===e.u)return c.v;let v;{v=`${e.date} ${itDate(e.date)} ${(e.category||'').toLowerCase()} ${e.note.toLowerCase()} ${numIn(e.amount)}${e.tag?' #'+e.tag.toLowerCase():''}${e.split?' '+e.split.person.toLowerCase():''}`;srchCache.set(e,{u:e.u,v})}return v};
 /* Preparazione della ricerca a pezzetti, solo quando il telefono è libero: con archivi grandi non blocca più i tocchi
    (prima: tutto in un colpo, oltre mezzo secondo con 30 anni di dati su un telefono lento) */
-let warmT=0;function warmSearch(){if(warmT)return;warmT=1;
+// numero che identifica un elenco senza tenerlo in memoria (dopo una sincronizzazione il vecchio elenco si può liberare)
+const arrIds=new WeakMap();let arrSeq=0;const arrId=a=>{let v=arrIds.get(a);if(!v)arrIds.set(a,v=++arrSeq);return v};
+let warmT=0;function warmSearch(){if(warmT)return;
+  // già fatto con questi stessi dati (nessuna modifica da allora): non si ripassano le 11.000 spese a ogni apertura di
+  // Movimenti o cambio di mese. È solo un riscaldamento delle memorie: i risultati delle ricerche non cambiano.
+  const wk=warmSearch.done;if(askNotes!=null&&wk&&wk.g===hrGen&&wk.E===arrId(state.expenses)&&wk.I===arrId(state.incomes)&&wk.n===state.expenses.length)return;
+  warmT=1;
   const idle=window.requestIdleCallback||(f=>setTimeout(()=>f({timeRemaining:()=>8,didTimeout:false}),30));
-  const E=state.expenses,I=state.incomes;let i=0,phase=0;
+  const E=state.expenses,I=state.incomes,g0=hrGen,n0=E.length;let i=0,phase=0;
   const step=dl=>{
     if(state.expenses!==E){warmT=0;return}   // dati sostituiti nel frattempo: si ricomincia alla prossima apertura
     while(dl.timeRemaining()>2||dl.didTimeout){
       if(phase===0){const end=Math.min(E.length,i+400);for(;i<end;i++){searchText(E[i]);nrmNote(E[i])}if(i>=E.length){phase=1;i=0}}
       else if(phase===1){for(const e of I)searchText(e);phase=2}
       else if(phase===2){ensureIdx();phase=3}
-      else{askNotes??=E.map(e=>nrmNote(e)).join(' | ');warmT=0;return}
+      else{askNotes??=E.map(e=>nrmNote(e)).join(' | ');warmT=0;warmSearch.done={g:g0,E:arrId(E),I:arrId(I),n:n0};return}
       if(dl.didTimeout)break;
     }
     idle(step,{timeout:2000});
@@ -5449,7 +5479,7 @@ function parseBankNum(v){
 }
 const IMP_COLS={
   date:[[/^data (operazione|contabile|contabilizzazione|movimento|registrazione|transazione|op)$/,6],[/^(data|date|data op|data mov|completed date|booking date|transaction date|data e ora|fecha)$/,5],[/^(started date|data acquisto)$/,3],[/^(data valuta|valuta|value date)$/,1]],
-  desc:[[/^(descrizione completa|descrizione estesa|dettaglio operazione|descrizione dettagliata)$/,7],[/^(descrizione|descrizione operazione|descrizione operazioni|description|descrizione movimento|causale descrizione)$/,6],[/^(dettagli|dettaglio|payee|beneficiario|esercente|merchant|controparte|counterparty|nome)$/,5],[/^(causale|concetto|operazione|tipo operazione|transaction type)$/,3],[/^(payment reference|riferimento|note|memo|informazioni aggiuntive)$/,2]],
+  desc:[[/^(descrizione completa|descrizione estesa|dettaglio operazione|descrizione dettagliata)$/,7],[/^(descrizione|descrizione operazione|descrizione operazioni|description|descrizione movimento|causale descrizione)$/,6],[/^(dettagli|dettaglio|payee|beneficiario|esercente|merchant|controparte|counterparty|nome)$/,5],[/^(causale|concetto|operazione|tipo operazione|transaction type)$/,3],[/^(payment reference|riferimento|note|nota|memo|informazioni aggiuntive)$/,2]],
   amount:[[/^(importo|importo eur|importo euro|importo in euro|amount|amount eur|importo operazione|movimento|valore|ammontare|cifra)$/,5]],
   debit:[[/^(uscite|addebiti|addebito|dare|debit|debito|importo dare|uscita|pagamenti)$/,5]],
   credit:[[/^(entrate|accrediti|accredito|avere|credit|credito|importo avere|entrata|incassi)$/,5]],
@@ -5458,6 +5488,12 @@ const IMP_COLS={
   cat:[[/^(categoria|category|categorie|tipo spesa|voce|cat)$/,5]],
   kind:[[/^tipo$/,5]],
 };
+// CSV esportato da Budget Flow (exportCsv): si riconosce SOLO dall'intestazione esatta, nello stesso ordine.
+// Solo per questi file: rimborsi (spese negative) restano rimborsi, nota com'è, etichetta e conto (se esiste già) tornano.
+// I file delle banche non hanno mai queste 7 colonne esatte, quindi per loro non cambia niente.
+const BF_CSV_HEAD=['tipo','data','categoria','nota','importo','etichetta','conto'];
+const isBfCsv=row=>Array.isArray(row)&&row.length===BF_CSV_HEAD.length&&row.every((x,i)=>nrm(x)===BF_CSV_HEAD[i]);
+const bfCell=x=>{const t=String(x??'').trim();return/^'[=+\-@\t\r]/.test(t)?t.slice(1):t};   // toglie l'apostrofo messo da safeCell
 function mapHeader(row){
   const h=row.map(nrm),m={desc2:-1};
   for(const[k,rules]of Object.entries(IMP_COLS)){
@@ -5507,6 +5543,7 @@ const imp={rows:[],map:null,txs:[],flip:false,filter:'all',name:'',limit:200,mod
 function buildTxs(){
   Object.assign(imp,{qs:[],qstat:{},lab:{},newCats:{},budPlan:null,kindN:0});
   const{rows,map}=imp,txs=[],occ={},today=todayStr();
+  const bf=map.head>=0&&isBfCsv(rows[map.head]);imp.bf=bf;   // esportazione di Budget Flow (colonne fisse: 0 Tipo … 5 Etichetta, 6 Conto)
   const fallback=state.cats.includes('Altro')?'Altro':state.cats[state.cats.length-1];
   for(let i=map.head+1;i<rows.length;i++){
     const r=rows[i];if(!r||!r.length)continue;
@@ -5521,12 +5558,14 @@ function buildTxs(){
     if(!Number.isFinite(v)||!v)continue;
     if(map.sign>=0){const sg=nrm(r[map.sign]);if(/^(d|dare|debit|db|addebito|uscita|-)$/.test(sg)||sg==='')v=-Math.abs(v);else if(/^(a|avere|credit|cr|accredito|entrata|\+)$/.test(sg))v=Math.abs(v)}
     // colonna «Tipo» con Spesa / Entrata (l'Excel di Budget Flow): importi tutti positivi, il segno lo dà il tipo
-    if(map.kind>=0){const kd=nrm(r[map.kind]);if(kd==='spesa'||kd==='uscita'){v=-Math.abs(v);imp.kindN++}else if(kd==='entrata'){v=Math.abs(v);imp.kindN++}}
+    let refund=false;
+    if(map.kind>=0){const kd=nrm(r[map.kind]);if(kd==='spesa'||kd==='uscita'){if(bf&&v<0)refund=true;v=-Math.abs(v);imp.kindN++}else if(kd==='entrata'){v=Math.abs(v);imp.kindN++}}
     if(imp.flip)v=-v;
     const dA=String(map.desc>=0?r[map.desc]??'':'').trim(),dB=String(map.desc2>=0?r[map.desc2]??'':'').trim();
     const desc=[dA,dB].filter(Boolean).join(' · ');
     let note=cleanDesc(dA);
     if(dB&&(note.length<4||GENERIC_RE.test(note)||!dA))note=cleanDesc(dB)+(dA&&note.length>=4?' · '+note:'');
+    if(bf)note=bfCell(dA);   // file di Budget Flow: la nota è già quella scritta da te, non va «ripulita» come una causale della banca
     if(SKIP_RE.test(desc))continue;
     const kind=v<0?'exp':'inc',amount=round2(Math.abs(v)),key=`${date}|${v}|${nrm(desc)}`;
     occ[key]=(occ[key]||0)+1;
@@ -5536,8 +5575,12 @@ function buildTxs(){
       if(lab){lt=labelTarget(lab);if(lt.skip)continue;({cat,doubt}=catFor(lt,note))}
       else{cat=suggestCat(desc);if(!cat){cat=fallback;doubt='Categoria da controllare'}}
     }
-    txs.push({date,amount,kind,desc,note:note.slice(0,70),id:'bk_'+hashStr(key+'|'+occ[key]),future:date>today,
-      sal:kind==='inc'&&SAL_RE.test(desc),cat,doubt,manual:false});
+    const tx={date,amount:refund?-amount:amount,kind,desc,note:note.slice(0,70),id:'bk_'+hashStr(key+'|'+occ[key]),future:date>today,
+      sal:kind==='inc'&&SAL_RE.test(desc),cat,doubt,manual:false};
+    if(bf){const tg=bfCell(r[5]).replace(/\s+/g,' ').slice(0,30),an=bfCell(r[6]).replace(/\s+/g,' ').toLowerCase();if(tg)tx.tag=tg;
+      // conto: solo se ne esiste già uno con lo stesso nome (non se ne creano di nuovi)
+      if(an){const a=state.accounts.find(x=>String(x.name).replace(/\s+/g,' ').trim().toLowerCase()===an);if(a)tx.acc=a.id}}
+    txs.push(tx);
     if(lt)qStat(lt.q,amount,note);
   }
   // Doppioni: già importati (stesso id) o inseriti a mano (stesso importo, data entro 3 giorni)
@@ -5889,7 +5932,7 @@ function renderImp(){
     <input type="checkbox" data-sel${t.sel?' checked':''} aria-label="Importa ${esc(t.note||t.desc)}">
     <span class="d num">${itDate(t.date).slice(0,5)}<small class="muted" style="display:block;font-size:11px">${t.date.slice(0,4)}</small></span>
     <span class="ds"><b title="${esc(t.desc)}">${esc(t.note||t.desc)}</b>${t.tag?` <span class="tagPill">🏷 ${esc(t.tag)}</span>`:''}<small class="${t.dup?'dup':t.doubt?'doubt':''}" title="${esc(sub)}">${t.doubt&&!t.dup?'❓ ':''}${esc(sub)}</small></span>
-    <b class="num ${t.kind==='inc'?'pos':''}">${t.kind==='inc'?'+':'−'}${euro(t.amount)}</b>
+    <b class="num ${t.kind==='inc'||t.amount<0?'pos':''}">${t.kind==='inc'||t.amount<0?'+':'−'}${euro(Math.abs(t.amount))}</b>
     ${t.kind==='exp'?`<select data-cat aria-label="Categoria">${catOpts.replace(`<option>${esc(t.cat)}</option>`,`<option selected>${esc(t.cat)}</option>`)}</select>`
       :`<span class="tag">${t.sal?'→ Stipendio del mese':'Entrata'}</span>`}
   </div>`}).join('')+(show.length>imp.limit?`<button class="ghost" id="impMore" style="width:100%;margin:6px 0">Mostra altri ${Math.min(300,show.length-imp.limit)} (ne restano ${show.length-imp.limit})</button>`:''):'<div class="empty">Nessun movimento da mostrare.</div>';
@@ -5928,11 +5971,11 @@ function doImport(){
   for(const t of chosen){
     if(t.upd){const e=state.expenses.find(x=>x.id===t.upd);if(e){updPrev.push({...e});e.amount=t.amount;if(t.note)e.note=t.note;e.u=now();nu++;continue}}
     let id=t.id;while(have.has(id))id=t.id+'_'+Math.random().toString(36).slice(2,6);have.add(id);
-    if(t.kind==='exp'){const o={id,date:t.date,amount:t.amount,category:state.cats.includes(t.cat)?t.cat:(state.cats.includes('Altro')?'Altro':state.cats[0]),note:t.note,u:now(),src};if(t.tag)o.tag=t.tag;state.expenses.push(o);added.push(id);ne++}
+    if(t.kind==='exp'){const o={id,date:t.date,amount:t.amount,category:state.cats.includes(t.cat)?t.cat:(state.cats.includes('Altro')?'Altro':state.cats[0]),note:t.note,u:now(),src};if(t.tag)o.tag=t.tag;if(t.acc)o.acc=t.acc;state.expenses.push(o);added.push(id);ne++}
     // due stipendi nello stesso mese (es. tredicesima): il secondo si somma, non cancella il primo
     else if(t.sal&&(t.date.slice(0,7) in salPrev)){const k=t.date.slice(0,7);state.salary[k]=round2((state.salary[k]||0)+t.amount);stamp('salary',k);ns++}
     else if(t.sal&&(t.replace||!state.salary[t.date.slice(0,7)])){const k=t.date.slice(0,7);salPrev[k]=state.salary[k]||0;state.salary[k]=t.amount;stamp('salary',k);ns++}
-    else if(!t.sal){state.incomes.push({id,date:t.date,amount:t.amount,note:t.note,u:now(),src});added.push(id);ni++}
+    else if(!t.sal){const o={id,date:t.date,amount:t.amount,note:t.note,u:now(),src};if(t.tag)o.tag=t.tag;if(t.acc)o.acc=t.acc;state.incomes.push(o);added.push(id);ni++}
   }
   // budget del file
   if(imp.budPlan){
@@ -6918,7 +6961,7 @@ function parseReceiptAI(text){
   if(total==null&&base.total!=null){total=base.total;how=''}
   // data: anche con il mese scritto ("12 GEN 2026")
   let date=base.date;
-  if(!date){const tomorrow=isoDate(new Date(Date.now()+864e5));
+  if(!date){const tomorrow=isoDate((n0=>new Date(n0.getFullYear(),n0.getMonth(),n0.getDate()+1))(new Date()));
     for(const l of lines){const m=l.toLowerCase().match(/\b(\d{1,2})\s?[-\s.\/]?\s?(gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic)[a-z]*\.?\s?[-\s.\/]?\s?(\d{4}|\d{2})\b/);
       if(!m)continue;const Y=m[3].length===2?2000+ +m[3]:+m[3],iso=`${Y}-${pad(MONTH3[m[2]])}-${pad(+m[1])}`,dt=new Date(iso+'T12:00:00');
       if(!isNaN(dt)&&dt.getDate()===+m[1]&&iso<=tomorrow){date=iso;break}}}
@@ -6999,7 +7042,7 @@ async function llmFill(text,fields){
     for(const k of Object.keys(fields)){const v=j[k];if(v==null||v==='')continue;
       if(typeof v==='number'||/^[\d.,\s€]+$/.test(String(v))){const n=typeof v==='number'?v:parseNum(v);
         if(n>0&&n<1e6&&(text.includes(numIn(n))||text.includes(n.toFixed(2))))res[k]=n}
-      else if(DATE_RE.test(v)){const[Y,M,D]=v.split('-');if(new RegExp(`\\b0?${+D}\\s?[\\/.\\-]\\s?0?${+M}\\s?[\\/.\\-]\\s?(${Y}|${Y.slice(2)})\\b`).test(text)&&v<=isoDate(new Date(Date.now()+864e5)))res[k]=v}
+      else if(DATE_RE.test(v)){const[Y,M,D]=v.split('-');if(new RegExp(`\\b0?${+D}\\s?[\\/.\\-]\\s?0?${+M}\\s?[\\/.\\-]\\s?(${Y}|${Y.slice(2)})\\b`).test(text)&&v<=isoDate((n0=>new Date(n0.getFullYear(),n0.getMonth(),n0.getDate()+1))(new Date())))res[k]=v}
       else{const t=String(v).trim();if(t.length>=2&&flat.includes(nrm(t).replace(/ /g,'')))res[k]=t}}
     if(Object.keys(res).length)res.used=1;
     return res;
@@ -7786,8 +7829,19 @@ function renderHomeRecent(){
   const top=[];
   const add=(e,inc)=>{if(top.length<N||(e.date>top[top.length-1].e.date)||(e.date===top[top.length-1].e.date&&(e.u||0)>(top[top.length-1].e.u||0))){
     top.push({e,inc});top.sort((a,b)=>b.e.date.localeCompare(a.e.date)||(b.e.u||0)-(a.e.u||0));if(top.length>N)top.pop()}};
-  for(const e of state.expenses)if(e.date<=today)add(e,false);
-  for(const e of state.incomes)if(e.date<=today)add(e,true);
+  /* Prima un giro leggero per trovare la soglia: la N-esima data più recente (doppioni compresi) fino a oggi.
+     Una spesa più vecchia della soglia non può entrare tra le ultime N (ce ne sono già N con data più recente),
+     quindi il confronto completo si fa solo sulle poche rimaste, nello stesso ordine di prima: stesso risultato.
+     Prima, con l'archivio in ordine di data, quasi ogni spesa entrava nella lista e la faceva riordinare (11.000 volte). */
+  const ds=[];let okD=true;
+  const feed=d=>{if(d>today)return;if(okD&&!DATE_RE.test(d))okD=false;
+    if(ds.length<N){let i=ds.length;ds.push(d);while(i>0&&ds[i-1]>d){ds[i]=ds[i-1];i--}ds[i]=d}
+    else if(d>ds[0]){let i=0;while(i+1<N&&ds[i+1]<d){ds[i]=ds[i+1];i++}ds[i]=d}};
+  for(const e of state.expenses)feed(e.date);
+  for(const e of state.incomes)feed(e.date);
+  const lo=okD&&ds.length>=N?ds[0]:'';   // date fuori formato (mai viste): si fa il giro completo come prima
+  for(const e of state.expenses)if(e.date<=today&&e.date>=lo)add(e,false);
+  for(const e of state.incomes)if(e.date<=today&&e.date>=lo)add(e,true);
   const DF=DF_HR;hrMemo={k:mk};
   $('hrList').innerHTML=top.length?top.map(({e,inc})=>{const d=DF.format(new Date(e.date+'T12:00:00'));
     return inc?itemHtml(e,e.note||'Entrata','Entrata · '+d,true):itemHtml(e,e.note||e.category,(e.note?e.category+' · ':'')+d)}).join('')
@@ -8121,7 +8175,7 @@ function newCatFromPick(){
   sizeAmt();
 })();
 function updAddBtn(){
-  const d=$('aDate').value,t=todayStr(),yd=isoDate(new Date(Date.now()-864e5));
+  const d=$('aDate').value,t=todayStr(),yd=isoDate((n0=>new Date(n0.getFullYear(),n0.getMonth(),n0.getDate()-1))(new Date()));   // giorno di calendario: col cambio d'ora un giorno non dura 24 ore
   const when=!d||d===t?'oggi':d===yd?'ieri':new Date(d+'T12:00:00').toLocaleDateString('it-IT',d.slice(0,4)===t.slice(0,4)?{day:'numeric',month:'short'}:{day:'numeric',month:'short',year:'numeric'});
   const c=addKind==='inc'?'':$('aCat').value;
   $('btnAdd').textContent=(addKind==='inc'?'Aggiungi entrata':'Aggiungi spesa')+' · '+when+(c&&c!==NEW_CAT?' · '+subName(c):'');

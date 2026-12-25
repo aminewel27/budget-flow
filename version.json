@@ -1,9 +1,10 @@
 {
-  "version": "2026.12.65",
+  "version": "2026.12.66",
   "date": "25/12/2026",
   "notes": [
-    "Più veloce: tornando alla Home gli «Avvisi e consigli» non si ricalcolano se non è cambiato nulla (circa il 30% più rapida con molte spese)",
-    "Analisi si apre più in fretta: le misure dei grafici restano in memoria anche con qualche grafico chiuso",
-    "Nuovo test automatico che controlla che i consigli mostrati siano sempre aggiornati"
+    "Corretti 5 errori nei dati: una ricorrente eliminata per un mese non ricompare più dopo un anno; una ricorrente pagata in anticipo non risulta più «in arrivo»; il ripristino di un backup riporta anche i mutui sugli altri dispositivi; «ieri» giusto anche nei giorni del cambio d'ora",
+    "Reimportando il CSV di Budget Flow tornano note, rimborsi, etichette e conto (se esiste già)",
+    "Con il testo grande il pannello + e le finestre non escono più dallo schermo; in Analisi il nome del mese non è più tagliato sul telefono",
+    "Sincronizzazione circa il 30% più veloce; Home e consigli più leggeri; revisione di 3 esperti e un giudice"
   ]
 }
