@@ -17,13 +17,23 @@ async function open(b,file){
 }
 (async()=>{const b=await chromium.launch();let fail=0;const ok=(n,c,x='')=>{console.log((c?'OK  ':'FAIL')+' '+n+(x?'  '+x:''));if(!c)fail++};
   const P=[await open(b,NEW),await open(b,OLD)],d=gen();
+  // 2026.12.66 (giudice): la copia nuova riconosce più emoji di categoria (regole aggiunte in fondo a CAT_EMOJI); le stesse regole
+  // si aggiungono alla copia vecchia, così il confronto resta su tutto il resto (le emoji vecchie non cambiano: lo controlla t_d1_grafica.js)
+  {const ne=await P[0].evaluate(()=>CAT_EMOJI.map(([r,e])=>[r.source,r.flags,e]));
+   await P[1].evaluate(ne=>{const n0=CAT_EMOJI.length;for(const[src,fl,e]of ne.slice(n0))CAT_EMOJI.push([new RegExp(src,fl),e])},ne)}
   for(const p of P)await p.evaluate(async d=>{state=normalize(d);idxValid=false;show('dash');render()},d);
   // fotografia: HTML delle schede principali + dati serializzati come per la sincronizzazione
   const snap=p=>p.evaluate(()=>{const o={};const H=id=>{const e=$(id);return e?e.innerHTML.replace(/\s+/g,' '):''};
     const cur=curTab;
     show('dash');renderTips();o.home=H('dash');
     show('mov');o.mov=H('moves')+'|'+$('movSummary').textContent;
-    show('graf');o.graf=H('graf');show('anno');o.anno=H('anno');show('budget');o.piani=H('budget');show(cur);
+    // D2 (giudice): il disegno dei grafici cambia di proposito (tacche tonde, «Altre» a righe, 8 voci nella ciambella).
+    // Di ogni <svg> si confrontano ancora l'etichetta (aria-label) e il totale al centro della ciambella; della legenda della ciambella
+    // le prime 7 voci (nome, importo, percentuale), uguali in tutte e due le versioni; i numeri dei grafici restano nelle tabelle «Vedi i numeri in tabella».
+    const G=id=>H(id).replace(/<svg([^>]*)>([^]*?)<\/svg>/g,(s,a,b)=>'<svg '+((a.match(/aria-label="[^"]*"/)||[''])[0])+'>'+[...b.matchAll(/<text class="ctr\d"[^>]*>([^<]*)<\/text>/g)].map(x=>x[1]).join('|')+'</svg>')
+      .replace(/<i( class="swOther"| style="background:var\(--faint\)")><\/i>/g,'<i></i>').replace(/<i( class="lgPrevSw"| style="background:var\(--surface-3\)")><\/i>/g,'<i></i>')
+      .replace(/(<div id="gDonutLeg"[^>]*>)((?:<div class="r"[^]*?<\/div>)*)/,(s,o,rows)=>o+(rows.match(/<div class="r"[^]*?<\/div>/g)||[]).slice(0,7).join('')+'#'+(rows.match(/<div class="r"/g)||[]).length);
+    show('graf');o.graf=G('graf');show('anno');o.anno=G('anno');show('budget');o.piani=H('budget');show(cur);
     o.dati=stable(shared(state));o.tips=(renderTips.tips||[]).map(t=>t.text).join('§');return o});
   const steps=[
     ['apertura',()=>{}],

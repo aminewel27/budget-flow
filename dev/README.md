@@ -14,7 +14,7 @@ npx playwright install chromium
 node dev/tests/run_all.js
 ```
 
-- Esegue 16 gruppi di test con Chromium, su telefono (Pixel 7) e su PC:
+- Esegue 18 gruppi di test con Chromium, su telefono (Pixel 7) e su PC:
   - funzioni principali;
   - schede;
   - aggiunta e modifica;

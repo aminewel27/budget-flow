@@ -28,7 +28,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.66';
+const APP_VERSION='2026.12.67';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -141,7 +141,22 @@ const CAT_EMOJI=[[/elettrodom/i,'🔌'],[/mutuo|affitto|casa\b|condominio/i,'�
   [/carburant|benzin|diesel/i,'⛽'],[/pedagg|autostrad/i,'🛣️'],[/trasport|consegn|spediz/i,'📦'],[/auto|moto|meccanic/i,'🚗'],
   [/salute|farmac|medic|dentist/i,'💊'],[/palestr|sport/i,'🏋️'],[/animal|veterin/i,'🐾'],[/abbigl|vestit|scarpe/i,'👕'],
   [/svago|cinema|divert|hobby/i,'🎬'],[/abbonam|streaming/i,'📺'],[/regal/i,'🎁'],[/scuol|libri|istruz/i,'📚'],
-  [/assicur/i,'🛡️'],[/tass|impost/i,'🧾'],[/extra/i,'✨'],[/altro/i,'📌']];
+  [/assicur/i,'🛡️'],[/tass|impost/i,'🧾'],[/extra/i,'✨'],[/altro/i,'📌'],
+  // 2026.12.66: più nomi riconosciuti (singolare e plurale). Stanno in fondo: le categorie già riconosciute prima tengono la loro emoji
+  [/parchegg|\bsosta|strisce blu|garage/i,'🅿️'],[/\btaxi|\buber\b|\bncc\b/i,'🚕'],[/scooter|domicil|deliver|glovo|just ?eat/i,'🛵'],
+  [/\btren[oi]\b|trenitalia|\bitalo\b/i,'🚆'],[/autobus|\bbus\b|\btram\b|\bmetro\b|metropolitan/i,'🚌'],[/aere[oi]\b|\bvol[oi]\b|aeroport/i,'✈️'],
+  [/\bbici|monopattin/i,'🚲'],[/\bmult[ae]\b|contravvenz/i,'🚨'],[/condomin/i,'🏠'],
+  [/ospedal|analisi|esami|visit[ae]|ticket/i,'🩺'],[/ottic|occhial|lent[ei] a contatto/i,'👓'],[/parrucch|barbier|estetist|bellezz|cosmet|profum/i,'💇'],
+  [/asil[oi]\b|\bnid[oi]\b|baby ?sitter|bambin|pannolin|giocattol/i,'🧸'],[/universit|\bcors[oi]\b|lezion|\brett[ae]\b/i,'🎓'],[/cartoler|quadern/i,'✏️'],
+  [/videogioc|playstation|xbox|nintendo/i,'🎮'],[/musica|spotify|concert/i,'🎵'],[/teatr|muse[oi]\b|\bmostr[ae]\b/i,'🎭'],
+  [/aperitiv|\bbirr|\bvin[oi]\b|\bpub\b|cocktail|enotec/i,'🍹'],[/panett|panific|pasticc|gelat|\bdolc[ei]\b|forno/i,'🥐'],
+  [/fast ?food|burger|kebab|sushi|panin/i,'🍔'],[/macell|carne|pescher|\bpesce/i,'🥩'],[/frutt|verdur|mercat|aliment|alimentar/i,'🥦'],
+  [/tabacc|sigarett/i,'🚬'],[/lotteri|gratta|scommess|\blotto\b/i,'🎟️'],[/donazion|benefic/i,'🤝'],
+  [/\bbanc[ah]e?\b|commission|bonific|conto corrente/i,'🏦'],[/prestit|finanziam|\brat[ae]\b/i,'💳'],[/risparm|investiment|salvadanai/i,'🐷'],
+  [/lavanderi|tintori/i,'🧺'],[/pulizi|detersiv|igien|\bcolf\b|domestic/i,'🧹'],[/arred|mobili|\bikea\b/i,'🛋️'],
+  [/ferrament|bricolag|fai da te|manutenz|riparaz/i,'🔧'],[/giardin|piant[ae]\b|\bfior[ei]\b|fiorai/i,'🌷'],
+  [/elettronic|computer|\bpc\b|smartphone|tecnolog/i,'💻'],[/amazon|shopping|acquisti online/i,'🛍️'],[/\bcan[ei]\b|\bgatt[oi]\b/i,'🐾'],
+  [/\bvari[e]?\b|generic/i,'📌'],[/lavoro|ufficio/i,'💼']];
 const catInitial=name=>(String(name).split(' - ').pop().trim()[0]||'?').toUpperCase();
 const catIcon=name=>{
   const st=state?.catStyle?.[name];if(st?.i)return st.i;
@@ -951,7 +966,9 @@ function renderMoves(){
   $('movSummary').textContent=(ask?'Movimenti trovati: ':rg?rg.label+': ':global?'Ricerca in tutto l’archivio: ':MONTHS[m-1]+' '+y+': ')
     +arr.length+(arr.length===1?' movimento':' movimenti')+' · spese '+euro(sum(exp))+(futExp>0?` (di cui ${euro(futExp)} in programma)`:'')+(inc.length?' · entrate '+euro(sum(inc)):'');
   const rgBtn=rg?`<button type="button" class="ghost small" data-mov-all style="margin:0 2px 8px">Mostra tutto l’archivio</button>`:'';
-  if(!arr.length){$('moves').innerHTML=rgBtn+'<div class="empty">Nessun movimento trovato.</div>';return}
+  if(!arr.length){   // D1-4: mese vuoto senza ricerca né filtro: si dice cosa fare e c'è il pulsante per aggiungere
+    const bare=!q&&!fc&&!rg&&!global;
+    $('moves').innerHTML=rgBtn+(bare?`<div class="empty">Nessun movimento in ${esc(MONTHS[m-1].toLowerCase())}&nbsp;${y}.<br><button type="button" class="primary" data-mov-add style="margin-top:12px">＋ Aggiungi una spesa</button></div>`:'<div class="empty">Nessun movimento trovato.</div>');return}
   const tagHead=q.startsWith('#')&&q.length>1?tagSummaryHtml(q,exp):'';
   const sub=new Map(),subI=new Map(),yNow=todayStr().slice(0,4);for(const{e,inc:i}of arr){const M=i?subI:sub;M.set(e.date,(M.get(e.date)||0)+e.amount)}
   let html='',curDay='';
@@ -2740,7 +2757,7 @@ on('calendar','keydown',ev=>{
   const dt=new Date(d.dataset.date+'T12:00:00');dt.setDate(dt.getDate()+step);
   setSel(isoDate(dt));$('calendar').querySelector('.sel')?.focus();
 });
-on('moves','click',ev=>{if(ev.target.closest('[data-more]')){movLimit+=MOV_PAGE;renderMoves()}if(ev.target.closest('[data-mov-all]')){movRange=null;movLimit=MOV_PAGE;renderMoves()}});
+on('moves','click',ev=>{if(ev.target.closest('[data-more]')){movLimit+=MOV_PAGE;renderMoves()}if(ev.target.closest('[data-mov-all]')){movRange=null;movLimit=MOV_PAGE;renderMoves()}if(ev.target.closest('[data-mov-add]')){const t=todayStr(),d=`${y}-${String(m).padStart(2,'0')}`;openAdd(t.startsWith(d)?t:d+'-01')}});
 for(const id of['dayList','moves','hrList'])on(id,'click',ev=>{const it=ev.target.closest('button.item');if(it)openEdit(it.dataset.id)});
 on('moves','click',ev=>{if(!ev.target.closest('[data-fut-tog]'))return;local.futOpen=local.futOpen?0:1;writeJSON(LOCAL_KEY,local);renderMoves();$('moves').querySelector('[data-fut-tog]')?.focus()});
 
@@ -3391,6 +3408,7 @@ function applyTheme(){
       local.home2=1;writeJSON(LOCAL_KEY,local)}
     renderLogo();placeAdd();applyDashLayout();setupFolds()}catch(err){logError(err,'logo / dashboard')}
   H.style.setProperty('--zoom',lpref('scale'));
+  H.classList.toggle('zoomBig',+lpref('scale')>1.05);   // testo «Grande»/«Molto grande»: pannello + più compatto sul telefono (index.html)
   $('userStyle').textContent=accentCss(pref('accent'),pref('accent2'));
   // copia locale dell'aspetto condiviso: all'apertura si applica subito, senza lampi
   local.look={hero:pref('hero'),radius:pref('radius'),font:pref('font'),bg:pref('bg'),card:pref('card')};writeJSON(LOCAL_KEY,local);
@@ -6134,8 +6152,9 @@ function renderDashGoals(){
 // ---------- Grafici ----------
 let gPer='m';
 const gF=n=>+n.toFixed(1);
-const gK=v=>{const a=Math.abs(v);return (v<0?'−':'')+(a>=1000?(a/1000).toFixed(a>=10000?0:1).replace('.',',')+'k':Math.round(a))};
-function gNice(v){if(v<=0)return 1;const p=10**Math.floor(Math.log10(v)),n=v/p;return(n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p}
+const gK=v=>{const a=Math.abs(v);return (v<0?'−':'')+(a>=1000?(a/1000).toFixed(a>=10000?0:1).replace('.',',')+'k':a>=10?Math.round(a):String(+a.toFixed(2)).replace('.',','))};
+// massimo dell'asse = 4 tacche «tonde» (prima 50 → 12,5 / 37,5 scritte «13» e «38»; 5.000 → «1,3k» e «3,8k»)
+function gNice(v){if(v<=0)return 1;const s=v/4,p=10**Math.floor(Math.log10(s)),n=s/p;return[1,1.5,2,2.5,3,4,5,6,8,10].find(k=>n<=k+1e-9)*p*4}
 function gBar(x,base,w,h,r=4){ // h>0 verso l'alto, h<0 verso il basso; angoli arrotondati solo all'estremità
   const s=h<0?-1:1,a=Math.abs(h);if(a<.5)return'';r=Math.min(r,a,w/2);const t=base-s*a;
   return`M${gF(x)},${gF(base)}V${gF(t+s*r)}Q${gF(x)},${gF(t)} ${gF(x+r)},${gF(t)}H${gF(x+w-r)}Q${gF(x+w)},${gF(t)} ${gF(x+w)},${gF(t+s*r)}V${gF(base)}Z`}
@@ -6250,19 +6269,20 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-gmonth]'
 function gDonut(P,cats,spent){
   const ent=Object.entries(cats).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]);
   if(!ent.length){gEmpty('gDonut','Nessuna spesa in questo periodo.');$('gDonutLeg').innerHTML='';return}
-  const rows=ent.slice(0,7).map(([c,v])=>({c,v,col:bucketColor(c)}));
-  if(ent.length>7)rows.push({c:`Altre (${ent.length-7})`,v:ent.slice(7).reduce((s2,e)=>s2+e[1],0),col:'var(--faint)',other:1});
+  // con 8 voci si mostrano tutte (prima l'ottava finiva in «Altre (1)»); «Altre» a righe oblique: non si confonde con un gruppo grigio
+  const lim=ent.length>8?7:8,rows=ent.slice(0,lim).map(([c,v])=>({c,v,col:bucketColor(c)}));
+  if(ent.length>lim)rows.push({c:`Altre (${ent.length-lim})`,v:ent.slice(lim).reduce((s2,e)=>s2+e[1],0),col:'var(--faint)',fill:'url(#pOther)',other:1});
   const R=100,r=64,cx=110,cy=110,tot=rows.reduce((s2,x)=>s2+x.v,0);let a0=-Math.PI/2,svg='';
   const pt=(a,rad)=>`${gF(cx+rad*Math.cos(a))},${gF(cy+rad*Math.sin(a))}`;
   rows.forEach((x,i)=>{
     const frac=x.v/tot,a1=a0+frac*2*Math.PI,big=frac>.5?1:0,tip=gTipAttr(x.c,[[x.col,euro(x.v)+' · '+pct1(frac*100)]]);
-    svg+=frac>=.9999?`<circle class="dseg" data-i="${i}" cx="${cx}" cy="${cy}" r="${(R+r)/2}" fill="none" stroke="${x.col}" stroke-width="${R-r}"${tip}/>`
-      :`<path class="dseg" data-i="${i}" fill="${x.col}" d="M${pt(a0,R)}A${R},${R} 0 ${big} 1 ${pt(a1,R)}L${pt(a1,r)}A${r},${r} 0 ${big} 0 ${pt(a0,r)}Z"${tip}/>`;
+    svg+=frac>=.9999?`<circle class="dseg" data-i="${i}" cx="${cx}" cy="${cy}" r="${(R+r)/2}" fill="none" stroke="${x.fill||x.col}" stroke-width="${R-r}"${tip}/>`
+      :`<path class="dseg" data-i="${i}" fill="${x.fill||x.col}" d="M${pt(a0,R)}A${R},${R} 0 ${big} 1 ${pt(a1,R)}L${pt(a1,r)}A${r},${r} 0 ${big} 0 ${pt(a0,r)}Z"${tip}/>`;
     a0=a1;
   });
   svg+=`<text class="ctr1" x="${cx}" y="${cy-6}" text-anchor="middle">Totale</text><text class="ctr2" x="${cx}" y="${cy+16}" text-anchor="middle">${esc(euro(spent))}</text>`;
   $('gDonut').innerHTML=`<svg viewBox="0 0 220 220" role="img" aria-label="Spese per categoria">${svg}</svg>`;
-  $('gDonutLeg').innerHTML=rows.map((x,i)=>`<div class="r" data-i="${i}"><i style="background:${x.col}"></i><span>${esc(x.c)}</span><b class="num">${euro(x.v)}</b><em class="num">${pct1(x.v/tot*100)}</em></div>`).join('');
+  $('gDonutLeg').innerHTML=rows.map((x,i)=>`<div class="r" data-i="${i}"><i${x.other?' class="swOther"':` style="background:${x.col}"`}></i><span>${esc(x.c)}</span><b class="num">${euro(x.v)}</b><em class="num">${pct1(x.v/tot*100)}</em></div>`).join('');
 }
 function gLine(id,W,H,L,series,n,xl,tipFor,ref){
   const top=10,bottom=22,max=gNice(Math.max(1,ref?.v||0,...series.flatMap(s2=>s2.v.filter(v=>v!=null)))),ph=H-top-bottom,sx=(W-L-8)/Math.max(n-1,1);
@@ -6351,9 +6371,9 @@ function gSave(P){
 function gStack(P){
   const id='gStack',W=gW(id),H=240,L=44,top=10,bottom=22,n=P.trend.length;
   const bk=gKey(),tot=Object.create(null);for(const[Y,M]of P.trend)for(const e of expMonth(Y,M)){const k=bk(e.category);tot[k]=(tot[k]||0)+e.amount}
-  const topC=Object.entries(tot).sort((a,b)=>b[1]-a[1]).slice(0,5).map(e=>e[0]);
+  const nT=Object.keys(tot).length,topC=Object.entries(tot).sort((a,b)=>b[1]-a[1]).slice(0,nT===6?6:5).map(e=>e[0]);   // 6 voci: tutte, niente «Altre» con una sola
   if(!topC.length){gEmpty(id,'Nessuna spesa in questo periodo.');$('gStackLeg').innerHTML='';gAvgLeg('gStackAvg',[]);return}
-  const keys=[...topC,...(Object.keys(tot).length>5?['__altre']:[])],col=c=>c==='__altre'?'var(--faint)':bucketColor(c),nm=c=>c==='__altre'?'Altre':c;
+  const keys=[...topC,...(nT>topC.length?['__altre']:[])],col=c=>c==='__altre'?'var(--faint)':bucketColor(c),fil=c=>c==='__altre'?'url(#pOther)':col(c),nm=c=>c==='__altre'?'Altre':c;
   const data=P.trend.map(([Y,M])=>{const o=Object.create(null);for(const e of expMonth(Y,M)){const k=bk(e.category),c=topC.includes(k)?k:'__altre';o[c]=(o[c]||0)+e.amount}return o});
   const sa=gAvgOf(P,(Y,M)=>totalMonth(Y,M));gAvgLeg('gStackAvg',[sa&&{...sa,label:'Media spese',cls:''}]);
   gTable(id,['Mese',...keys.map(nm)],P.trend.map(([Y,M],i)=>[`${MONTHS[M-1]} ${Y}`,ym(Y,M),...keys.map(k=>round2(data[i][k]||0))]));
@@ -6363,13 +6383,13 @@ function gStack(P){
   P.trend.forEach(([Y,M],i)=>{
     const x=L+i*gw+(gw-bw)/2;let acc=0;const present=keys.filter(c=>data[i][c]>0);
     present.forEach((c,j)=>{const v=data[i][c],y1=Yv(acc),y2=Yv(acc+v),last=j===present.length-1,h=Math.max(y1-y2-(last?0:2),1);
-      svg+=last?`<path fill="${col(c)}" d="${gBar(x,y1,bw,h)}"/>`:`<rect fill="${col(c)}" x="${gF(x)}" y="${gF(y1-h)}" width="${gF(bw)}" height="${gF(h)}"/>`;acc+=v});
+      svg+=last?`<path fill="${fil(c)}" d="${gBar(x,y1,bw,h)}"/>`:`<rect fill="${fil(c)}" x="${gF(x)}" y="${gF(y1-h)}" width="${gF(bw)}" height="${gF(h)}"/>`;acc+=v});
     if((n-1-i)%gStep(gw)===0)svg+=`<text x="${gF(L+i*gw+gw/2)}" y="${H-5}" text-anchor="middle"${ym(Y,M)===curK?' class="lbl"':''}>${gMon(Y,M)}</text>`;
     svg+=`<rect class="hit" data-goto="${ym(Y,M)}" x="${gF(L+i*gw)}" y="${top}" width="${gF(gw)}" height="${ph}"${gTipAttr(`${MONTHS[M-1]} ${Y} · ${euro(acc)}`,[...present].reverse().map(c=>[col(c),nm(c)+': '+euro(data[i][c])]))}/>`;
   });
   if(sa)svg+=gAvgSvg([sa],Yv,L,W);
   $(id).innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Spese per categoria mese per mese">${svg}</svg>`;
-  $('gStackLeg').innerHTML=keys.map(c=>`<span><i style="background:${col(c)}"></i>${esc(nm(c))}</span>`).join('');
+  $('gStackLeg').innerHTML=keys.map(c=>`<span><i${c==='__altre'?' class="swOther"':` style="background:${col(c)}"`}></i>${esc(nm(c))}</span>`).join('');
 }
 // giorno della prima spesa registrata: i giorni prima non contano nella media (l'app non c'era ancora)
 function gWeekFirst(){const k=hrGen;if(gWeekFirst.k!==k){gWeekFirst.k=k;let f='9999';for(const e of state.expenses)if(e.date<f)f=e.date;gWeekFirst.v=f}return gWeekFirst.v}

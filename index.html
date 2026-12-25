@@ -202,6 +202,9 @@ html[data-theme="dark"] .tabs button.on{color:color-mix(in srgb,var(--accent) 70
   .tabs button{justify-content:flex-start;padding:11px 14px;font-size:0.9062rem;border-radius:12px;gap:12px}
   .navBrand{display:flex;margin:0 6px 22px}
   header.top,main{margin-left:var(--nav-w)}
+  /* schermi larghi: il contenuto (max 1180 px) sta al centro dello spazio accanto al menu, non tutto a sinistra; la barra in alto si allinea */
+  main{margin-left:max(var(--nav-w),calc((100% + var(--nav-w) - 1180px) / 2))}
+  header.top{padding-inline:max(24px,calc((100% - var(--nav-w) - 1180px) / 2 + 24px))}
   header.top .brand{display:none}
   .fab{display:none!important}
 }
@@ -280,6 +283,8 @@ p a:not(.btn),li a:not(.btn),.muted a:not(.btn){text-decoration:underline;text-u
 .chart rect.bar{fill:var(--accent);opacity:.55;cursor:pointer;transition:opacity .15s}
 .chart rect.bar:hover,.chart rect.bar.sel{opacity:1}
 .chart rect.prev{fill:var(--surface-3);opacity:1}
+/* Anno → confronto: barre dell'anno in corso piene come nella legenda; anno prima grigio ben visibile sul riquadro (contrasto ≥ 3:1) */
+#yearChart rect.bar{opacity:1}#yearChart rect.prev,.lgPrevSw{fill:color-mix(in srgb,var(--faint) 88%,var(--surface));background:color-mix(in srgb,var(--faint) 88%,var(--surface))}
 #yearChart text{font-size:0.75rem;fill:var(--muted)}
 .chart line.avg{stroke:var(--muted);stroke-dasharray:4 4;stroke-width:1}
 .chart text{fill:var(--muted);font-size:0.5625rem;font-family:inherit}
@@ -337,7 +342,17 @@ a.linkBtn:hover{background:var(--surface-2)}
 @media print{
   @page{size:A4;margin:14mm}
   html,body{background:#fff!important;color:#111!important}
-  body>*:not(#printArea){display:none!important}
+  body:has(#printArea:not(:empty))>*:not(#printArea){display:none!important}
+  /* stampa del browser (Ctrl+P) di una scheda: prima usciva una pagina bianca; ora esce la scheda, su fondo chiaro e senza menu e pulsanti */
+  body:has(#printArea:empty){--bg:#fff!important;--surface:#fff!important;--surface-2:#F3F5FA!important;--surface-3:#E3E8F5!important;--border:#D5DBEA!important;--border-strong:#C3CBE0!important;
+    --text:#0B1433!important;--muted:#4A5478!important;--faint:#6B7496!important;--pos:#0B6D73!important;--neg:#C8341D!important;--warn:#96600F!important;--shadow:none!important;--shadow-sm:none!important;color-scheme:light}
+  body:has(#printArea:empty) :is(nav.tabs,.badges,header.top button,header.top .xlsTop,.fab,.subnav,.foldBtn,#gTip,#toast,.banner,.addSheet,#selBar,#arrBar,#printArea){display:none!important}
+  body:has(#printArea:empty) :is(header.top,main){margin:0!important;padding-inline:0!important;max-width:none!important;backdrop-filter:none!important;background:none!important}
+  body:has(#printArea:empty){-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body:has(#printArea:empty) .card{box-shadow:none!important;border:1px solid var(--border)}
+  body:has(#printArea:empty) :is(.grid2>.card,.gch,.chart,.gsRow,.grpBlock,tr){break-inside:avoid}
+  body:has(#printArea:empty) .gch svg{max-width:100%;height:auto}
+  body:has(#printArea:empty) .foldCard.folded{display:none!important}
   #printArea{display:block!important;font-family:system-ui,Segoe UI,Arial,sans-serif;font-size:11pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #printArea h1{font-size:20pt;margin:0 0 2mm}
   #printArea .sub{color:#555;margin:0 0 6mm}
@@ -607,6 +622,8 @@ select.sugg{box-shadow:0 0 0 3px var(--accent-soft);transition:box-shadow .3s}
 .gHead{flex-wrap:wrap;row-gap:10px}
 @media(max-width:560px){.gHead .spacer{display:none}.gHead #gPeriod{order:9;width:100%}.gHead #gPeriod button{flex:1;padding:7px 6px}.gHead h2{flex:1;text-align:center;min-width:min-content}.gHead #gMode{order:8;width:100%}.gHead #gMode button{flex:1;padding:7px 6px}}
 .gKpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:14px}
+/* sono sempre 6 riquadri: su tablet e PC stretti 3+3 invece di 4+2 o 5+1 */
+@media(min-width:561px) and (max-width:999px),(min-width:1000px) and (max-width:1279px){.gKpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .gKpis div{background:var(--surface-2);border-radius:var(--radius-sm);padding:10px 12px;min-width:0}
 .gKpis span{display:block;font-size:0.75rem;color:var(--muted)}
 .gKpis b{display:block;font-size:1.0625rem;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -615,6 +632,9 @@ select.sugg{box-shadow:0 0 0 3px var(--accent-soft);transition:box-shadow .3s}
 .gTip i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
 .legend{display:flex;gap:16px;font-size:0.7812rem;color:var(--muted);margin-top:10px;flex-wrap:wrap}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+/* «Altre» nei grafici di Analisi: righe oblique, così non si confonde con un gruppo grigio (es. «Altre spese») */
+.svgDefs{position:absolute;width:0;height:0;overflow:hidden}.svgDefs .pOf{fill:var(--faint)}.svgDefs .pOb{fill:color-mix(in srgb,var(--faint) 40%,var(--surface))}
+i.swOther{background:repeating-linear-gradient(45deg,var(--faint) 0 2px,color-mix(in srgb,var(--faint) 40%,var(--surface)) 2px 4px)}
 
 /* ---------- Categorie (dashboard) ---------- */
 .catRow{display:grid;grid-template-columns:auto 1fr auto auto;gap:6px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
@@ -1296,10 +1316,67 @@ details.foldForm[open]>summary{margin-bottom:10px}
 .tourDots i{width:8px;height:8px;border-radius:50%;background:var(--border)}
 .tourDots i.on{background:var(--accent);width:22px;border-radius:4px}
 .tour .sheetBtns{justify-content:space-between}
+/* ---------- Revisione grafica D1 (2026.12.66): telefono ---------- */
+/* D1-1: iniziali delle categorie senza simbolo (es. «P», «C») leggibili anche col colore scuro della categoria. Le emoji non cambiano */
+.av{color:color-mix(in srgb,var(--c) 50%,var(--text))}
+/* D1-2: su schermo touch i comandi piccoli arrivano a 44 px (stesso stile, qualche px in più). D1-6: nome del mese che non va a capo */
+@media(pointer:coarse){
+  .iconBtn,.navBtn,.addClose{width:44px;height:44px}
+  .hero #btnToday{min-height:44px}
+  #monthLabel,#movMonth{font-size:clamp(1rem,4.6vw,1.125rem)}
+  .subnav button,.sheetBtns button,[data-mov-add],#tipsMore,#upMore,.tip .small{min-height:44px}
+  .nsSet summary{padding:12px 0}
+  .micBtn{width:44px;height:44px;right:2px}
+  #backupBadge{position:relative}
+  #backupBadge::after{content:"";position:absolute;inset:-8px 0}
+}
+@media(pointer:coarse) and (max-width:400px){#prevM,#nextM{width:40px}}   /* telefono stretto: frecce del mese larghe come prima, così il nome del mese ci sta */
+/* D1-3: pannello + su schermi bassi (iPhone 13, telefoni piccoli): il tastierino intero resta sopra il pulsante «Aggiungi» */
+@media(max-height:760px) and (max-width:999px){
+  .addPanel{max-height:calc(100dvh / var(--zoom,1) - 10px)}
+  .addPanel #quickAdd .segRow{margin-bottom:8px}
+  .addPanel .freqRow{padding-bottom:6px}
+  .addPanel .qaBig{padding:2px 0 4px}
+  .addPanel .recPick{margin-bottom:6px}
+  .addPanel .kpOn .catPick{margin:0 0 4px}
+  .addPanel .kpOn .catPick button .av{width:30px;height:30px}
+  .addPanel .kpOn .subPick{padding:6px;margin-bottom:6px}
+  .addPanel .kpOn .keypad{margin-top:0}
+  .addPanel .sheetBtns{padding-top:8px}
+}
+/* Testo «Grande» e «Molto grande» sul telefono (scelta dell'utente: pannello + più compatto): tastierino intero e «Aggiungi» visibili senza scorrere.
+   Nulla viene tolto: bolletta/foto e «Recenti» scendono sotto il tastierino (si raggiungono scorrendo), l'importo e le spaziature si stringono */
+@media(max-width:999px){
+  html.zoomBig .addPanel #quickAdd{display:flex!important;flex-direction:column}
+  html.zoomBig .addPanel #quickAdd .segRow{display:contents}
+  html.zoomBig .addPanel #quickAdd .segRow>.seg{flex:none;width:calc(100% - 46px);max-width:none;margin-bottom:6px}
+  html.zoomBig .addPanel #quickAdd :is(#keypad~*,.scanBtns,.dropHint,#recPick,#incSug){order:1}
+  html.zoomBig .addPanel #quickAdd .scanBtns{margin:0 0 10px}
+  html.zoomBig .addPanel .freqRow{padding-bottom:4px}
+  html.zoomBig .addPanel .qaBig{padding:0 0 2px}
+  html.zoomBig .addPanel .qaBig #aAmount{font-size:38px}
+  html.zoomBig .addPanel .kpOn .catPick{margin:0 0 2px}
+  html.zoomBig .addPanel .kpOn .catPick button{padding:4px 2px;gap:3px}
+  html.zoomBig .addPanel .kpOn .catPick button .av{width:28px;height:28px}
+  html.zoomBig .addPanel .kpOn .subPick{padding:5px;margin-bottom:4px}
+  html.zoomBig .addPanel .kpOn .keypad{gap:5px;margin:0 0 6px}
+  html.zoomBig .addPanel .kpOn .keypad button{height:40px}
+  html.zoomBig .addPanel{max-height:calc(100dvh / var(--zoom,1) - 6px)}
+  html.zoomBig .addPanel .sheetBtns{padding-top:8px}
+}
+@media(max-width:999px) and (max-height:600px){   /* telefoni bassi (iPhone SE) con testo grande: anche le spese frequenti sotto il tastierino, tasti un po' più bassi */
+  html.zoomBig .addPanel #quickAdd #freqRow{order:1}
+  html.zoomBig .addPanel .kpOn .keypad{gap:4px}html.zoomBig .addPanel .kpOn .keypad button{height:34px}
+  html.zoomBig .addPanel .qaBig #aAmount{font-size:32px}
+  html.zoomBig .addPanel .kpOn .subPick{padding:4px;margin-bottom:2px}
+}
+/* D1-5: Movimenti su telefono: la ricerca su una riga sua, in alto (prima il suggerimento era tagliato a metà parola) */
+@media(max-width:640px){#mov .row>#search{order:-1;flex:1 1 100%!important;min-width:0!important}}
 </style>
 <style id="userStyle"></style>
 </head>
 <body>
+<svg class="svgDefs" width="0" height="0" aria-hidden="true" focusable="false"><defs><pattern id="pOther" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="pOb" width="6" height="6"/><rect class="pOf" width="3" height="6"/></pattern></defs></svg>
 <div id="lockScr" class="lockScr" hidden role="dialog" aria-modal="true" aria-labelledby="lockTitle">
   <div class="lockBox">
     <div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="25" r="16.5" fill="#FFD34E" stroke="#E9A000" stroke-width="2.4"/><circle cx="24" cy="25" r="12.4" fill="none" stroke="#E9A000" stroke-width="1.2" opacity=".55"/><circle cx="18.6" cy="23.2" r="2" fill="rgba(32,22,96,.78)"/><circle cx="29.4" cy="23.2" r="2" fill="rgba(32,22,96,.78)"/><circle cx="19.2" cy="22.5" r=".6" fill="#fff"/><circle cx="30" cy="22.5" r=".6" fill="#fff"/><path d="M20.2 28.4c2.1 2.3 5.5 2.3 7.6 0" fill="none" stroke="rgba(32,22,96,.78)" stroke-width="1.9" stroke-linecap="round"/><circle cx="15.4" cy="28" r="2.1" fill="#FF8FA8" opacity=".7"/><circle cx="32.6" cy="28" r="2.1" fill="#FF8FA8" opacity=".7"/><path d="M38.5 6.5l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9z" fill="#fff"/></svg></div>
@@ -1753,7 +1830,7 @@ details.foldForm[open]>summary{margin-bottom:10px}
   <div class="card">
     <h3 id="cmpTitle">Confronto con l'anno precedente</h3>
     <div id="yearChart" class="chart"></div>
-    <div class="legend"><span><i style="background:var(--accent)"></i><span id="lgCur"></span></span><span><i style="background:var(--surface-3)"></i><span id="lgPrev"></span></span></div>
+    <div class="legend"><span><i style="background:var(--accent)"></i><span id="lgCur"></span></span><span><i class="lgPrevSw"></i><span id="lgPrev"></span></span></div>
     <div id="cmpSummary" class="muted num" style="margin-top:10px"></div>
   </div>
   <div class="card" id="yoyCard">
@@ -1779,7 +1856,7 @@ details.foldForm[open]>summary{margin-bottom:10px}
     </div>
     <div class="row">
       <button class="xlsBtn small" title="Scarica tutti i movimenti e i riepiloghi in Excel"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg>Excel</button>
-      <input id="search" type="search" placeholder="Cerca o chiedi, es. spese Amazon di ottobre" style="flex:2;min-width:180px" aria-label="Cerca movimenti">
+      <input id="search" type="search" placeholder="Cerca o chiedi, es. bar di ottobre" style="flex:2;min-width:180px" aria-label="Cerca movimenti">
       <select id="fCat" style="flex:1;min-width:150px" aria-label="Filtra"></select>
       <button class="small" id="btnSel" title="Seleziona più movimenti per cambiarli o eliminarli insieme (oppure tieni premuto un movimento)">☑ Seleziona</button>
       <button class="small" id="btnBank2" title="Importa i movimenti dall'estratto conto della banca">Importa dalla banca</button>
@@ -2414,7 +2491,7 @@ details.foldForm[open]>summary{margin-bottom:10px}
 <input id="eCamPicker" type="file" accept="image/*" capture="environment" hidden>
 <input id="importFile" type="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=2026.12.66"></script>
+<script src="app.js?v=2026.12.67"></script>
 <script>/* se lo script non è arrivato (aggiornamento a metà senza rete) */if(typeof APP_VERSION==="undefined"){var b=document.getElementById("boot");if(b){b.hidden=false;b.innerHTML='<p style="max-width:22em;text-align:center;line-height:1.5">Aggiornamento non completato: collegati a internet e riapri l’app. I tuoi dati sono al sicuro sul telefono.</p><button type="button" onclick="location.reload()" style="margin-top:12px">Riprova</button>'}addEventListener("online",function(){location.reload()})}</script>
 </body>
 </html>

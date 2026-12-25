@@ -19,7 +19,9 @@ const T=[
  ['t_b1_dati.js','dati: ricorrenti saltate e pagate in anticipo, note del CSV, ripristino dei mutui, «ieri» col cambio d\'ora',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_b2_ui.js','interfaccia: testo grande (pannello + e finestre), nome del mese in Analisi',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_csv_bf.js','CSV di Budget Flow reimportato: rimborsi, note, etichette, conto esistente; file delle banche come prima',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_d1_grafica.js','grafica su telefono: aree di tocco, contrasto delle iniziali, tastierino intero (anche con testo grande), Movimenti vuoto, mese su una riga, emoji delle categorie',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_b3_equiv.js','velocità: risultati identici alle versioni di prima (sincronizzazione, Home, Analisi, ricerca)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_d2_grafica.js','grafica: «Altre» distinta, confronto annuale, tacche tonde, PC largo centrato, stampa, contrasto ed etichette',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_b3_confronto.js','velocità: schede e dati uguali alla copia vecchia (se presente, OLD=...)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
 ];
 let fail=0;const t0=Date.now();
