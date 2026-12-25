@@ -1,0 +1,40 @@
+# Strumenti di sviluppo di Budget Flow
+
+Questi file non servono all'app: servono a provarla e a rifare la guida.
+Usano **solo dati inventati**. Per farli funzionare servono Node.js e Playwright con Chromium:
+
+```
+npm i -D playwright
+npx playwright install chromium
+```
+
+## Test: `dev/tests`
+
+```
+node dev/tests/run_all.js
+```
+
+- Esegue 10 gruppi di test con Chromium, su telefono (Pixel 7) e su PC:
+  - funzioni principali;
+  - schede;
+  - aggiunta e modifica;
+  - gruppi e sottocategorie;
+  - sincronizzazione;
+  - backup;
+  - 750 azioni casuali.
+- Poi controlla che i file pubblicati non contengano dati personali. Le parole da cercare vanno in `dev/tests/privacy.local.txt` (una per riga): il file è escluso da git, quindi l'elenco resta solo sul tuo computer.
+- Ci mette circa 1 minuto. Alla fine scrive `TUTTO OK`, oppure quali test sono falliti e perché.
+- Per provare un'altra copia dell'app: `APP=/percorso/index.html node dev/tests/run_all.js`.
+- Ogni file `t_*.js` si può lanciare anche da solo.
+
+## Guida PDF: `dev/guide`
+
+```
+node dev/guide/shots.js
+node dev/guide/build.js
+```
+
+- `guida.md` è il testo della guida. Le regole di scrittura sono in cima al file.
+- `img/` contiene le schermate.
+- `shots.js` rifà dall'app le schermate che cambiano tra una versione e l'altra (per ora quelle del mutuo). Per aggiungerne altre, inserisci una scena nell'elenco `SCENES`.
+- `build.js` crea `guide/Guida_completa.pdf` con copertina e indice, e prende il numero di versione da `version.json`. Richiede `pdftotext` e `pdfinfo` (pacchetto poppler-utils).

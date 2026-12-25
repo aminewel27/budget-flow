@@ -1,0 +1,4 @@
+dev/guide/.build/
+dev/guide/_guida.html
+node_modules/
+dev/tests/privacy.local.txt

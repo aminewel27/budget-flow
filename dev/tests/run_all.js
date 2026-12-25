@@ -1,0 +1,31 @@
+// Esegue tutta la suite e controlla i risultati. Uso: node dev/tests/run_all.js   (APP=percorso/index.html per un'altra copia)
+// Tutti i test usano solo dati inventati. Alla fine controlla che nei file pubblicati non ci siano dati personali.
+const {execFileSync}=require('child_process'),fs=require('fs'),path=require('path');
+const ROOT=path.resolve(__dirname,'../..');
+const run=f=>{try{return{out:execFileSync('node',[path.join(__dirname,f)],{encoding:'utf8',timeout:600000,env:process.env}),code:0}}catch(e){return{out:(e.stdout||'')+(e.stderr||''),code:e.status||1}}};
+const amounts=s=>[...s.matchAll(/(\d{1,3}(?:\.\d{3})*,\d{2})[\s\u00a0\u202f]*€/g)].map(m=>m[1]);
+const T=[
+ ['t_funzioni.js','funzioni principali (mutuo, frasi, domande, backup, sync, ricorrenti)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_smoke.js','schede, aggiunta e modifica, ricarica (telefono e PC)',r=>/TUTTO OK/.test(r.out)&&!/\bFAIL|\bKO\b/.test(r.out)],
+ ['t_verifica.js','controlli del giudice 2026.12.64',r=>!/^FAIL/m.test(r.out)&&(r.out.match(/^OK/gm)||[]).length>=20],
+ ['t_bug64_casi.js','sottocategoria spostata: il gruppo di prima scende (4 casi)',r=>(r.out.match(/^### /gm)||[]).length===4&&!/dopo:.*✨Altre spese\d/.test(r.out)&&/errs \[\]/.test(r.out)],
+ ['t_bug64_periodo.js','barra toccata → Movimenti del periodo, avviso categorie',r=>{const L=r.out.split('\n').filter(l=>l.includes('| barra:'));return L.length===4&&L.every(l=>{const a=amounts(l);return a.length>=2&&a[0]===a[1]&&/bottone: true/.test(l)})&&/errs \[\]/.test(r.out)&&(r.out.match(/toast: Categoria tornata/g)||[]).length===2}],
+ ['t_sync_rinomina.js','rinomina mentre l\'altro dispositivo è offline',r=>{const m=r.out.match(/"barPerMe":([\d.]+),"groupSpentPerMe":([\d.]+).*"patchSu5Sync":0/);return!!m&&m[1]===m[2]}],
+ ['t_sync_ripristino.js','backup ripristinato e poi sincronizzato',r=>/"dopoSync":\[[^\]]*"Hobby"/.test(r.out)&&/"patchSu4":0/.test(r.out)],
+ ['t_monkey.js','250 azioni casuali × 3: barre = budget del gruppo',r=>{const L=r.out.match(/\{"catNonInElenco".*?\}/g)||[];return L.length>=2&&L.every(x=>/"barreVsBudgetGruppo":0/.test(x)&&/"errori":0/.test(x))}],
+ ['t_avvisi.js','etichette degli avvisi uguali alle barre',r=>/"avvisi":\[[^\]]*\(senza gruppo\)/.test(r.out)&&/\[\]\s*$/.test(r.out)],
+ ['t_nomi.js','nomi di categoria strani',r=>!/"__proto__"/.test(r.out)&&/\[\]\s*$/.test(r.out)],
+];
+let fail=0;const t0=Date.now();
+for(const[f,d,chk]of T){const s=Date.now(),r=run(f),ok=chk(r);if(!ok)fail++;
+  console.log(`${ok?'✓':'✗'} ${f.padEnd(22)} ${d}  (${((Date.now()-s)/1000).toFixed(0)} s)`);
+  if(!ok)console.log(r.out.split('\n').slice(-15).map(l=>'    '+l.slice(0,220)).join('\n'));}
+// dati personali: le parole da cercare stanno in dev/tests/privacy.local.txt (una per riga), file escluso da git,
+// oppure nella variabile PRIVACY_WORDS (separate da virgola). Così l'elenco non finisce mai nel repository.
+const LOCAL=path.join(__dirname,'privacy.local.txt');
+const BAN=(process.env.PRIVACY_WORDS?process.env.PRIVACY_WORDS.split(','):fs.existsSync(LOCAL)?fs.readFileSync(LOCAL,'utf8').split('\n'):[]).map(x=>x.trim()).filter(Boolean);
+const FILES=['index.html','app.js','README.md','version.json','dev/guide/guida.md'];
+if(!BAN.length)console.log('⚠ privacy                 elenco non configurato: crea dev/tests/privacy.local.txt (controllo saltato)');
+else{const hits=[];for(const f of FILES){const s=fs.readFileSync(path.join(ROOT,f),'utf8');BAN.forEach((k,n)=>{if(s.includes(k))hits.push(f+': parola n. '+(n+1))})}
+  console.log(`${hits.length?'✗':'✓'} privacy                 nessun dato personale nei file pubblicati (${BAN.length} parole)${hits.length?'  → '+hits.join(', '):''}`);if(hits.length)fail++}
+console.log(fail?`\nFALLITI: ${fail}`:`\nTUTTO OK (${T.length+1} gruppi di test, ${((Date.now()-t0)/1000).toFixed(0)} s)`);process.exit(fail?1:0);
