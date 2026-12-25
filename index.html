@@ -708,7 +708,7 @@ dialog::backdrop{background:rgba(8,10,20,.55);backdrop-filter:blur(4px)}
 }
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,90px);background:var(--text);color:var(--bg);
   padding:11px 18px;border-radius:14px;font-size:0.8438rem;font-weight:500;z-index:40;opacity:0;transition:.3s cubic-bezier(.2,.8,.2,1);
-  pointer-events:none;width:max-content;max-width:min(560px,calc(100vw - 32px));display:flex;align-items:center;gap:14px;box-shadow:0 12px 30px rgba(0,0,0,.3)}
+  pointer-events:none;width:max-content;max-width:min(560px,calc((100vw - 32px) / var(--zoom,1)));display:flex;align-items:center;gap:14px;box-shadow:0 12px 30px rgba(0,0,0,.3)}
 #toast.on{transform:translate(-50%,0);opacity:1}
 #toast.on.act{pointer-events:auto}
 #toast button{flex:none;padding:4px 12px;border-radius:9px;font-size:0.7812rem;color:var(--bg);background:transparent;border:1px solid color-mix(in srgb,var(--bg) 40%,transparent);box-shadow:none}
@@ -1092,7 +1092,7 @@ body.addOpen{overflow:hidden}
 #fab{display:none!important}
 .heInline{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin:0 0 12px;background:var(--surface-2);border-radius:12px;font-size:0.8438rem}
 .heInline input{width:18px;height:18px;flex:none;margin-top:1px}
-/* aggiunta: importo grande, griglia macrocategorie, sottocategorie, tastierino */
+/* aggiunta: importo grande, griglia gruppi, sottocategorie, tastierino */
 .qaBig{display:flex;justify-content:center;align-items:baseline;gap:6px;padding:6px 0 10px;cursor:text}
 .qaBig #aAmount{border:0;background:transparent;box-shadow:none;padding:0;text-align:right;font:800 46px/1.1 "Red Hat Display","Red Hat Text",system-ui,sans-serif;letter-spacing:-.02em;color:var(--text);min-width:1ch;max-width:78vw;outline:none}
 .qaBig #aAmount::placeholder{color:var(--text);opacity:.85}
@@ -1125,7 +1125,7 @@ html[data-theme="dark"] :is(.subPick,.recPick) button[aria-pressed="true"]{backg
 html[data-motion="off"] header.top,html[data-motion="off"] .tabs{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--bg)!important}
 .keypad{display:none;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 12px}
 .kpOn .keypad{display:grid}
-/* telefono (tastierino dell'app): macrocategorie e sottocategorie su una riga che scorre di lato, così importo e tastierino stanno nello schermo */
+/* telefono (tastierino dell'app): gruppi e sottocategorie su una riga che scorre di lato, così importo e tastierino stanno nello schermo */
 .kpOn .catPick{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:74px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:2px 0 6px;padding-bottom:2px}
 .kpOn .catPick::-webkit-scrollbar,.kpOn .subPick::-webkit-scrollbar{display:none}
 .kpOn .catPick button{padding:6px 2px}.kpOn .catPick button .av{width:34px;height:34px}
@@ -1252,6 +1252,24 @@ body.bgHide main,body.bgHide header{filter:blur(14px)}
 .lnTab td small{display:block;color:var(--muted);font-size:0.7188rem}.lnTab tr.paid td{color:var(--muted)}
 .lnTot{margin:12px 0 0;font-weight:650;font-size:0.875rem}
 #toast{z-index:70}
+
+/* grafici di Analisi richiudibili (scelta ricordata) e moduli di Piani dietro un tocco */
+.foldCard{position:relative}
+.foldCard>h3{padding-right:48px;cursor:pointer}
+.foldCard>.foldBtn{position:absolute;top:10px;right:10px;width:40px;height:40px;min-height:40px;padding:0;border-radius:12px;font-size:1rem;line-height:1}
+.foldCard.folded>*:not(h3):not(.foldBtn):not(.blkBar):not(.cardHead),.foldCard.folded>.cardHead>:not(h3){display:none}
+.foldCard.folded>h3,.foldCard.folded>.cardHead{margin-bottom:0}
+.foldCard>.cardHead{padding-right:48px}.foldCard>.cardHead>h3{cursor:pointer}
+@media (hover:none) and (pointer:coarse){.kbdRow{display:none}}
+body.arrange .foldBtn{display:none}
+@media (pointer:coarse){.foldCard>.foldBtn{width:44px;height:44px;min-height:44px;top:8px;right:8px}}
+details.howTo{margin:6px 0 10px}
+details.howTo>summary{cursor:pointer;color:var(--accent);font-weight:600;min-height:32px;display:flex;align-items:center}
+details.foldForm{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+details.foldForm>summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:12px;background:var(--elev);font-weight:600}
+details.foldForm>summary::-webkit-details-marker{display:none}
+details.foldForm[open]>summary{margin-bottom:10px}
+.subNote{margin:4px 0 8px}
 </style>
 <style id="userStyle"></style>
 </head>
@@ -1425,7 +1443,7 @@ body.bgHide main,body.bgHide header{filter:blur(14px)}
     <div class="qaBig" id="qaBig"><input id="aAmount" inputmode="decimal" placeholder="0" class="num" aria-label="Importo in euro" autocomplete="off"><span class="qaCur" aria-hidden="true">€</span></div>
     <div class="recPick" id="recPick" role="group" aria-label="Usate di recente" hidden></div>
     <div class="recPick incSug" id="incSug" role="group" aria-label="Entrate frequenti: un tocco compila descrizione e importo" hidden></div>
-    <div class="catPick" id="catPick" role="group" aria-label="Macrocategoria"></div>
+    <div class="catPick" id="catPick" role="group" aria-label="Gruppo"></div>
     <div class="subPick" id="subPick" role="group" aria-label="Sottocategoria" hidden></div>
     <div class="keypad" id="keypad" role="group" aria-label="Tastierino numerico"><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="," aria-label="Virgola">,</button><button type="button" data-k="0">0</button><button type="button" data-k="⌫" aria-label="Cancella una cifra">⌫</button></div>
     <div class="formGrid">
@@ -1584,7 +1602,7 @@ body.bgHide main,body.bgHide header{filter:blur(14px)}
       <div class="seg" id="gPeriod" role="group" aria-label="Periodo dei grafici">
         <button data-p="m" class="on" aria-pressed="true">Mese</button><button data-p="y" aria-pressed="false">Anno</button><button data-p="12" aria-pressed="false">12 mesi</button>
       </div>
-      <div class="seg" id="gMode" role="group" aria-label="Raggruppa per" hidden><button data-gm="macro">Macrocategorie</button><button data-gm="detail">Dettaglio</button></div>
+      <div class="seg" id="gMode" role="group" aria-label="Raggruppa per" hidden><button data-gm="macro">Gruppi</button><button data-gm="detail">Dettaglio</button></div>
     </div>
     <div class="gKpis" id="gKpis"></div>
   </div>
@@ -1595,42 +1613,42 @@ body.bgHide main,body.bgHide header{filter:blur(14px)}
     <div class="gsBars" id="gStoryBars"></div>
   </div>
   <div class="grid2">
-    <div class="card">
+    <div class="card" data-fold="donut">
       <h3>Ripartizione delle spese</h3>
       <div class="donutWrap"><div id="gDonut" class="gch donut"></div><div id="gDonutLeg" class="gLeg"></div></div>
     </div>
-    <div class="card">
+    <div class="card" data-fold="cum">
       <h3 id="gCumTitle">Spesa accumulata</h3>
       <div id="gCum" class="gch"></div>
       <div class="legend" id="gCumLeg"></div>
     </div>
   </div>
-  <div class="card">
+  <div class="card" data-fold="io">
     <h3 id="gIOTitle">Entrate e spese per mese</h3>
     <div id="gIO" class="gch"></div>
     <div class="legend"><span><i style="background:var(--pos)"></i>Entrate</span><span><i style="background:var(--accent)"></i>Spese</span></div>
     <div class="legend gAvgLeg" id="gIOAvg" hidden></div>
   </div>
   <div class="grid2">
-    <div class="card">
+    <div class="card" data-fold="save">
       <h3>Quanto hai risparmiato</h3>
       <div id="gSave" class="gch"></div>
       <div class="legend"><span><i style="background:var(--pos)"></i>Risparmio</span><span><i style="background:var(--neg)"></i>Speso più delle entrate</span></div>
       <div class="legend gAvgLeg" id="gSaveAvg" hidden></div>
     </div>
-    <div class="card">
+    <div class="card" data-fold="week">
       <h3>Spesa media per giorno della settimana</h3>
       <div id="gWeek" class="gch"></div>
     </div>
   </div>
-  <div class="card">
+  <div class="card" data-fold="stack">
     <h3>Categorie mese per mese</h3>
     <div id="gStack" class="gch"></div>
     <div class="legend" id="gStackLeg"></div>
     <div class="legend gAvgLeg" id="gStackAvg" hidden></div>
   </div>
-  <p class="muted" style="margin:4px 4px 0;font-size:12.5px">Tocca o passa sopra un grafico per vedere gli importi. Tocca un mese per aprirlo nella Home.</p>
-  <div class="card" id="storeCard">
+  <p class="muted" style="margin:4px 4px 0;font-size:12.5px">Tocca o passa sopra un grafico per vedere gli importi. Tocca un mese per aprirlo nella Home. Con <b>▾ / ▴</b> apri o chiudi un grafico: l'app ricorda la scelta.</p>
+  <div class="card" id="storeCard" data-fold="shops">
     <div class="cardHead"><h3>Dove spendi: statistiche per negozio</h3><span class="muted">nel periodo scelto · tocca per vedere le spese</span></div>
     <div id="storeList" class="storeList"></div>
     <button class="small ghost" id="storeMore" hidden></button>
@@ -1650,28 +1668,29 @@ body.bgHide main,body.bgHide header{filter:blur(14px)}
   <div class="card budEdit">
     <div class="cardHead"><h3>Categorie e budget mensili</h3><span class="muted">Speso a <b id="budMonth"></b></span></div>
     <div class="orgPromo" id="orgPromo" hidden>
-      <span>🗂️ <b>Organizza in macrocategorie</b>: Mutuo, Spesa, Trasporto, Bollette, Cena fuori, Salute… ognuna con le sue sottocategorie e il suo budget. Prima di applicare vedi l'anteprima.</span>
+      <span>🗂️ <b>Organizza in gruppi</b>: Mutuo, Spesa, Trasporto, Bollette, Cena fuori, Salute… ognuno con le sue sottocategorie e il suo budget. Prima di applicare vedi l'anteprima.</span>
       <button class="primary small" id="orgOpen">Organizza</button>
     </div>
-    <p class="muted">Le spese sono divise in <b>macrocategorie</b> (es. Trasporto) e <b>sottocategorie</b> (es. Carburante). Ogni macrocategoria può avere un budget mensile, e anche ogni sottocategoria se vuoi (vuoto = nessun limite): quando aggiungi una spesa ti avviso all'80% e al superamento. Tocca un'icona per cambiarne nome, simbolo e colore; dall'icona di una sottocategoria puoi anche spostarla in un'altra macrocategoria.</p>
+    <details class="howTo"><summary>Come funziona?</summary><p class="muted">Le spese sono divise in <b>gruppi</b> (es. Trasporto) e <b>sottocategorie</b> (es. Carburante). Ogni gruppo può avere un budget mensile, e anche ogni sottocategoria se vuoi (vuoto = nessun limite): quando aggiungi una spesa ti avviso all'80% e al superamento. Tocca un'icona per cambiarne nome, simbolo e colore; dall'icona di una sottocategoria puoi anche spostarla in un altro gruppo.</p></details>
     <div class="addCat">
       <input id="newCat" placeholder="Nuova categoria, es. Affitto" maxlength="40" autocomplete="off" aria-label="Nome della nuova categoria">
-      <select id="newCatGroup" aria-label="In quale macrocategoria" hidden></select>
+      <select id="newCatGroup" aria-label="In quale gruppo" hidden></select>
       <button class="primary" id="btnNewCat">Aggiungi</button>
     </div>
-    <div class="row grpTools" id="grpTools" hidden><button class="small" id="btnNewGroup">＋ Nuova macrocategoria</button><button class="small ghost" id="btnExpandAll">Apri / chiudi tutte</button></div>
+    <div class="row grpTools" id="grpTools" hidden><button class="small" id="btnNewGroup">＋ Nuovo gruppo</button><button class="small ghost" id="btnExpandAll">Apri / chiudi tutti</button></div>
     <div id="budgetList"></div>
   </div>
   <div class="card" id="goalsCard">
     <div class="cardHead"><h3>Obiettivi di risparmio</h3><button class="primary small" id="btnNewGoal">＋ Nuovo obiettivo</button></div>
-    <p class="muted">Metti da parte soldi per qualcosa: una vacanza, l'auto, un fondo per le emergenze. Ogni volta che risparmi premi <b>Versa</b>; l'app ti dice quanto manca e quanto mettere da parte ogni mese.</p>
+    <details class="howTo"><summary>Come funziona?</summary><p class="muted">Metti da parte soldi per qualcosa: una vacanza, l'auto, un fondo per le emergenze. Ogni volta che risparmi premi <b>Versa</b>; l'app ti dice quanto manca e quanto mettere da parte ogni mese.</p></details>
     <div id="goalList"></div>
   </div>
   <div class="card">
     <h3>Spese ricorrenti</h3>
-    <p class="muted">Mutuo, affitto, bollette, abbonamenti: vengono registrati da soli ogni mese nel giorno indicato (nei mesi più corti, l'ultimo giorno). Puoi modificare o eliminare ogni singola spesa generata come le altre.</p>
+    <details class="howTo"><summary>Come funziona?</summary><p class="muted">Mutuo, affitto, bollette, abbonamenti: vengono registrati da soli ogni mese nel giorno indicato (nei mesi più corti, l'ultimo giorno). Puoi modificare o eliminare ogni singola spesa generata come le altre.</p></details>
     <div id="recList" class="list"></div>
-    <h3 style="margin-top:18px" id="recFormTitle">Nuova spesa ricorrente</h3>
+    <details class="foldForm" id="recForm"><summary id="recSum">＋ Nuova spesa ricorrente</summary>
+    <h3 style="margin-top:4px" id="recFormTitle">Nuova spesa ricorrente</h3>
     <div class="formGrid">
       <label class="f">Importo €<input id="rAmount" inputmode="decimal" class="num" autocomplete="off" placeholder="es. 650"></label>
       <label class="f">Giorno del mese<input id="rDay" type="number" min="1" max="31" inputmode="numeric" placeholder="1–31"></label>
@@ -1684,6 +1703,7 @@ body.bgHide main,body.bgHide header{filter:blur(14px)}
       <button id="rCancel" hidden>Annulla modifica</button>
       <button class="primary" id="rSave">Aggiungi ricorrente</button>
     </div>
+    </details>
   </div>
 </section>
 
@@ -1746,23 +1766,92 @@ body.bgHide main,body.bgHide header{filter:blur(14px)}
 <!-- ================= DATI ================= -->
 <section id="dati" class="tab">
   <nav class="jump" aria-label="Vai a una sezione">
-    <button class="small" data-jump="aiCard">✨ AI</button><button class="small" data-jump="docCard">📁 Documenti</button><button class="small" data-jump="backupCard">💾 Backup</button><button class="small" data-jump="syncCard">🔄 Sincronizzazione</button>
-    <button class="small" data-jump="accManage">🏦 Conti</button><button class="small" data-jump="impCard">📥 Banca</button>
-    <button class="small" data-jump="lookCard">🎨 Aspetto</button><button class="small" data-jump="secCard">🔒 Sicurezza e profili</button>
-    <button class="small" data-jump="storageCard">📦 Spazio</button><button class="small" data-jump="verCard">ℹ️ Versione e guida</button>
+    <button class="small" data-jump="backupCard">💾 Backup</button><button class="small" data-jump="syncCard">🔄 Più dispositivi</button><button class="small" data-jump="secCard">🔒 Sicurezza e profili</button>
+    <button class="small" data-jump="accManage">🏦 Conti</button><button class="small" data-jump="impCard">📥 Banca</button><button class="small" data-jump="docCard">📁 Documenti</button>
+    <button class="small" data-jump="lookCard">🎨 Aspetto e testo</button><button class="small" data-jump="storageCard">📦 Spazio</button><button class="small" data-jump="verCard">ℹ️ Versione e guida</button><button class="small" data-jump="aiCard">✨ AI</button>
   </nav>
-  <div class="card" id="aiCard">
-    <div class="aiHead"><span class="chip" style="--c:#8B5CF6" aria-hidden="true">✨</span><div><h3>Intelligenza artificiale (facoltativa)</h3><p class="muted" id="aiState"></p></div></div>
-    <label class="f chk aiSwitch"><input type="checkbox" id="aiToggle"> <span>Usa l'AI su questo dispositivo</span></label>
-    <ul class="muted aiList">
-      <li><b>Scontrini</b>: lettura in due passaggi più precisa, negozio riconosciuto, articoli con la somma controllata, contanti meno resto e metodo di pagamento.</li>
-      <li><b>Cedolini / buste paga</b>: leggo netto, lordo, trattenute e mese (PDF, anche scansionati, o foto) e ti propongo lo stipendio del mese.</li>
-      <li><b>Gratis e privata</b>: tutto avviene sul tuo telefono o computer (Android, Windows, Mac). Nessun dato viene inviato; si scarica solo il motore di lettura, una volta.</li>
-    </ul>
-    <p class="muted" id="aiEngine"></p>
-    <p class="muted" id="aiLlm" hidden>🧠 Questo browser ha anche un modello AI integrato: lo uso solo per completare un dato mancante, e solo se quel dato compare davvero nel documento.</p>
-    <div class="row"><button class="small" id="aiPrefetch">⬇ Scarica ora il motore (per usarla offline)</button><button class="small" id="aiPs">📄 Leggi un cedolino</button></div>
-    <p class="muted aiFoot">Spenta, l'app funziona come prima e la lettura di base degli scontrini resta disponibile. Accendila solo quando serve, anche dal pulsante <b>✨ AI</b> nell'Aggiunta rapida, oppure usa “Leggi meglio con l'AI” su un singolo scontrino.</p>
+  <div class="card" id="backupCard">
+    <h3>Backup e ripristino</h3>
+    <p class="muted">Scarica regolarmente il file di backup. Quello <b>completo</b> include anche foto e cedolini; quello <b>leggero</b> contiene tutti i dati ma non le foto degli scontrini, ed è molto più piccolo.</p>
+    <div class="row">
+      <button class="primary" id="btnJson2">Backup completo</button>
+      <button id="btnJsonLight">Backup leggero (senza foto)</button>
+      <button id="btnImport2">Importa backup</button>
+    </div>
+    <div class="abBox" id="abBox">
+      <h4>Backup automatico in una cartella</h4>
+      <p class="muted" id="abInfo"></p>
+      <div class="row" id="abBtns">
+        <button class="primary" id="abPick">Scegli la cartella</button>
+        <select id="abFreq" aria-label="Ogni quanto" style="width:auto"><option value="d">Ogni giorno</option><option value="w" selected>Ogni settimana</option></select>
+        <button id="abNow" hidden>Fai il backup adesso</button>
+        <button class="danger" id="abOff" hidden>Disattiva</button>
+      </div>
+    </div>
+  </div>
+  <div class="card" id="syncCard">
+    <h3>Usa su più dispositivi (telefono ↔ PC)</h3>
+    <p class="muted small">Sincronizzazione cifrata: le stesse spese su telefono, tablet e computer.</p>
+    <div id="syncOff">
+      <p class="muted">I dati vengono salvati in un <b>Gist segreto</b> del tuo account GitHub (gratuito), <b>cifrati con una passphrase</b> prima di lasciare il dispositivo: né GitHub né altri possono leggerli. Ripeti la stessa procedura su ogni dispositivo, con lo stesso token e la stessa passphrase.</p>
+      <ol class="steps">
+        <li>Accedi a GitHub (o crea un account gratuito).</li>
+        <li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Budget%20Flow" target="_blank" rel="noopener">Crea un token</a> con il solo permesso <b>gist</b> e scadenza <b>No expiration</b> (o lunga), poi copialo.</li>
+        <li>Incollalo qui sotto, scegli una passphrase (almeno 8 caratteri) e premi <b>Collega</b>.</li>
+      </ol>
+      <div class="formGrid">
+        <input id="syncToken" type="password" placeholder="Token GitHub (ghp_…)" autocomplete="off" aria-label="Token GitHub">
+        <input id="syncPass" type="password" placeholder="Passphrase di cifratura" autocomplete="new-password" aria-label="Passphrase di cifratura">
+      </div>
+      <p class="muted" style="margin-top:10px">⚠ Se dimentichi la passphrase i dati nel cloud non sono recuperabili (restano però sui tuoi dispositivi e nei backup).</p>
+      <div class="sheetBtns"><button class="primary" id="btnConnect">Collega</button></div>
+    </div>
+    <div id="syncOn" hidden>
+      <p id="syncInfo" class="num"></p>
+      <div class="row">
+        <button class="primary" id="btnSyncNow">⟳ Sincronizza ora</button>
+        <button id="btnLinkDev">Collega un altro dispositivo</button>
+        <button id="btnDisconnect">Scollega questo dispositivo</button>
+      </div>
+      <p class="muted" style="margin:12px 0 0">La sincronizzazione è automatica: le modifiche partono pochi secondi dopo averle fatte e gli altri dispositivi le ricevono entro circa 20 secondi mentre l'app è aperta (subito quando la riapri). Senza connessione le modifiche restano salvate sul dispositivo e partono da sole appena torna la rete.</p>
+    </div>
+  </div>
+  <div class="card" id="secCard">
+    <h3>Sicurezza: blocco dell'app</h3>
+    <p class="muted">Chiedi un PIN (o l'impronta / Face ID) ogni volta che apri Budget Flow su questo dispositivo, così chi prende in mano il telefono o il PC non vede le tue spese. Il PIN è uno schermo di riservatezza: non cifra i dati salvati sul dispositivo, quindi tieni bloccato anche il telefono.</p>
+    <div id="lockOffBox"><button class="primary" id="lockSet">Attiva il blocco con PIN</button></div>
+    <div id="lockOnBox" hidden>
+      <p class="okLine">✓ Blocco attivo su questo dispositivo</p>
+      <div class="formGrid">
+        <label class="f">Blocca dopo<select id="lockTimeout"><option value="0">Subito, appena esci dall'app</option><option value="1">1 minuto</option><option value="5">5 minuti</option><option value="15">15 minuti</option><option value="60">1 ora</option></select></label>
+        <label class="f chk" id="lockBioWrap"><input type="checkbox" id="lockBio"> <span>Sblocca con impronta / Face ID</span></label>
+      </div>
+      <p class="muted" id="lockBioNote" style="font-size:12.5px"></p>
+      <div class="row"><button id="lockNow">Blocca adesso</button><button id="lockChange">Cambia PIN</button><button class="danger" id="lockOffBtn">Disattiva il blocco</button></div>
+    </div>
+    <h3 style="margin-top:22px">Importi nascosti</h3>
+    <p class="muted">Il pulsante con l'occhio in alto nasconde tutti gli importi con un tocco: comodo quando mostri l'app a qualcuno. Le esportazioni (Excel, calendario) restano complete.</p>
+    <label class="f chk"><input type="checkbox" id="privStart"> <span>Apri l'app sempre con gli importi nascosti</span></label>
+    <h3 style="margin-top:22px">Profili</h3>
+    <p class="muted">Se più persone usano questo dispositivo, ognuna può avere il suo profilo: spese, sincronizzazione, aspetto e PIN restano separati. Imposta un PIN su ogni profilo che vuoi tenere privato.</p>
+    <div id="profList" class="list"></div>
+    <div class="row" style="margin-top:10px"><button class="primary" id="profNew">＋ Nuovo profilo</button><button id="profRen">Rinomina questo profilo</button><button class="danger" id="profDel">Elimina questo profilo</button></div>
+  </div>
+  <div class="card" id="accManage">
+    <div class="cardHead"><h3>Conti, contanti e debiti</h3></div>
+    <p class="muted">Crea i tuoi conti (es. Conto corrente, Carta, Contanti) per sapere quanto hai su ciascuno: quando aggiungi una spesa scegli con cosa hai pagato. Con “Sposta soldi” registri prelievi e giroconti. I debiti e crediti con altre persone compaiono nella Home in “Chi deve a chi”.</p>
+    <div id="accManageList"></div>
+    <div class="row" style="gap:8px;margin-top:10px"><button class="primary small" id="accNewBtn">＋ Nuovo conto</button><button class="small" id="accMoveBtn2">⇄ Sposta soldi</button><button class="small" id="debtAddBtn2">👥 Debito o credito</button></div>
+    <div id="trfList"></div>
+  </div>
+  <div class="card" id="impCard">
+    <div class="xlsHead"><span class="chip" style="--c:var(--accent-2)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3"/></svg></span><div><h3>Importa dalla banca o dal tuo Excel</h3>
+      <p class="muted">Carica la <b>lista movimenti</b> dell'home banking (<b>Excel</b> o <b>CSV</b>) oppure <b>il tuo foglio Excel delle spese</b>, anche fatto a mano: un foglio per mese con i giorni in colonna, oppure un elenco con data, descrizione, importo e categoria. L'app riconosce da sola il formato, legge anche le note delle celle e salta quello che hai già inserito. <b>Se ha un dubbio te lo chiede</b> e la prossima volta ricorda la risposta.</p></div></div>
+    <div class="row">
+      <button class="primary" id="btnBank"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M5 21h14"/></svg>Scegli il file</button>
+      <span class="muted" style="font-size:12.5px">o trascinalo qui · Intesa, UniCredit, Poste, BPER, Fineco, N26, Revolut, Hype e altre</span>
+    </div>
+    <input type="file" id="impFile" accept=".csv,.xlsx,.xls,.txt,.tsv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
   </div>
   <div class="card" id="docCard">
     <div class="cardHead"><h3>📁 Archivio documenti</h3><span class="muted" id="docCount"></span></div>
@@ -1789,43 +1878,6 @@ body.bgHide main,body.bgHide header{filter:blur(14px)}
       <button id="btnCsv">Esporta CSV</button>
     </div>
   </div>
-  <div class="card" id="accManage">
-    <div class="cardHead"><h3>Conti, contanti e debiti</h3></div>
-    <p class="muted">Crea i tuoi conti (es. Conto corrente, Carta, Contanti) per sapere quanto hai su ciascuno: quando aggiungi una spesa scegli con cosa hai pagato. Con “Sposta soldi” registri prelievi e giroconti. I debiti e crediti con altre persone compaiono nella Home in “Chi deve a chi”.</p>
-    <div id="accManageList"></div>
-    <div class="row" style="gap:8px;margin-top:10px"><button class="primary small" id="accNewBtn">＋ Nuovo conto</button><button class="small" id="accMoveBtn2">⇄ Sposta soldi</button><button class="small" id="debtAddBtn2">👥 Debito o credito</button></div>
-    <div id="trfList"></div>
-  </div>
-  <div class="card" id="impCard">
-    <div class="xlsHead"><span class="chip" style="--c:var(--accent-2)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3"/></svg></span><div><h3>Importa dalla banca o dal tuo Excel</h3>
-      <p class="muted">Carica la <b>lista movimenti</b> dell'home banking (<b>Excel</b> o <b>CSV</b>) oppure <b>il tuo foglio Excel delle spese</b>, anche fatto a mano: un foglio per mese con i giorni in colonna, oppure un elenco con data, descrizione, importo e categoria. L'app riconosce da sola il formato, legge anche le note delle celle e salta quello che hai già inserito. <b>Se ha un dubbio te lo chiede</b> e la prossima volta ricorda la risposta.</p></div></div>
-    <div class="row">
-      <button class="primary" id="btnBank"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M5 21h14"/></svg>Scegli il file</button>
-      <span class="muted" style="font-size:12.5px">o trascinalo qui · Intesa, UniCredit, Poste, BPER, Fineco, N26, Revolut, Hype e altre</span>
-    </div>
-    <input type="file" id="impFile" accept=".csv,.xlsx,.xls,.txt,.tsv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
-  </div>
-  <div class="card" id="secCard">
-    <h3>Sicurezza: blocco dell'app</h3>
-    <p class="muted">Chiedi un PIN (o l'impronta / Face ID) ogni volta che apri Budget Flow su questo dispositivo, così chi prende in mano il telefono o il PC non vede le tue spese. Il PIN è uno schermo di riservatezza: non cifra i dati salvati sul dispositivo, quindi tieni bloccato anche il telefono.</p>
-    <div id="lockOffBox"><button class="primary" id="lockSet">Attiva il blocco con PIN</button></div>
-    <div id="lockOnBox" hidden>
-      <p class="okLine">✓ Blocco attivo su questo dispositivo</p>
-      <div class="formGrid">
-        <label class="f">Blocca dopo<select id="lockTimeout"><option value="0">Subito, appena esci dall'app</option><option value="1">1 minuto</option><option value="5">5 minuti</option><option value="15">15 minuti</option><option value="60">1 ora</option></select></label>
-        <label class="f chk" id="lockBioWrap"><input type="checkbox" id="lockBio"> <span>Sblocca con impronta / Face ID</span></label>
-      </div>
-      <p class="muted" id="lockBioNote" style="font-size:12.5px"></p>
-      <div class="row"><button id="lockNow">Blocca adesso</button><button id="lockChange">Cambia PIN</button><button class="danger" id="lockOffBtn">Disattiva il blocco</button></div>
-    </div>
-    <h3 style="margin-top:22px">Importi nascosti</h3>
-    <p class="muted">Il pulsante con l'occhio in alto nasconde tutti gli importi con un tocco: comodo quando mostri l'app a qualcuno. Le esportazioni (Excel, calendario) restano complete.</p>
-    <label class="f chk"><input type="checkbox" id="privStart"> <span>Apri l'app sempre con gli importi nascosti</span></label>
-    <h3 style="margin-top:22px">Profili</h3>
-    <p class="muted">Se più persone usano questo dispositivo, ognuna può avere il suo profilo: spese, sincronizzazione, aspetto e PIN restano separati. Imposta un PIN su ogni profilo che vuoi tenere privato.</p>
-    <div id="profList" class="list"></div>
-    <div class="row" style="margin-top:10px"><button class="primary" id="profNew">＋ Nuovo profilo</button><button id="profRen">Rinomina questo profilo</button><button class="danger" id="profDel">Elimina questo profilo</button></div>
-  </div>
   <div class="card" id="remCard">
     <div class="cardHead"><h3>Promemoria serale</h3></div>
     <div class="setRow"><div class="setLbl"><b>Ricordami di segnare le spese</b><span class="muted">Solo nei giorni in cui non hai segnato niente · solo questo dispositivo</span></div>
@@ -1837,6 +1889,11 @@ body.bgHide main,body.bgHide header{filter:blur(14px)}
   <div class="card" id="lookCard">
     <div class="cardHead"><h3>Aspetto</h3><button class="small ghost" id="lookReset">Ripristina predefinito</button></div>
     <p class="muted" style="margin:0 0 6px">Personalizza colori, logo, caratteri e la Home. Le modifiche si vedono subito.</p>
+    <h4 class="lookSec">Leggibilità</h4>
+    <div class="setRow"><div class="setLbl"><b>Dimensione del testo</b><span class="muted">Solo questo dispositivo</span></div>
+      <div class="seg wrap" data-opt="scale" data-scope="local"><button data-v="0.92">Piccolo</button><button data-v="1">Normale</button><button data-v="1.1">Grande</button><button data-v="1.22">Molto grande</button></div></div>
+    <div class="setRow"><div class="setLbl"><b>Tema</b><span class="muted">Solo questo dispositivo</span></div>
+      <div class="seg wrap" data-opt="theme" data-scope="local"><button data-v="auto">Automatico</button><button data-v="light">Chiaro</button><button data-v="dark">Scuro</button><button data-v="black">Nero</button></div></div>
     <div class="setRow"><div class="setLbl"><b>Sposta o nascondi i riquadri</b><span class="muted">Scegli la scheda, poi trascina le maniglie o usa le frecce · solo questo dispositivo</span></div>
       <div class="seg wrap" id="arrPick"><button type="button" data-arr-tab="dash">Home</button><button type="button" data-arr-tab="graf">Analisi</button><button type="button" data-arr-tab="budget">Piani</button><button type="button" data-arr-tab="dati">Impostazioni</button></div></div>
     <h4 class="lookSec">Stili pronti</h4>
@@ -1847,8 +1904,6 @@ body.bgHide main,body.bgHide header{filter:blur(14px)}
     <div class="setRow"><div class="setLbl"><b>Nome in alto</b><span class="muted">Su tutti i tuoi dispositivi</span></div>
       <div class="nameEdit"><input id="titleIn" maxlength="24" placeholder="Budget Flow" aria-label="Nome dell'app"><input id="subIn" maxlength="40" placeholder="Le tue finanze, semplici" aria-label="Sottotitolo"></div></div>
     <h4 class="lookSec">Colori</h4>
-    <div class="setRow"><div class="setLbl"><b>Tema</b><span class="muted">Solo questo dispositivo</span></div>
-      <div class="seg wrap" data-opt="theme" data-scope="local"><button data-v="auto">Automatico</button><button data-v="light">Chiaro</button><button data-v="dark">Scuro</button><button data-v="black">Nero</button></div></div>
     <div class="setRow"><div class="setLbl"><b>Colore principale</b><span class="muted">Su tutti i tuoi dispositivi</span></div>
       <div class="swatches" id="accentSw"></div></div>
     <div class="setRow"><div class="setLbl"><b>Secondo colore della sfumatura</b><span class="muted">Su tutti i tuoi dispositivi</span></div>
@@ -1866,8 +1921,6 @@ body.bgHide main,body.bgHide header{filter:blur(14px)}
       <div class="seg" data-opt="radius" data-scope="sync"><button data-v="s">Squadrati</button><button data-v="m">Medi</button><button data-v="l">Arrotondati</button></div></div>
     <div class="setRow"><div class="setLbl"><b>Icone delle categorie</b><span class="muted">Su tutti i tuoi dispositivi</span></div>
       <div class="seg" data-opt="icons" data-scope="sync"><button data-v="emoji">Simboli</button><button data-v="initial">Iniziali</button></div></div>
-    <div class="setRow"><div class="setLbl"><b>Dimensione del testo</b><span class="muted">Solo questo dispositivo</span></div>
-      <div class="seg wrap" data-opt="scale" data-scope="local"><button data-v="0.92">Piccolo</button><button data-v="1">Normale</button><button data-v="1.1">Grande</button><button data-v="1.22">Molto grande</button></div></div>
     <div class="setRow"><div class="setLbl"><b>Densità</b><span class="muted">Solo questo dispositivo</span></div>
       <div class="seg" data-opt="density" data-scope="local"><button data-v="comfort">Comoda</button><button data-v="compact">Compatta</button></div></div>
     <div class="setRow"><div class="setLbl"><b>Animazioni</b><span class="muted">Solo questo dispositivo</span></div>
@@ -1875,37 +1928,13 @@ body.bgHide main,body.bgHide header{filter:blur(14px)}
     <h4 class="lookSec">Interfaccia</h4>
     <div class="setRow"><div class="setLbl"><b>Barra delle schede (telefono)</b><span class="muted">Solo questo dispositivo</span></div>
       <div class="seg" data-opt="nav" data-scope="local"><button data-v="labels">Icone e nomi</button><button data-v="icons">Solo icone</button></div></div>
+    <div class="setRow kbdRow"><div class="setLbl"><b>Scorciatoie da tastiera (computer)</b><span class="muted">Solo questo dispositivo · <b>N</b> nuova spesa · <b>/</b> cerca · <b>← →</b> mese · <b>1–5</b> schede · <b>?</b> elenco</span></div>
+      <div class="seg" data-opt="keys" data-scope="local"><button data-v="on">Sì</button><button data-v="off">No</button></div></div>
     <div class="setRow"><div class="setLbl"><b>Scheda all'apertura</b><span class="muted">Solo questo dispositivo</span></div>
       <select id="startTab" style="width:auto;min-width:160px" aria-label="Scheda all'apertura"></select></div>
     <div class="setRow col"><div class="setLbl"><b>Home: cosa vedere e in che ordine</b><span class="muted">Solo questo dispositivo · in ogni scheda puoi anche usare il pulsante <b>✥</b> in alto e trascinare i riquadri</span></div>
       <button class="small" id="homeEdit2" style="justify-self:start">✎ Apri “Personalizza la Home”</button><div class="dashParts" id="dashParts"></div></div>
     <p class="muted" style="margin:12px 0 0">Per cambiare colore e simbolo di una singola categoria, tocca la sua icona nella scheda <b>Budget</b>.</p>
-  </div>
-  <div class="card" id="syncCard">
-    <h3>Sincronizzazione telefono ↔ PC</h3>
-    <div id="syncOff">
-      <p class="muted">I dati vengono salvati in un <b>Gist segreto</b> del tuo account GitHub (gratuito), <b>cifrati con una passphrase</b> prima di lasciare il dispositivo: né GitHub né altri possono leggerli. Ripeti la stessa procedura su ogni dispositivo, con lo stesso token e la stessa passphrase.</p>
-      <ol class="steps">
-        <li>Accedi a GitHub (o crea un account gratuito).</li>
-        <li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Budget%20Flow" target="_blank" rel="noopener">Crea un token</a> con il solo permesso <b>gist</b> e scadenza <b>No expiration</b> (o lunga), poi copialo.</li>
-        <li>Incollalo qui sotto, scegli una passphrase (almeno 8 caratteri) e premi <b>Collega</b>.</li>
-      </ol>
-      <div class="formGrid">
-        <input id="syncToken" type="password" placeholder="Token GitHub (ghp_…)" autocomplete="off" aria-label="Token GitHub">
-        <input id="syncPass" type="password" placeholder="Passphrase di cifratura" autocomplete="new-password" aria-label="Passphrase di cifratura">
-      </div>
-      <p class="muted" style="margin-top:10px">⚠ Se dimentichi la passphrase i dati nel cloud non sono recuperabili (restano però sui tuoi dispositivi e nei backup).</p>
-      <div class="sheetBtns"><button class="primary" id="btnConnect">Collega</button></div>
-    </div>
-    <div id="syncOn" hidden>
-      <p id="syncInfo" class="num"></p>
-      <div class="row">
-        <button class="primary" id="btnSyncNow">⟳ Sincronizza ora</button>
-        <button id="btnLinkDev">Collega un altro dispositivo</button>
-        <button id="btnDisconnect">Scollega questo dispositivo</button>
-      </div>
-      <p class="muted" style="margin:12px 0 0">La sincronizzazione è automatica: le modifiche partono pochi secondi dopo averle fatte e gli altri dispositivi le ricevono entro circa 20 secondi mentre l'app è aperta (subito quando la riapri). Senza connessione le modifiche restano salvate sul dispositivo e partono da sole appena torna la rete.</p>
-    </div>
   </div>
   <div class="card">
     <h3>App su telefono e computer</h3>
@@ -1923,38 +1952,10 @@ body.bgHide main,body.bgHide header{filter:blur(14px)}
     <div class="setRow"><div class="setLbl"><b>Libera spazio su questo dispositivo</b><span class="muted" id="freeHint"></span></div>
       <div class="row"><select id="freeAge" style="width:auto;min-width:150px" aria-label="Foto più vecchie di"><option value="3">più vecchie di 3 mesi</option><option value="6" selected>più vecchie di 6 mesi</option><option value="12">più vecchie di 1 anno</option><option value="24">più vecchie di 2 anni</option></select><button id="btnFree">Libera spazio</button></div></div>
   </div>
-  <div class="card" id="backupCard">
-    <h3>Backup e ripristino</h3>
-    <p class="muted">Scarica regolarmente il file di backup. Quello <b>completo</b> include anche foto e cedolini; quello <b>leggero</b> contiene tutti i dati ma non le foto degli scontrini, ed è molto più piccolo.</p>
-    <div class="row">
-      <button class="primary" id="btnJson2">Backup completo</button>
-      <button id="btnJsonLight">Backup leggero (senza foto)</button>
-      <button id="btnImport2">Importa backup</button>
-    </div>
-    <div class="abBox" id="abBox">
-      <h4>Backup automatico in una cartella</h4>
-      <p class="muted" id="abInfo"></p>
-      <div class="row" id="abBtns">
-        <button class="primary" id="abPick">Scegli la cartella</button>
-        <select id="abFreq" aria-label="Ogni quanto" style="width:auto"><option value="d">Ogni giorno</option><option value="w" selected>Ogni settimana</option></select>
-        <button id="abNow" hidden>Fai il backup adesso</button>
-        <button class="danger" id="abOff" hidden>Disattiva</button>
-      </div>
-    </div>
-  </div>
   <div class="card">
     <h3>Controllo importi sospetti</h3>
     <p class="muted">Le versioni precedenti, modificando una spesa con decimali (es. 12.50), potevano salvarla moltiplicata per 100 (1250). Qui trovi gli importi molto più alti del solito per la loro categoria: correggili con "÷100" o conferma che sono giusti.</p>
     <div id="suspects" class="list"></div>
-  </div>
-  <div class="card">
-    <h3>Zona pericolosa</h3>
-    <div class="row">
-      <button class="danger" id="btnReset">Riparti dai dati di esempio</button>
-      <button class="danger" id="btnWipe">Svuota tutto</button>
-      <button id="btnPreRestore" hidden title="Torna ai dati com'erano prima dell'ultima importazione o azzeramento (per 7 giorni)">↩ Ripristina i dati di prima</button>
-    </div>
-    <div id="dataInfo" class="muted num" style="margin-top:12px"></div>
   </div>
   <div class="card" id="verCard">
     <div class="cardHead"><h3>Versione e aggiornamenti</h3><span class="muted num" id="verLabel"></span></div>
@@ -1966,6 +1967,28 @@ body.bgHide main,body.bgHide header{filter:blur(14px)}
     <p class="muted">Se l'app si blocca o qualcosa non funziona, qui trovi cosa è successo. Premi <b>Copia rapporto</b> e incollalo nel messaggio a chi ti aiuta: non contiene i tuoi dati né le tue spese.</p>
     <pre id="diagLog" class="diagLog"></pre>
     <div class="row"><button class="primary" id="btnDiagCopy">Copia rapporto</button><button id="btnDiagClear">Svuota registro</button></div>
+  </div>
+  <div class="card">
+    <h3>Zona pericolosa</h3>
+    <div class="row">
+      <button class="danger" id="btnReset">Riparti dai dati di esempio</button>
+      <button class="danger" id="btnWipe">Svuota tutto</button>
+      <button id="btnPreRestore" hidden title="Torna ai dati com'erano prima dell'ultima importazione o azzeramento (per 7 giorni)">↩ Ripristina i dati di prima</button>
+    </div>
+    <div id="dataInfo" class="muted num" style="margin-top:12px"></div>
+  </div>
+  <div class="card" id="aiCard">
+    <div class="aiHead"><span class="chip" style="--c:#8B5CF6" aria-hidden="true">✨</span><div><h3>Intelligenza artificiale (facoltativa)</h3><p class="muted" id="aiState"></p></div></div>
+    <label class="f chk aiSwitch"><input type="checkbox" id="aiToggle"> <span>Usa l'AI su questo dispositivo</span></label>
+    <ul class="muted aiList">
+      <li><b>Scontrini</b>: lettura in due passaggi più precisa, negozio riconosciuto, articoli con la somma controllata, contanti meno resto e metodo di pagamento.</li>
+      <li><b>Cedolini / buste paga</b>: leggo netto, lordo, trattenute e mese (PDF, anche scansionati, o foto) e ti propongo lo stipendio del mese.</li>
+      <li><b>Gratis e privata</b>: tutto avviene sul tuo telefono o computer (Android, Windows, Mac). Nessun dato viene inviato; si scarica solo il motore di lettura, una volta.</li>
+    </ul>
+    <p class="muted" id="aiEngine"></p>
+    <p class="muted" id="aiLlm" hidden>🧠 Questo browser ha anche un modello AI integrato: lo uso solo per completare un dato mancante, e solo se quel dato compare davvero nel documento.</p>
+    <div class="row"><button class="small" id="aiPrefetch">⬇ Scarica ora il motore (per usarla offline)</button><button class="small" id="aiPs">📄 Leggi un cedolino</button></div>
+    <p class="muted aiFoot">Spenta, l'app funziona come prima e la lettura di base degli scontrini resta disponibile. Accendila solo quando serve, anche dal pulsante <b>✨ AI</b> nell'Aggiunta rapida, oppure usa “Leggi meglio con l'AI” su un singolo scontrino.</p>
   </div>
 </section>
 </main>
@@ -2090,17 +2113,18 @@ body.bgHide main,body.bgHide header{filter:blur(14px)}
 </dialog>
 <dialog id="grpDlg" aria-labelledby="grpTitle">
   <form class="sheet" method="dialog" id="grpForm">
-    <h3 id="grpTitle">Macrocategoria</h3>
+    <h3 id="grpTitle">Gruppo</h3>
     <div class="formGrid">
       <label class="f">Nome<input id="grpName" maxlength="30" autocomplete="off" placeholder="es. Salute"></label>
       <label class="f">Budget mensile €<input id="grpBudget" inputmode="decimal" class="num" placeholder="vuoto = nessun limite" autocomplete="off"></label>
     </div>
+    <p class="muted" id="grpSubNote" aria-live="polite" style="margin:8px 0 0" hidden></p>
     <label class="f" style="margin-top:10px">Simbolo<input id="grpIcon" maxlength="8" autocomplete="off" placeholder="es. 💊"></label>
     <div class="emojiGrid" id="grpEmoji"></div>
     <label class="f" style="margin-bottom:8px">Colore</label>
     <div class="swatches" id="grpColors"></div>
     <label class="f" style="margin:14px 0 4px">Sottocategorie (tocca per mettere o togliere)</label>
-    <div class="subPick" id="grpSubs" role="group" aria-label="Sottocategorie di questa macrocategoria"></div>
+    <div class="subPick" id="grpSubs" role="group" aria-label="Sottocategorie di questo gruppo"></div>
     <label class="f" style="margin-top:10px">Aggiungi nuove sottocategorie<input id="grpNewSubs" maxlength="200" autocomplete="off" placeholder="es. Visite mediche, Medicinali"><small class="muted" style="font-weight:400">Separale con una virgola</small></label>
     <div class="sheetBtns"><button type="button" class="danger push" id="grpDel">Elimina</button><button type="button" id="grpCancel">Annulla</button><button class="primary" type="submit">Salva</button></div>
   </form>
@@ -2318,7 +2342,7 @@ body.bgHide main,body.bgHide header{filter:blur(14px)}
     <div class="emojiGrid" id="emojiGrid"></div>
     <label class="f" style="margin-bottom:8px">Colore</label>
     <div class="swatches" id="styleColors"></div>
-    <label class="f" id="styleGroupWrap" style="margin-top:12px">Macrocategoria<select id="styleGroup"></select></label>
+    <label class="f" id="styleGroupWrap" style="margin-top:12px">Gruppo<select id="styleGroup"></select></label>
     <div class="sheetBtns">
       <button class="ghost push" id="styleReset">Automatico</button>
       <button id="styleCancel">Annulla</button>
@@ -2352,7 +2376,7 @@ body.bgHide main,body.bgHide header{filter:blur(14px)}
 <input id="eCamPicker" type="file" accept="image/*" capture="environment" hidden>
 <input id="importFile" type="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=2026.12.61"></script>
+<script src="app.js?v=2026.12.62"></script>
 <script>/* se lo script non è arrivato (aggiornamento a metà senza rete) */if(typeof APP_VERSION==="undefined"){var b=document.getElementById("boot");if(b){b.hidden=false;b.innerHTML='<p style="max-width:22em;text-align:center;line-height:1.5">Aggiornamento non completato: collegati a internet e riapri l’app. I tuoi dati sono al sicuro sul telefono.</p><button type="button" onclick="location.reload()" style="margin-top:12px">Riprova</button>'}addEventListener("online",function(){location.reload()})}</script>
 </body>
 </html>

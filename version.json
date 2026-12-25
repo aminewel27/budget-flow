@@ -1,13 +1,13 @@
 {
-  "version": "2026.12.61",
+  "version": "2026.12.62",
   "date": "25/12/2026",
   "notes": [
-    "Revisione di 7 esperti con opinioni diverse e un giudice: corretti tutti i bug che hanno trovato",
-    "Collegando la sincronizzazione, «Annulla» non cancella più i dati del dispositivo: ora scegli tra Unisci, Sostituisci (con copia di sicurezza) e Non collegare",
-    "Copie d'emergenza unite e mai sostituite; il ripristino riporta anche foto e cedolini; barra rossa se lo spazio è pieno e le modifiche non si salvano",
-    "Frasi veloci: «pizza 4 persone 60» ora è 60 €, date inesistenti rifiutate; categorie con nomi particolari non bloccano più la Home",
-    "Numeri giusti: riquadro di oggi, «speso finora» e «in programma» separati, negozi senza spese future, totali dell'Excel, spese di esempio rimaste segnalate con «Toglile»",
-    "Avvisi più coerenti: dicembre e le spese annuali non sembrano più spese «fuori dal solito», risparmio per gli obiettivi su 12 mesi, «lo scorso dicembre» capito bene",
-    "Più facile da usare: pulsanti più grandi sul telefono, contrasto migliore nel tema scuro, menu con le parole anche in orizzontale, conferma quando salvi un budget"
+    "Impostazioni in ordine di importanza: Backup per primo, poi «Usa su più dispositivi» (la sincronizzazione), Sicurezza… e l'AI in fondo",
+    "«Macrocategorie» ora si chiamano «Gruppi»",
+    "Sotto-limiti: in un gruppo con budget, il budget di una sottocategoria avvisa quando lo superi ma non si somma; superato, si vede in Piani, nel riepilogo del mese e nella Home",
+    "Scorciatoie da tastiera sul computer (N, /, ← →, 1–5, ?): si accendono in Aspetto",
+    "Analisi e Piani più corti: alcuni grafici partono chiusi (▾ per aprirli), «Come funziona?» e il modulo delle ricorrenti si aprono con un tocco",
+    "Revisione di 3 esperti e un giudice: corretta la sovrascrittura di una ricorrente, l'avviso del gruppo nascosto dal sotto-limite, i totali dell'Excel, i messaggi fuori dallo schermo con testo grande",
+    "In Aspetto «Leggibilità» (testo e tema) viene per prima; migliorie per i lettori di schermo"
   ]
 }
