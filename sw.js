@@ -4,7 +4,7 @@
 // Il codice dell'app (app.js?v=VERSIONE) si salva sempre insieme alla pagina della stessa versione: così il browser
 // lo tiene già compilato e, anche senza rete, pagina e codice sono sempre della stessa versione.
 // Gli altri file si chiedono alla rete, con la copia salvata se manca il segnale. Il motore di lettura scontrini e i caratteri restano in cache.
-const APP = 'bf-app-v7', CDN = 'bf-cdn-v1';
+const APP = 'bf-app-v7', CDN = 'bf-cdn-v2';   // v2: la libreria del QR si scarica di nuovo con il controllo di integrità
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -46,6 +46,8 @@ self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   // "Condividi" → Budget Flow (Android): il file viene parcheggiato e l'app lo legge all'apertura
   if (req.method === 'POST' && url.origin === location.origin && url.pathname.endsWith('/share-target')) {
+    // solo dal sistema (menu Condividi) o dall'app stessa: un sito estraneo non può infilare file nell'app
+    if (req.headers.get('Sec-Fetch-Site') === 'cross-site') { e.respondWith(Response.redirect(new URL('./', location).href, 303)); return; }
     e.respondWith((async () => {
       try {
         const fd = await req.formData(), c = await caches.open('bf-share');
@@ -102,7 +104,8 @@ self.addEventListener('fetch', e => {
       const hit = await c.match(req);
       if (hit) return hit;
       const res = await fetch(req);
-      if (res.ok || res.type === 'opaque') c.put(req, res.clone());
+      // jsdelivr: si salva solo una risposta leggibile (controllata con l'integrità); i font possono essere opachi
+      if (res.ok || (res.type === 'opaque' && url.hostname !== 'cdn.jsdelivr.net')) c.put(req, res.clone());
       return res;
     }));
   }

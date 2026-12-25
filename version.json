@@ -1,13 +1,14 @@
 {
-  "version": "2026.12.58",
+  "version": "2026.12.59",
   "date": "25/12/2026",
   "notes": [
-    "Spese che arrivano una volta l'anno (bollo, assicurazione…): l'app ti avvisa prima e ti dice quanto mettere da parte",
-    "Abbonamenti nuovi segnalati, con «Rendila ricorrente»",
-    "Obiettivi: consiglio realistico in base a quanto risparmi davvero",
-    "Aggiunta più sicura: la categoria proposta è l'ultima che usi (non più il mutuo) e si vede sul pulsante; anno visibile per date di altri anni; «12,» accettato; importi assurdi rifiutati",
-    "Movimenti: frecce per cambiare mese",
-    "Primo avvio più pulito: niente promemoria backup senza dati tuoi; le spese di esempio spariscono alla prima spesa vera",
-    "Avvisi senza doppioni"
+    "Dati più al sicuro: un salvataggio non riuscito non fa più perdere le modifiche successive; due schede aperte uniscono le modifiche invece di sovrascriverle",
+    "Le spese di esempio si riconoscono con certezza: un archivio vero non viene mai cancellato per errore",
+    "Backup vecchi: date come «5/3/2019» e importi come «12,50» ora vengono recuperati; date impossibili scartate",
+    "Tasto Indietro del telefono: chiude il pannello «Aggiungi» e dalle schede torna alla Home",
+    "Avvisi più precisi: bollette stagionali non più segnalate come anomale, niente budget suggeriti per tasse o spese una tantum, niente allarmi per un solo pagamento grande",
+    "Grafici più leggibili: colori diversi per ogni categoria, confronto anni leggibile sul telefono, legenda della torta con i nomi",
+    "Accessibilità: tastiera, contrasto, «Salta al contenuto», avvisi che restano visibili mentre li usi",
+    "Codice QR scaricato con controllo di integrità; il PIN spiegato meglio"
   ]
 }

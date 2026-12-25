@@ -46,9 +46,9 @@
   --border:#E1E6F3; --border-strong:#CDD4E8;
   --text:#0B1433; --muted:#566086; --faint:#8F98B8;
   --accent:#3B4FD8; --accent-2:#0E7F86; --accent-soft:rgba(59,79,216,.10);
-  --pos:#0E7F86; --pos-soft:rgba(14,127,134,.10);
+  --pos:#0B6D73; --pos-soft:rgba(14,127,134,.10);
   --neg:#C8341D; --neg-soft:rgba(200,52,29,.09);
-  --warn:#B7791F; --warn-soft:rgba(247,228,99,.30); --warn-ink:#7A5A00;
+  --warn:#96600F; --warn-soft:rgba(247,228,99,.30); --warn-ink:#7A5A00;
   --shadow:0 1px 2px rgba(11,20,51,.05),0 8px 24px rgba(11,20,51,.06);
   --shadow-sm:0 1px 2px rgba(11,20,51,.06);
 }
@@ -59,9 +59,9 @@
     --border:#E1E6F3; --border-strong:#CDD4E8;
     --text:#0B1433; --muted:#566086; --faint:#8F98B8;
     --accent:#3B4FD8; --accent-2:#0E7F86; --accent-soft:rgba(59,79,216,.10);
-    --pos:#0E7F86; --pos-soft:rgba(14,127,134,.10);
+    --pos:#0B6D73; --pos-soft:rgba(14,127,134,.10);
     --neg:#C8341D; --neg-soft:rgba(200,52,29,.09);
-    --warn:#B7791F; --warn-soft:rgba(247,228,99,.30); --warn-ink:#7A5A00;
+    --warn:#96600F; --warn-soft:rgba(247,228,99,.30); --warn-ink:#7A5A00;
     --shadow:0 1px 2px rgba(11,20,51,.05),0 8px 24px rgba(11,20,51,.06);
     --shadow-sm:0 1px 2px rgba(11,20,51,.06);
   }
@@ -190,6 +190,7 @@ html.booting body>main,html.lockPending body>header,html.lockPending body>main,h
 .tabs button{border:0;background:transparent;box-shadow:none;color:var(--muted);font-weight:600}
 .tabs button:hover{background:var(--surface-2);color:var(--text)}
 .tabs button.on{color:var(--accent);background:var(--accent-soft)}
+html[data-theme="dark"] .tabs button.on{color:color-mix(in srgb,var(--accent) 70%,#fff)}@media(prefers-color-scheme:dark){html:not([data-theme="light"]) .tabs button.on{color:color-mix(in srgb,var(--accent) 70%,#fff)}}   /* scuro: etichetta attiva ben leggibile */
 .tabs svg.i{width:20px;height:20px}
 .navBrand{display:none}
 .tab{display:none}.tab.active{display:grid;gap:18px;animation:fade .25s ease}
@@ -270,6 +271,7 @@ p a:not(.btn),li a:not(.btn),.muted a:not(.btn){text-decoration:underline;text-u
 .dropping{outline:2px dashed var(--accent);outline-offset:-6px}
 @media(pointer:coarse){.dropHint{display:none}}
 .formGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.formGrid .fl{display:grid;gap:4px;min-width:0}.formGrid .fl>span{font-size:12.5px;color:var(--muted);font-weight:600;padding-left:2px}.formGrid .fl>input,.formGrid .fl>select{width:100%;min-width:0}.formGrid .fl:has(>[hidden]){display:none}
 #aAmount{font-size:18px;font-weight:700}
 
 /* ---------- Grafici ---------- */
@@ -277,6 +279,7 @@ p a:not(.btn),li a:not(.btn),.muted a:not(.btn){text-decoration:underline;text-u
 .chart rect.bar{fill:var(--accent);opacity:.55;cursor:pointer;transition:opacity .15s}
 .chart rect.bar:hover,.chart rect.bar.sel{opacity:1}
 .chart rect.prev{fill:var(--surface-3);opacity:1}
+#yearChart text{font-size:12px;fill:var(--muted)}
 .chart line.avg{stroke:var(--muted);stroke-dasharray:4 4;stroke-width:1}
 .chart text{fill:var(--muted);font-size:9px;font-family:inherit}
 .todayCard{padding:16px 20px}
@@ -589,14 +592,14 @@ select.sugg{box-shadow:0 0 0 3px var(--accent-soft);transition:box-shadow .3s}
 .gch .dot{stroke:var(--surface);stroke-width:2}
 .gch .ref{stroke:var(--pos);stroke-dasharray:2 4;stroke-width:1.5}
 .gch .dseg{stroke:var(--surface);stroke-width:2}
-.donutWrap{display:grid;grid-template-columns:minmax(140px,170px) 1fr;gap:16px;align-items:center}
+.donutWrap{display:flex;flex-wrap:wrap;gap:16px;align-items:center}.donutWrap>.donut{flex:0 0 160px;max-width:170px}.donutWrap>.gLeg{flex:1 1 240px}
 @media(max-width:560px){.donutWrap{grid-template-columns:1fr}.donutWrap .donut{max-width:220px;margin:0 auto;width:100%}}
 .donut .ctr1{font-size:11.5px;fill:var(--muted)}.donut .ctr2{font-size:17px;font-weight:700;fill:var(--text)}
 .gLeg{display:grid;gap:6px;min-width:0}
-.gLeg .r{display:grid;grid-template-columns:12px 1fr auto auto;gap:8px;align-items:center;font-size:13.5px;padding:3px 6px;border-radius:8px}
+.gLeg .r{display:grid;grid-template-columns:12px minmax(70px,1fr) auto auto;gap:8px;align-items:center;font-size:13.5px;padding:3px 6px;border-radius:8px}
 .gLeg .r:hover,.gLeg .r.on{background:var(--surface-2)}
 .gLeg .r i{width:12px;height:12px;border-radius:4px}
-.gLeg .r span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gLeg .r span{overflow:hidden;overflow-wrap:anywhere;line-height:1.25}
 .gLeg .r em{font-style:normal;color:var(--muted);font-size:12px;min-width:44px;text-align:right}
 .gHead{flex-wrap:wrap;row-gap:10px}
 @media(max-width:560px){.gHead .spacer{display:none}.gHead #gPeriod{order:9;width:100%}.gHead #gPeriod button{flex:1;padding:7px 6px}.gHead h2{flex:1;text-align:center}}
@@ -745,6 +748,7 @@ ol.steps b{color:var(--text)}
   .cal .d{min-height:46px;padding:4px 5px;border-radius:10px}
   .cal .d .amt{font-size:9px}
   .budRow{grid-template-columns:auto minmax(0,1fr) 84px auto;gap:4px 8px}
+  @media(max-width:430px){.budRow{grid-template-columns:auto minmax(0,1fr) auto}.budRow>input,.budRow>.budIn{grid-column:2;max-width:150px}}
   .budRow input{padding:7px 8px}
   .budRow .acts button{width:30px}
   .budRow .bar{grid-column:2/5}
@@ -863,7 +867,7 @@ header.top{padding-top:calc(14px + env(safe-area-inset-top))}
 }
 
 /* ---------- Excel ---------- */
-.xlsTop{height:38px;padding:0 12px;border-radius:12px;gap:6px;font-size:13px;color:#16A34A}
+.xlsTop{height:38px;padding:0 12px;border-radius:12px;gap:6px;font-size:13px;color:#15803D}
 .xlsTop svg.i{width:17px;height:17px}
 .xlsCard{border:1.5px solid color-mix(in srgb,#16A34A 35%,var(--border))}
 .xlsHead{display:flex;gap:14px;align-items:flex-start}
@@ -1056,8 +1060,8 @@ body.selMode main{padding-bottom:170px}
 .hero::before,.hero::after{display:none}
 .hero .gauge{display:none}
 .hero .big,.pageTitle,.appTitle{font-family:"Red Hat Display","Red Hat Text",system-ui,sans-serif}
-.mStrip{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;height:46px;align-items:end;margin-top:4px}
-.mStrip button{all:unset;cursor:pointer;height:100%;display:flex;align-items:flex-end;border-radius:4px;position:relative}
+.mStrip{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;height:46px;align-items:end;margin-top:4px}
+.mStrip button{all:unset;cursor:pointer;height:100%;display:flex;align-items:flex-end;border-radius:4px;position:relative;padding:0 1.5px;box-sizing:border-box}
 .mStrip button i{display:block;width:100%;border-radius:4px;min-height:5px;background:var(--heat0)}
 .mStrip button.fut i{background:transparent;border:1.5px dashed rgba(255,255,255,.3);box-sizing:border-box;height:12px}
 .mStrip button.t::after{content:"";position:absolute;left:50%;bottom:-8px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#fff}
@@ -1168,6 +1172,10 @@ body.addOpen{overflow:hidden}
 .lnCmpW{margin:10px 0 6px;overflow:visible}
 .movNav{margin:-4px 0 10px}.movNav h2{font-size:18px;margin:0 6px}
 .tip .small,#upMore,#tipsMore{min-height:40px}
+body.addOpen #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 12px)}
+body.bgHide main,body.bgHide header{filter:blur(14px)}
+:where(a,button,input,select,textarea,summary,[tabindex]){scroll-margin-top:76px;scroll-margin-bottom:calc(96px + env(safe-area-inset-bottom,0px))}   /* col fuoco da tastiera nulla resta sotto l'intestazione o il menu */
+.skipLink{position:absolute;left:8px;top:-60px;z-index:100;background:var(--accent);color:#fff;padding:10px 14px;border-radius:10px;font-weight:700}.skipLink:focus{top:8px}
 .gAdv{margin:4px 0 8px;font-size:13.5px;line-height:1.45}
 .lnTip2{font-size:13.5px;line-height:1.5;margin:6px 0 10px}
 .lnAdj{font-size:13.5px;background:var(--accent-soft);border-radius:10px;padding:8px 10px;margin:8px 0 0}
@@ -1265,7 +1273,8 @@ body.addOpen{overflow:hidden}
   </div>
 </header>
 
-<main>
+<a class="skipLink" href="#main" onclick="event.preventDefault();const m=document.querySelector('main section.tab.active h2,main section.tab.active');if(m){m.tabIndex=-1;m.focus()}">Salta al contenuto</a>
+<main id="main">
 <div class="banner" id="demoBanner" hidden>
   <span><b>Benvenuto!</b> Le spese che vedi sono solo un esempio per mostrarti l'app.</span>
   <button class="primary small" id="demoClear">Inizia da zero</button>
@@ -1650,7 +1659,7 @@ body.addOpen{overflow:hidden}
   <div class="card">
     <h3 id="cmpTitle">Confronto con l'anno precedente</h3>
     <div id="yearChart" class="chart"></div>
-    <div class="legend"><span><i style="background:var(--gold-deep)"></i><span id="lgCur"></span></span><span><i style="background:var(--line2)"></i><span id="lgPrev"></span></span></div>
+    <div class="legend"><span><i style="background:var(--accent)"></i><span id="lgCur"></span></span><span><i style="background:var(--surface-3)"></i><span id="lgPrev"></span></span></div>
     <div id="cmpSummary" class="muted num" style="margin-top:10px"></div>
   </div>
   <div class="card" id="yoyCard">
@@ -1751,7 +1760,7 @@ body.addOpen{overflow:hidden}
   </div>
   <div class="card" id="secCard">
     <h3>Sicurezza: blocco dell'app</h3>
-    <p class="muted">Chiedi un PIN (o l'impronta / Face ID) ogni volta che apri Budget Flow su questo dispositivo, così chi prende in mano il telefono o il PC non vede le tue spese.</p>
+    <p class="muted">Chiedi un PIN (o l'impronta / Face ID) ogni volta che apri Budget Flow su questo dispositivo, così chi prende in mano il telefono o il PC non vede le tue spese. Il PIN è uno schermo di riservatezza: non cifra i dati salvati sul dispositivo, quindi tieni bloccato anche il telefono.</p>
     <div id="lockOffBox"><button class="primary" id="lockSet">Attiva il blocco con PIN</button></div>
     <div id="lockOnBox" hidden>
       <p class="okLine">✓ Blocco attivo su questo dispositivo</p>
@@ -1919,10 +1928,10 @@ body.addOpen{overflow:hidden}
     <h3 id="mTitle">Modifica spesa</h3>
     <input type="hidden" id="eId">
     <div class="formGrid">
-      <input id="eDate" type="date" aria-label="Data">
-      <input id="eAmount" inputmode="decimal" placeholder="Importo €" class="num" aria-label="Importo" autocomplete="off">
-      <select id="eCat" aria-label="Categoria"></select>
-      <input id="eNote" placeholder="Nota" aria-label="Nota" autocomplete="off">
+      <label class="fl"><span>Data</span><input id="eDate" type="date"></label>
+      <label class="fl"><span>Importo €</span><input id="eAmount" inputmode="decimal" placeholder="0,00" class="num" autocomplete="off"></label>
+      <label class="fl" id="eCatL"><span>Categoria</span><select id="eCat"></select></label>
+      <label class="fl"><span>Nota</span><input id="eNote" placeholder="facoltativa" autocomplete="off"></label>
       <input id="eTag" list="tagsDl" maxlength="30" placeholder="🏷 Etichetta (facoltativa)" aria-label="Etichetta" autocomplete="off">
       <select id="eAcc" aria-label="Conto" hidden></select>
     </div>
@@ -2288,7 +2297,7 @@ body.addOpen{overflow:hidden}
 <input id="eCamPicker" type="file" accept="image/*" capture="environment" hidden>
 <input id="importFile" type="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=2026.12.58"></script>
+<script src="app.js?v=2026.12.59"></script>
 <script>/* se lo script non è arrivato (aggiornamento a metà senza rete) */if(typeof APP_VERSION==="undefined"){var b=document.getElementById("boot");if(b){b.hidden=false;b.innerHTML='<p style="max-width:22em;text-align:center;line-height:1.5">Aggiornamento non completato: collegati a internet e riapri l’app. I tuoi dati sono al sicuro sul telefono.</p><button type="button" onclick="location.reload()" style="margin-top:12px">Riprova</button>'}addEventListener("online",function(){location.reload()})}</script>
 </body>
 </html>
