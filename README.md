@@ -42,6 +42,7 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
+| **2026.12.65** | Più veloce: Home senza ricalcolare i consigli se nulla è cambiato (circa il 30% più rapida con molte spese), Analisi che non rimisura i grafici a ogni apertura |
 | **2026.12.64** | «Dove vanno i soldi» corretto: spostando una sottocategoria il gruppo di prima scende sempre (anche in Anno/12 mesi e dopo la sincronizzazione), categorie con spese sempre visibili in Piani, Movimenti limitato al periodo della barra toccata, unione di categorie con lo stesso nome, Analisi più veloce con molte spese |
 | **2026.12.63** | Chiusura del mese con i budget del mese nuovo (proposte da accettare con un tocco, totale confrontato con le entrate, riepilogo che ricorda i budget di allora), backup automatico in cartella più visibile, guida rapida alla prima apertura; revisione di 3 esperti e un giudice. |
 | **2026.12.62** | Impostazioni riordinate (Backup in cima, «Usa su più dispositivi», AI in fondo), «Gruppi» al posto di «Macrocategorie», sotto-limiti nei gruppi con budget, scorciatoie da tastiera sul computer, Analisi e Piani più corti con parti richiudibili; revisione di 3 esperti e un giudice (ricorrenti non più sovrascritte, avvisi del gruppo, totali Excel, testo grande). |

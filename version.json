@@ -1,11 +1,9 @@
 {
-  "version": "2026.12.64",
+  "version": "2026.12.65",
   "date": "25/12/2026",
   "notes": [
-    "«Dove vanno i soldi»: spostando una sottocategoria in un altro gruppo, il gruppo di prima ora scende sempre, anche in Anno e 12 mesi e con telefono e PC sincronizzati",
-    "Le categorie che hanno ancora spese tornano sempre in Piani (con un avviso), così si possono vedere e spostare; una categoria senza gruppo con il nome di un gruppo non si somma più al gruppo",
-    "Toccando una barra in Analisi, Movimenti mostra solo quel periodo (con «Mostra tutto l'archivio»)",
-    "Rinominando «extra» in «Extra» l'app propone di unirle; un gruppo nuovo prende già la categoria con lo stesso nome",
-    "Più veloce con molte spese: Analisi in Anno e 12 mesi fino a 4 volte più rapida; revisione di 3 esperti e un giudice"
+    "Più veloce: tornando alla Home gli «Avvisi e consigli» non si ricalcolano se non è cambiato nulla (circa il 30% più rapida con molte spese)",
+    "Analisi si apre più in fretta: le misure dei grafici restano in memoria anche con qualche grafico chiuso",
+    "Nuovo test automatico che controlla che i consigli mostrati siano sempre aggiornati"
   ]
 }

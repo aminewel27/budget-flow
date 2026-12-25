@@ -5,6 +5,7 @@ const ROOT=path.resolve(__dirname,'../..');
 const run=f=>{try{return{out:execFileSync('node',[path.join(__dirname,f)],{encoding:'utf8',timeout:600000,env:process.env}),code:0}}catch(e){return{out:(e.stdout||'')+(e.stderr||''),code:e.status||1}}};
 const amounts=s=>[...s.matchAll(/(\d{1,3}(?:\.\d{3})*,\d{2})[\s\u00a0\u202f]*€/g)].map(m=>m[1]);
 const T=[
+ ['t_consigli.js','avvisi e consigli in memoria = calcolo da zero (11.000 spese inventate)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_funzioni.js','funzioni principali (mutuo, frasi, domande, backup, sync, ricorrenti)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_smoke.js','schede, aggiunta e modifica, ricarica (telefono e PC)',r=>/TUTTO OK/.test(r.out)&&!/\bFAIL|\bKO\b/.test(r.out)],
  ['t_verifica.js','controlli del giudice 2026.12.64',r=>!/^FAIL/m.test(r.out)&&(r.out.match(/^OK/gm)||[]).length>=20],

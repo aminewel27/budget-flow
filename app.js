@@ -28,7 +28,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.64';
+const APP_VERSION='2026.12.65';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -77,7 +77,8 @@ const pct1=p=>p.toFixed(1).replace('.',',')+'%';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const newId=()=>crypto.randomUUID?crypto.randomUUID():'id'+Date.now()+Math.random().toString(36).slice(2);
 const readJSON=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
-const writeJSON=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}};
+let localSeq=0;   // cresce a ogni scrittura delle preferenze locali: le memorie che ne dipendono si rinnovano
+const writeJSON=(k,v)=>{localSeq++;try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}};
 // Orologio monotono: due modifiche nello stesso millisecondo hanno comunque marche diverse
 let clock=0;const now=()=>clock=Math.max(Date.now(),clock+1);
 
@@ -4433,7 +4434,11 @@ function buildTips(){
 }
 function renderTips(){
   const card=$('tipsCard'),t=new Date(),isCur=y===t.getFullYear()&&m===t.getMonth()+1;
-  tipActs=new Map();const tips=isCur?buildTips():[];
+  /* I consigli si ricalcolano solo se è cambiato qualcosa: dati (changeSeq, hrGen, stato sostituito dalla sincronizzazione),
+     preferenze locali (consigli nascosti…), giorno o mese guardato. Tornare alla Home non li rifà ogni volta. */
+  const mk=isCur?[changeSeq,hrGen,localSeq,todayStr(),y,m,state.expenses.length].join('|'):'';let tips;
+  if(isCur&&renderTips.k===mk&&renderTips.st===state){tips=renderTips.tips;tipActs=renderTips.acts}
+  else{tipActs=new Map();tips=isCur?buildTips():[];renderTips.k=isCur?mk:'';renderTips.st=state;renderTips.tips=tips;renderTips.acts=tipActs}
   card.hidden=!tips.length;if(!tips.length)return;
   const shown=tipsAll?tips:tips.slice(0,3);
   $('tipsCount').textContent=tips.length>1?`${tips.length}`:'';
@@ -6179,8 +6184,11 @@ document.addEventListener('click',ev=>{
 let gWc=null;
 const gW=id=>{const v=gWc?.get(id);if(v)return v;const w=Math.max(260,Math.round($(id).clientWidth||640));gWc?.set(id,w);return w};
 let gWk=null;   // ultima misura valida: evita di forzare l'impaginazione a ogni apertura di Analisi
-function gMeasure(){const k=innerWidth+'|'+document.documentElement.clientWidth+'|'+document.body.classList.contains('arrange');if(gWk&&gWk.k===k){gWc=new Map(gWk.m);return}
-  gWc=new Map();let real=true;for(const id of ['gStoryFig','gCum','gIO','gSave','gStack','gWeek']){const el=$(id);if(!el)continue;const cw=el.clientWidth;if(!cw)real=false;gWc.set(id,Math.max(260,Math.round(cw||(el.parentNode&&el.parentNode.clientWidth-40)||640)))}
+/* La chiave non legge misure della pagina (leggerle costringe il browser a impaginare tutto, ~20 ms su un telefono lento):
+   larghezza finestra, zoom, modalità «sistema» e riquadri chiusi bastano a dire se le misure sono ancora quelle.
+   I riquadri chiusi non bloccano più la memoria (prima con un grafico chiuso si rimisurava sempre). */
+function gMeasure(){const fo=[...gFolded()].sort().join(','),k=innerWidth+'|'+innerHeight+'|'+lpref('scale')+'|'+document.body.classList.contains('arrange')+'|'+fo;if(gWk&&gWk.k===k){gWc=new Map(gWk.m);return}
+  gWc=new Map();let real=true;for(const id of ['gStoryFig','gCum','gIO','gSave','gStack','gWeek']){const el=$(id);if(!el)continue;const cw=el.clientWidth;if(!cw&&!el.closest('.folded'))real=false;gWc.set(id,Math.max(260,Math.round(cw||(el.parentNode&&el.parentNode.clientWidth-40)||640)))}
   if(real)gWk={k,m:new Map(gWc)}}
 const gEmpty=(id,t)=>{$(id).innerHTML=`<div class="empty">${t}</div>`;gTable(id,null)};
 /* I numeri di ogni grafico anche in tabella, sotto il grafico: si leggono da tastiera e con il lettore di schermo.
