@@ -88,6 +88,7 @@ const SEQ={
   valAx:['axId','scaling','delete','axPos','majorGridlines','minorGridlines','title','numFmt','majorTickMark','minorTickMark','tickLblPos','spPr','txPr','crossAx','crosses','crossesAt','crossBetween','majorUnit','minorUnit','dispUnits','extLst'],
   legend:['legendPos','legendEntry','layout','overlay','spPr','txPr','extLst'],title:['tx','layout','overlay','spPr','txPr','extLst'],
   marker:['symbol','size','spPr','extLst'],
+  dLbl:['idx','delete','layout','tx','numFmt','spPr','txPr','dLblPos','showLegendKey','showVal','showCatName','showSerName','showPercent','showBubbleSize','separator','extLst'],
 };
 // funzioni recenti che nel file vanno scritte con il prefisso _xlfn. (altrimenti Excel mostra #NOME?)
 const NEWFN=['IFS','MAXIFS','MINIFS','SWITCH','XLOOKUP','XMATCH','TEXTJOIN','CONCAT','FILTER','SORT','SORTBY','UNIQUE','SEQUENCE','LET','LAMBDA','IFNA','DAYS','STDEV.S','STDEV.P','AGGREGATE','FORECAST.LINEAR','CEILING.MATH','FLOOR.MATH','ISOWEEKNUM','RANDARRAY','TEXTBEFORE','TEXTAFTER','VSTACK','HSTACK'];
@@ -263,7 +264,9 @@ function checkChart(C,p,sheetNames,errors,sInfo){
     for(const s of kids(g,'c:ser')){order(s,serSeq,p+' ser',errors,{required:['idx','order']});
       for(const d of kids(s,'c:dPt'))order(d,SEQ.dPt,p+' dPt',errors);
       const mk=kid(s,'c:marker');if(mk&&n==='lineChart')order(mk,SEQ.marker,p+' marker',errors);
-      for(const dl of [kid(s,'c:dLbls'),kid(g,'c:dLbls')].filter(Boolean)){order(dl,SEQ.dLbls,p+' dLbls',errors);const pos=kid(dl,'c:dLblPos')?.a.val;
+      // anche le etichette dei singoli punti (<c:dLbl>): stesso controllo dell'ordine e della posizione
+      const dls=[kid(s,'c:dLbls'),kid(g,'c:dLbls')].filter(Boolean);for(const dl of dls)for(const one of kids(dl,'c:dLbl')){order(one,SEQ.dLbl,p+' dLbl',errors,{required:['idx']});dls.push(one)}
+      for(const dl of dls){if(local(dl.n)==='dLbls')order(dl,SEQ.dLbls,p+' dLbls',errors);const pos=kid(dl,'c:dLblPos')?.a.val;
         if(pos){const ok=n==='doughnutChart'?[]:n==='pieChart'?['bestFit','outEnd','inEnd','ctr']:n==='lineChart'?['t','b','l','r','ctr']:n==='barChart'?(grouping==='clustered'?['outEnd','inEnd','ctr','inBase']:['inEnd','ctr','inBase']):null;
           if(ok&&!ok.includes(pos))errors.push(`${p}: posizione etichette «${pos}» non ammessa in ${n}${grouping?' '+grouping:''}`)}}
       for(const f of [kid(kid(kid(s,'c:cat'),'c:strRef'),'c:f'),kid(kid(kid(s,'c:cat'),'c:numRef'),'c:f'),kid(kid(kid(s,'c:val'),'c:numRef'),'c:f')].filter(Boolean)){

@@ -109,7 +109,7 @@ const serial=iso=>{const[Y,M,D]=iso.split('-').map(Number);return(Date.UTC(Y,M-1
   ok(!p.errs.length,'nessun errore in pagina',p.errs.join(' | '));
   // anche il pulsante dell'app scarica il file
   const dl=await p.evaluate(async()=>{let got=null;const old=download;download=(n,blob)=>{got={n,size:blob.size}};await exportExcel();download=old;return got});
-  ok(dl&&/^budget_.*\.xlsx$/.test(dl.n)&&dl.size>100000,'il pulsante Excel scarica il file',JSON.stringify(dl));
+  ok(dl&&/^Budget Flow \d{4}-\d{2}-\d{2}\.xlsx$/.test(dl.n)&&dl.size>100000,'il pulsante Excel scarica il file',JSON.stringify(dl));
   // casi limite: archivio vuoto, e archivio piccolo senza gruppi, conti, mutui né obiettivi
   const small=[];
   for(const kind of['vuoto','piccolo']){

@@ -329,7 +329,7 @@ Premi {{🖼 Immagine}}: l'app crea un'immagine del riepilogo (speso, entrate, r
 Premi {{PDF}}: si apre la finestra di stampa con il solo riepilogo. Scegli **Salva come PDF** (sul telefono: Stampa → Salva come PDF, oppure Condividi). Utile da archiviare o mandare a qualcuno.
 
 # 16 Excel completo
-Il pulsante **Excel** in alto (o **Impostazioni → Scarica Excel completo**, o **Analisi → Anno**) crea un vero file **.xlsx** che si apre con Excel, LibreOffice, Google Fogli e Numbers. Con molti dati la preparazione richiede qualche secondo e l'avanzamento è mostrato in basso.
+Il pulsante **Excel** in alto (o **Impostazioni → Scarica Excel completo**, o **Analisi → Anno**) crea un vero file **.xlsx** che si apre con Excel, LibreOffice, Google Fogli e Numbers. Con molti dati la preparazione richiede qualche secondo e l'avanzamento è mostrato in basso. Il file si chiama con la data del giorno, per esempio **Budget Flow 2026-12-20.xlsx**.
 
 Il file si apre sulla **Dashboard**: tessere del mese e dell'anno (speso, entrate, risparmio, budget usato, mese più caro), le 8 categorie principali, il budget del mese e 4 grafici. **Anno e mese si scelgono qui**, dai menu nelle due celle gialle in alto: Riepilogo, Categorie, Gruppi e Budget seguono la stessa scelta. Il file usa i colori dell'app, si stampa bene (ogni foglio largo una pagina, intestazioni ripetute, la Dashboard in una pagina sola) e in ogni foglio «← Indice» riporta all'indice.
 
@@ -339,7 +339,7 @@ Il file contiene:
 - **Riepilogo** dei 12 mesi dell'anno scelto, con 3 grafici;
 - **Anni**: confronto anno per anno;
 - **Categorie** mese per mese, con mappa di colore e grafico a barre;
-- **Budget** (è anche l'elenco delle categorie: scrivi budget e gruppo; mostra il mese scelto nella Dashboard e i 12 mesi prima), **Gruppi** (con grafico), **Ricorrenti** (con stato e costo annuo), **Obiettivi** e **Versamenti obiettivi**, **Stipendi** e **Cedolini**;
+- **Budget** (è anche l'elenco delle categorie: scrivi budget e gruppo nelle celle gialle; mostra il mese scelto nella Dashboard; lo speso dei 12 mesi prima è nelle colonne J-U, chiuse: si aprono col «+» sopra le colonne), **Gruppi** (con grafico), **Ricorrenti** (con stato e costo annuo), **Obiettivi** e **Versamenti obiettivi**, **Stipendi** e **Cedolini**;
 - **Conti** (saldo di oggi calcolato), **Spostamenti** e **Debiti** (chi deve a chi), se li usi;
 - **Mutui e prestiti** e un **Piano** per ognuno, rata per rata, calcolato dai dati del contratto (celle gialle): cambi tasso, durata o un versamento e il piano si ricalcola;
 - **Prossimi 30 giorni**: uscite ed entrate previste e saldo giorno per giorno;

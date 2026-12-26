@@ -62,7 +62,7 @@ const near=(a,b)=>Math.abs(a-b)<0.015;
   ok(S[1].name==='Indice','l\'Indice è il secondo foglio');
   const D=by('Dashboard');
   ok(D.charts>=4&&['barChart','lineChart','doughnutChart'].every(t=>D.types.includes(t)),`Dashboard: ${D.charts} grafici (colonne+linea, ciambella, anni, budget): ${[...new Set(D.types)].join(', ')}`);
-  ok(D.series.every(f=>/^(Riepilogo|Anni|Dashboard)!\$/.test(f)),'Dashboard: i grafici leggono intervalli del file (si aggiornano con i dati)');
+  ok(D.series.every(f=>/^(Riepilogo|Anni|Dashboard|Categorie)!\$/.test(f)),'Dashboard: i grafici leggono intervalli del file (si aggiornano con i dati)');
   ok(D.hidden.length===2&&D.zoom==='90','Dashboard: colonne di appoggio nascoste, zoom 90%');
   const dashXml=unz.get(sheetPart('Dashboard')).toString();
   ok(/<c r="G4" s="8" t="s">/.test(dashXml)&&/<dataValidation type="list"[^>]*sqref="G4:H4"><formula1>"Gennaio,Febbraio/.test(dashXml),'Dashboard: mese scelto con un menu (cella gialla G4)');

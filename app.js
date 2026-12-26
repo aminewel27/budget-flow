@@ -28,7 +28,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.70';
+const APP_VERSION='2026.12.71';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -54,7 +54,7 @@ const aMon=x=>(/^[aeiou]/i.test(x)?'ad ':'a ')+x;
 const ilPct=p=>(/^(8|11)(?!\d)|^8\d(?!\d)|^8\d?,/.test(p)?"l'":/^0/.test(p)?'lo ':'il ')+p;
 // importi brevi nelle caselle strette del calendario: 1.250 € → «1,3k»
 const kEu=v=>Math.abs(v)>=1000?(v/1000).toFixed(1).replace('.',',').replace(/,0$/,'')+'k':Math.round(v)+'€';
-const SMOOTH=()=>matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth';
+const SMOOTH=()=>matchMedia('(prefers-reduced-motion:reduce)').matches||document.documentElement.dataset.motion==='off'?'auto':'smooth';   // anche con Animazioni «No» in Impostazioni › Aspetto
 const euroRaw=n=>fmt.format(Number(n)||0);          // per esportazioni: sempre con l'importo vero
 let privOn=false;                                   // modalità privata: importi nascosti sullo schermo
 const euro=n=>privOn?'••• €':euroRaw(n);
@@ -1896,7 +1896,7 @@ const XCF={
 
 class XSheet{
   constructor(name,tab){this.name=name;this.tab=tab;this.links=[];this.rows=[];this.colW=[];this.merges=[];this.cf=[];this.dv=[];this.charts=[];this.tables=[];this.freeze=null;this.autoFilter=null;this.prio=1;
-    this.rowH=[];this.hidden=new Set();this.zoom=100;this.print={orient:'landscape',titles:null};this.active=null}
+    this.rowH=[];this.hidden=new Set();this.group=null;this.zoom=100;this.print={orient:'landscape',titles:null};this.active=null}
   set(c,r,v,s=0,f){(this.rows[r]??=[])[c]={v,s,f};return this}
   width(c,w){this.colW[c]=w;return this}
   cfRule(sqref,rule){this.cf.push(`<conditionalFormatting sqref="${sqref}">${rule.replace('PRIO',this.prio++)}</conditionalFormatting>`)}
@@ -1915,28 +1915,34 @@ const XC={
   title:t=>`<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1200" b="1"/></a:pPr><a:r><a:rPr lang="it-IT" sz="1200" b="1"><a:solidFill><a:srgbClr val="${XP.ink}"/></a:solidFill><a:latin typeface="Calibri"/></a:rPr><a:t>${XL.esc(t)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/>`,
   // etichette dei dati (pos: outEnd per colonne/barre affiancate; vuoto per ciambella e serie impilate)
   lbls:({fmt='#,##0 "€"',pos='',val=1,pct=0,sz=800,color=XP.ink}={})=>`<c:dLbls><c:numFmt formatCode="${XL.esc(fmt)}" sourceLinked="0"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>${XC.txPr(sz,color)}${pos?`<c:dLblPos val="${pos}"/>`:''}<c:showLegendKey val="0"/><c:showVal val="${val}"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="${pct}"/><c:showBubbleSize val="0"/></c:dLbls>`,
-  catAx:({pos='b',reverse=false,rot=0}={})=>`<c:catAx><c:axId val="500"/><c:scaling><c:orientation val="${reverse?'maxMin':'minMax'}"/></c:scaling><c:delete val="0"/><c:axPos val="${pos}"/><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/><c:spPr><a:ln w="9525"><a:solidFill><a:srgbClr val="${XP.soft}"/></a:solidFill></a:ln></c:spPr>${rot?`<c:txPr><a:bodyPr rot="${rot}" vert="horz"/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="900"><a:solidFill><a:srgbClr val="${XP.muted}"/></a:solidFill></a:defRPr></a:pPr><a:endParaRPr lang="it-IT"/></a:p></c:txPr>`:XC.txPr()}<c:crossAx val="600"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>`,
+  catAx:({pos='b',reverse=false,rot=0,skip=0}={})=>`<c:catAx><c:axId val="500"/><c:scaling><c:orientation val="${reverse?'maxMin':'minMax'}"/></c:scaling><c:delete val="0"/><c:axPos val="${pos}"/><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/><c:spPr><a:ln w="9525"><a:solidFill><a:srgbClr val="${XP.soft}"/></a:solidFill></a:ln></c:spPr>${rot?`<c:txPr><a:bodyPr rot="${rot}" vert="horz"/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="900"><a:solidFill><a:srgbClr val="${XP.muted}"/></a:solidFill></a:defRPr></a:pPr><a:endParaRPr lang="it-IT"/></a:p></c:txPr>`:XC.txPr()}<c:crossAx val="600"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/>${skip>1?`<c:tickLblSkip val="${skip}"/><c:tickMarkSkip val="${skip}"/>`:''}<c:noMultiLvlLbl val="0"/></c:catAx>`,
+  // etichette ruotate solo se non ci stanno (più di 6 voci lunghe): i mesi brevi «Gen…Dic» restano dritti
+  rot:cat=>cat.cache.length>6&&cat.cache.some(v=>String(v).length>4)?-2700000:0,
+  // luminosità di un colore: sulle fette chiare l'etichetta va scura (bianco su giallo/grigio non si legge)
+  light:hex=>{const n=parseInt(hex,16),r=n>>16,g=n>>8&255,b=n&255;return(0.299*r+0.587*g+0.114*b)/255>0.62},
   valAx:({pos='l',fmt='#,##0 "€"',crossMax=false,del=false}={})=>`<c:valAx><c:axId val="600"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="${del?1:0}"/><c:axPos val="${pos}"/><c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="${XP.grid}"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="${XL.esc(fmt)}" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/>${XC.noLine}${XC.txPr()}<c:crossAx val="500"/><c:crosses val="${crossMax?'max':'autoZero'}"/><c:crossBetween val="between"/></c:valAx>`,
   axes:(o={})=>XC.catAx(o.cat)+XC.valAx(o.val),
   wrap:(title,plot,legend=true)=>`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:date1904 val="0"/><c:lang val="it-IT"/><c:roundedCorners val="0"/><c:chart>${XC.title(title)}<c:plotArea><c:layout/>${plot}<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr></c:plotArea>${legend?`<c:legend><c:legendPos val="${legend===true?'b':legend}"/><c:overlay val="0"/>${XC.txPr(900)}</c:legend>`:''}<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart><c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln w="9525"><a:solidFill><a:srgbClr val="${XP.grid}"/></a:solidFill></a:ln></c:spPr>${XC.txPr()}</c:chartSpace>`,
   barSer:(series,cat,{labels,pts,lblPos}={})=>series.map((s,i)=>`<c:ser><c:idx val="${i}"/><c:order val="${i}"/><c:tx><c:v>${XL.esc(s.name)}</c:v></c:tx>${XC.fill(s.color)}<c:invertIfNegative val="0"/>${pts&&i===0?pts.map((c,k)=>`<c:dPt><c:idx val="${k}"/><c:invertIfNegative val="0"/><c:bubble3D val="0"/>${XC.fill(c)}</c:dPt>`).join(''):''}${labels?XC.lbls({pos:lblPos}):''}<c:cat>${XC.strRef(cat.ref,cat.cache)}</c:cat><c:val>${XC.numRef(s.ref,s.cache)}</c:val></c:ser>`).join(''),
-  lineSer:(series,cat,off=0)=>series.map((s,i)=>`<c:ser><c:idx val="${i+off}"/><c:order val="${i+off}"/><c:tx><c:v>${XL.esc(s.name)}</c:v></c:tx><c:spPr><a:ln w="28575" cap="rnd"><a:solidFill><a:srgbClr val="${s.color}"/></a:solidFill><a:round/></a:ln></c:spPr><c:marker><c:symbol val="circle"/><c:size val="6"/><c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln w="19050"><a:solidFill><a:srgbClr val="${s.color}"/></a:solidFill></a:ln></c:spPr></c:marker><c:cat>${XC.strRef(cat.ref,cat.cache)}</c:cat><c:val>${XC.numRef(s.ref,s.cache)}</c:val><c:smooth val="0"/></c:ser>`).join(''),
+  // con più di 24 punti (es. le rate di un mutuo) niente pallini: la linea si legge meglio
+  lineSer:(series,cat,off=0)=>series.map((s,i)=>`<c:ser><c:idx val="${i+off}"/><c:order val="${i+off}"/><c:tx><c:v>${XL.esc(s.name)}</c:v></c:tx><c:spPr><a:ln w="${cat.cache.length>24?22225:28575}" cap="rnd"><a:solidFill><a:srgbClr val="${s.color}"/></a:solidFill><a:round/></a:ln></c:spPr>${cat.cache.length>24?'<c:marker><c:symbol val="none"/></c:marker>':`<c:marker><c:symbol val="circle"/><c:size val="5"/><c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln w="15875"><a:solidFill><a:srgbClr val="${s.color}"/></a:solidFill></a:ln></c:spPr></c:marker>`}<c:cat>${XC.strRef(cat.ref,cat.cache)}</c:cat><c:val>${XC.numRef(s.ref,s.cache)}</c:val><c:smooth val="0"/></c:ser>`).join(''),
   // colonne (dir col) o barre orizzontali (dir bar, la prima voce in alto); pts = un colore per ogni voce (una sola serie)
   bar(title,cat,series,{stacked=false,dir='col',labels=false,pts=null,legend}={}){
     const hz=dir==='bar',lblPos=labels&&!stacked?'outEnd':'';
-    return XC.wrap(title,`<c:barChart><c:barDir val="${dir}"/><c:grouping val="${stacked?'stacked':'clustered'}"/><c:varyColors val="0"/>${XC.barSer(series,cat,{labels,pts,lblPos})}<c:gapWidth val="${stacked?50:hz?40:70}"/>${stacked?'<c:overlap val="100"/>':series.length>1?'<c:overlap val="-10"/>':''}<c:axId val="500"/><c:axId val="600"/></c:barChart>${XC.axes(hz?{cat:{pos:'l',reverse:true},val:{pos:'b',crossMax:true,del:labels}}:{cat:{rot:cat.cache.length>6&&cat.cache.some(v=>String(v).length>4)?-2700000:0}})}`,legend??(series.length>1));
+    return XC.wrap(title,`<c:barChart><c:barDir val="${dir}"/><c:grouping val="${stacked?'stacked':'clustered'}"/><c:varyColors val="0"/>${XC.barSer(series,cat,{labels,pts,lblPos})}<c:gapWidth val="${stacked?50:hz?40:70}"/>${stacked?'<c:overlap val="100"/>':series.length>1?'<c:overlap val="-10"/>':''}<c:axId val="500"/><c:axId val="600"/></c:barChart>${XC.axes(hz?{cat:{pos:'l',reverse:true},val:{pos:'b',crossMax:true,del:labels}}:{cat:{rot:XC.rot(cat)}})}`,legend??(series.length>1));
   },
-  line(title,cat,series){
-    return XC.wrap(title,`<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${XC.lineSer(series,cat)}<c:marker val="1"/><c:axId val="500"/><c:axId val="600"/></c:lineChart>${XC.axes({cat:{rot:-2700000}})}`,series.length>1);
+  // skip: un'etichetta ogni N voci (es. 12 = una per anno di rate)
+  line(title,cat,series,{skip=0}={}){
+    return XC.wrap(title,`<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${XC.lineSer(series,cat)}<c:marker val="1"/><c:axId val="500"/><c:axId val="600"/></c:lineChart>${XC.axes({cat:{rot:skip?0:XC.rot(cat),skip}})}`,series.length>1);
   },
   // colonne + linea sugli stessi assi (es. entrate e spese in colonna, saldo come linea)
   combo(title,cat,bars,lines){
-    return XC.wrap(title,`<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>${XC.barSer(bars,cat)}<c:gapWidth val="60"/><c:overlap val="-10"/><c:axId val="500"/><c:axId val="600"/></c:barChart><c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${XC.lineSer(lines,cat,bars.length)}<c:marker val="1"/><c:axId val="500"/><c:axId val="600"/></c:lineChart>${XC.axes({cat:{rot:-2700000}})}`);
+    return XC.wrap(title,`<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>${XC.barSer(bars,cat)}<c:gapWidth val="60"/><c:overlap val="-10"/><c:axId val="500"/><c:axId val="600"/></c:barChart><c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${XC.lineSer(lines,cat,bars.length)}<c:marker val="1"/><c:axId val="500"/><c:axId val="600"/></c:lineChart>${XC.axes({cat:{rot:XC.rot(cat)}})}`);
   },
   doughnut(title,cat,s,colors){
     const pts=colors.map((c,i)=>`<c:dPt><c:idx val="${i}"/><c:bubble3D val="0"/><c:spPr><a:solidFill><a:srgbClr val="${c}"/></a:solidFill><a:ln w="12700"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln></c:spPr></c:dPt>`).join('');
-    return XC.wrap(title,`<c:doughnutChart><c:varyColors val="1"/><c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:v>${XL.esc(s.name)}</c:v></c:tx>${pts}${XC.lbls({fmt:'0%',val:0,pct:1,color:'FFFFFF',sz:800})}<c:cat>${XC.strRef(cat.ref,cat.cache)}</c:cat><c:val>${XC.numRef(s.ref,s.cache)}</c:val></c:ser><c:firstSliceAng val="0"/><c:holeSize val="55"/></c:doughnutChart>`,'r');
+    return XC.wrap(title,`<c:doughnutChart><c:varyColors val="1"/><c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:v>${XL.esc(s.name)}</c:v></c:tx>${pts}${XC.lbls({fmt:'0%',val:0,pct:1,color:'FFFFFF',sz:800}).replace('<c:dLbls>','<c:dLbls>'+colors.map((c,i)=>XC.light(c)?`<c:dLbl><c:idx val="${i}"/><c:numFmt formatCode="0%" sourceLinked="0"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>${XC.txPr(800,XP.ink,1)}<c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="1"/><c:showBubbleSize val="0"/></c:dLbl>`:'').join(''))}<c:cat>${XC.strRef(cat.ref,cat.cache)}</c:cat><c:val>${XC.numRef(s.ref,s.cache)}</c:val></c:ser><c:firstSliceAng val="0"/><c:holeSize val="55"/></c:doughnutChart>`,'r');
   },
   pie(title,cat,s,colors){return XC.doughnut(title,cat,s,colors)},
 };
@@ -2003,7 +2009,10 @@ async function buildXlsx(sheets,userNames=[]){
       const h=sh.rowH[r];
       if(cells||h)rowsXml+=`<row r="${r+1}"${h?` ht="${h}" customHeight="1"`:''}>${cells}</row>`;
     }
-    const cols=sh.colW.map((w,c)=>w?`<col min="${c+1}" max="${c+1}" width="${w}" customWidth="1"${sh.hidden.has(c)?' hidden="1"':''}/>`:'').join('');
+    // colonne raggruppate (struttura): pulsante «+/−» sopra le colonne; chiuse = nascoste finché non le apri
+    const G=sh.group, inG=c=>G&&c>=G.from&&c<=G.to;
+    if(G&&!sh.colW[G.to+1])sh.colW[G.to+1]=sh.colW[G.to]||9;
+    const cols=sh.colW.map((w,c)=>w?`<col min="${c+1}" max="${c+1}" width="${w}" customWidth="1"${sh.hidden.has(c)||inG(c)&&G.closed?' hidden="1"':''}${inG(c)?' outlineLevel="1"':''}${G&&G.closed&&c===G.to+1?' collapsed="1"':''}/>`:'').join('');
     let pane='',sel=sh.active?`<selection activeCell="${sh.active}" sqref="${sh.active}"/>`:'';
     if(sh.freeze){const{c=0,r=0}=sh.freeze,ap=c&&r?'bottomRight':r?'bottomLeft':'topRight';
       pane=`<pane${c?` xSplit="${c}"`:''}${r?` ySplit="${r}"`:''} topLeftCell="${XL.ref(c,r)}" activePane="${ap}" state="frozen"/>`;
@@ -2039,7 +2048,7 @@ async function buildXlsx(sheets,userNames=[]){
     if(sh.autoFilter){const[a,b]=sh.autoFilter.split(':');names.push(`<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">${XL.escT(q)}!$${a.match(/[A-Z]+/)[0]}$${a.match(/\d+/)[0]}:$${b.match(/[A-Z]+/)[0]}$${b.match(/\d+/)[0]}</definedName>`)}
     const sheetPr=`<sheetPr>${sh.tab?`<tabColor rgb="FF${sh.tab}"/>`:''}<pageSetUpPr fitToPage="1"/></sheetPr>`;
     const xml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="${MAIN}" xmlns:r="${R}">${sheetPr}<dimension ref="A1:${XL.ref(maxC,maxR)}"/><sheetViews><sheetView${i===act?' tabSelected="1"':''} showGridLines="0"${sh.zoom!==100?` zoomScale="${sh.zoom}" zoomScaleNormal="${sh.zoom}"`:''} workbookViewId="0">${pane}${sel}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${cols?`<cols>${cols}</cols>`:''}<sheetData>${rowsXml}</sheetData>${sh.autoFilter?`<autoFilter ref="${sh.autoFilter}"/>`:''}${sh.merges.length?`<mergeCells count="${sh.merges.length}">${sh.merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:''}${sh.cf.join('')}${sh.dv.length?`<dataValidations count="${sh.dv.length}">${sh.dv.join('')}</dataValidations>`:''}${sh.links.length?`<hyperlinks>${sh.links.map(l=>`<hyperlink ref="${l.ref}" location="${XL.esc(l.loc)}" display="${XL.esc(l.text)}"/>`).join('')}</hyperlinks>`:''}<printOptions horizontalCentered="1"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.25" footer="0.3"/><pageSetup paperSize="9" orientation="${P.orient}" fitToWidth="1" fitToHeight="${P.fitH||0}"/><headerFooter><oddFooter>${XL.esc(`&L&8Budget Flow · &A&R&8Pagina &P di &N`)}</oddFooter></headerFooter>${drawing}${tableParts}</worksheet>`;
+<worksheet xmlns="${MAIN}" xmlns:r="${R}">${sheetPr}<dimension ref="A1:${XL.ref(maxC,maxR)}"/><sheetViews><sheetView${i===act?' tabSelected="1"':''} showGridLines="0"${sh.zoom!==100?` zoomScale="${sh.zoom}" zoomScaleNormal="${sh.zoom}"`:''} workbookViewId="0">${pane}${sel}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"${sh.group?' outlineLevelCol="1"':''}/>${cols?`<cols>${cols}</cols>`:''}<sheetData>${rowsXml}</sheetData>${sh.autoFilter?`<autoFilter ref="${sh.autoFilter}"/>`:''}${sh.merges.length?`<mergeCells count="${sh.merges.length}">${sh.merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:''}${sh.cf.join('')}${sh.dv.length?`<dataValidations count="${sh.dv.length}">${sh.dv.join('')}</dataValidations>`:''}${sh.links.length?`<hyperlinks>${sh.links.map(l=>`<hyperlink ref="${l.ref}" location="${XL.esc(l.loc)}" display="${XL.esc(l.text)}"/>`).join('')}</hyperlinks>`:''}<printOptions horizontalCentered="1"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.25" footer="0.3"/><pageSetup paperSize="9" orientation="${P.orient}" fitToWidth="1" fitToHeight="${P.fitH||0}"/><headerFooter><oddFooter>${XL.esc(`&L&8Budget Flow · &A&R&8Pagina &P di &N`)}</oddFooter></headerFooter>${drawing}${tableParts}</worksheet>`;
     files.push([`xl/worksheets/sheet${i+1}.xml`,xml]);
     ct.push([`/xl/worksheets/sheet${i+1}.xml`,'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml']);
     if(rels.length)files.push([`xl/worksheets/_rels/sheet${i+1}.xml.rels`,`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`]);
@@ -2049,9 +2058,9 @@ async function buildXlsx(sheets,userNames=[]){
   const head=[
     ['[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>${ct.map(([p,t])=>`<Override PartName="${p}" ContentType="${t}"/>`).join('')}</Types>`],
     ['_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="${R}/extended-properties" Target="docProps/app.xml"/></Relationships>`],
-    ['docProps/core.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Budget Flow</dc:title><dc:creator>Budget Flow</dc:creator><dc:language>it-IT</dc:language><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0,19)}Z</dcterms:created></cp:coreProperties>`],
-    ['docProps/app.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Budget Flow</Application></Properties>`],
-    ['xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="${MAIN}" xmlns:r="${R}"><workbookPr date1904="0"/><bookViews><workbookView activeTab="${act}" firstSheet="0"/></bookViews><sheets>${sheetXml.join('')}</sheets>${names.length?`<definedNames>${names.join('')}</definedNames>`:''}<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
+    ['docProps/core.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${XL.esc(`Budget Flow — i tuoi dati al ${new Date().toLocaleDateString('it-IT')}`)}</dc:title><dc:subject>Spese, entrate, budget e riepiloghi</dc:subject><dc:creator>Budget Flow</dc:creator><cp:keywords>budget; spese; entrate; Budget Flow</cp:keywords><dc:description>Creato da Budget Flow ${XL.esc(APP_VERSION)}. Tutti i riepiloghi sono formule: se cambi i dati si aggiornano.</dc:description><cp:lastModifiedBy>Budget Flow</cp:lastModifiedBy><dc:language>it-IT</dc:language><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0,19)}Z</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0,19)}Z</dcterms:modified></cp:coreProperties>`],
+    ['docProps/app.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Budget Flow</Application><DocSecurity>0</DocSecurity><ScaleCrop>false</ScaleCrop><LinksUpToDate>false</LinksUpToDate><SharedDoc>false</SharedDoc></Properties>`],
+    ['xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="${MAIN}" xmlns:r="${R}"><workbookPr date1904="0"/><bookViews><workbookView activeTab="${act}" firstSheet="0" tabRatio="780"/></bookViews><sheets>${sheetXml.join('')}</sheets>${names.length?`<definedNames>${names.join('')}</definedNames>`:''}<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
     ['xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${n+1}" Type="${R}/styles" Target="styles.xml"/><Relationship Id="rId${n+2}" Type="${R}/sharedStrings" Target="sharedStrings.xml"/></Relationships>`],
     ['xl/styles.xml',XL_STYLES],
   ];
@@ -2167,7 +2176,8 @@ async function xlBook(onProgress){
   R.cfRule('A5:J16',XCF.zebra);
   R.cfRule('G5:G17',XCF.neg);R.cfRule('H5:H17',XCF.neg);R.cfRule('I5:I16',XCF.neg);
   R.cfRule('F5:F16',XCF.bar(XP.coral));
-  const mcat={ref:'Riepilogo!$B$5:$B$16',cache:MONTHS};
+  // etichette dei mesi brevi (Gen…Dic, intestazioni del foglio Categorie): stanno dritte sotto i grafici, senza ruotarle
+  const mcat={ref:'Categorie!$B$4:$M$4',cache:MS};
   // entrate e spese in colonna con il saldo come linea; sotto il risparmio cumulato e il saldo di ogni mese
   R.charts.push({from:[11,3],to:[21,21],xml:XC.combo('Entrate, spese e saldo per mese',mcat,[
     {name:'Entrate totali',ref:'Riepilogo!$E$5:$E$16',cache:cache.E,color:XP.teal},
@@ -2280,7 +2290,7 @@ async function xlBook(onProgress){
   [28,15,17,12,19,16,34,18,3].forEach((w,c)=>BU.width(c,w));for(let c=9;c<=20;c++)BU.width(c,10.5);
   BU.set(0,0,'Budget mensili per categoria',XS.title);
   BU.set(0,1,'Mese',XS.kpiL).set(1,1,XL.serial(bK+'-01'),XS.monthF,'DATE(Dashboard!$C$4,Dashboard!$R$4,1)').set(2,1,'',XS.monthF).link(3,1,'cambia il mese nella Dashboard ›','Dashboard!G4');
-  BU.set(3,2,'«Media» e «Mesi oltre budget» guardano i 12 mesi completi prima. Scrivi i budget nella colonna B e il gruppo nella colonna H.',XS.muted);
+  BU.set(3,2,'Celle gialle = da compilare. Media e mesi oltre budget: i 12 mesi prima (dettaglio in J-U: premi «+» in alto).',XS.muted);
   BU.merges.push('B2:C2');
   const MS0='($B$2-DAY($B$2)+1)';
   ['Categoria','Budget mensile','Speso nel mese','% usato','Media ultimi 12 mesi','Mesi oltre budget','Tipo','Gruppo'].forEach((h,c)=>BU.set(c,3,h,XS.head));
@@ -2292,14 +2302,14 @@ async function xlBook(onProgress){
     const r=4+i, rr=r+1, c=bcats[i]||'', b=c?state.budgets[c]||0:0, sub=c&&isSub(c);
     const cur=c?cv(c,bK):'', per=last12.map(k=>c?cv(c,k):''), avg=c?sum(per)/12:'';
     if(c){curT+=cur;avgT+=avg;if(b&&!sub)curB+=cur;curBy.set(c,{cur,per,avg})}
-    if(c)BU.set(0,r,c,XS.text);if(b)BU.set(1,r,b,XS.money);
+    if(c)BU.set(0,r,c,XS.text);BU.set(1,r,b||'',XS.inMoney);   // giallo = da compilare
     BU.set(2,r,cur,XS.money,spentBud(MS0,rr));
     BU.set(3,r,b?cur/b:'',XS.pct,`IF(N($B${rr})>0,N($C${rr})/$B${rr},"")`);
     BU.set(4,r,avg,XS.money,`IF($A${rr}="","",SUM(J${rr}:U${rr})/12)`);
     BU.set(5,r,c&&b?per.filter(v=>v>b).length:'',XS.int,`IF(AND($A${rr}<>"",N($B${rr})>0),COUNTIF(J${rr}:U${rr},">"&$B${rr}),"")`);
     if(grp){BU.set(6,r,sub?`Sotto-limite dentro «${grpOf(c).name}» (non si somma)`:'',XS.muted,
       `IF(AND(N($B${rr})>0,$H${rr}<>""),IF(SUMIFS(${gRange('B')},${gRange('A')},$H${rr})>0,"Sotto-limite dentro «"&$H${rr}&"» (non si somma)",""),"")`);
-      const gn=c?grpOf(c)?.name||'':'';if(gn)BU.set(7,r,gn,XS.text)}
+      BU.set(7,r,c?grpOf(c)?.name||'':'',XS.inNum)}
     per.forEach((v,j)=>BU.set(9+j,r,v,XS.money,spentBud(`${XL.col(9+j)}$4`,rr)));
   }
   const bt=bLast, BR=c=>`${c}${bFirst}:${c}${bLast}`;
@@ -2319,7 +2329,7 @@ async function xlBook(onProgress){
       const r=gFirst-1+i,rr=r+1,cs=groupCats(g.id);
       const cur=sum(cs.map(c=>curBy.get(c)?.cur||0)),per=last12.map((_,j)=>sum(cs.map(c=>curBy.get(c)?.per[j]||0)));
       if(g.budget>0){gBt+=g.budget;gCt+=cur}
-      BU.set(0,r,g.name,XS.text);if(g.budget>0)BU.set(1,r,g.budget,XS.money);
+      BU.set(0,r,g.name,XS.text);BU.set(1,r,g.budget>0?g.budget:'',XS.inMoney);
       BU.set(2,r,cur,XS.money,`SUMIFS(${BR('C')},${BR('H')},$A${rr})`).set(3,r,g.budget>0?cur/g.budget:'',XS.pct,`IF(N($B${rr})>0,C${rr}/$B${rr},"")`)
         .set(4,r,sum(cs.map(c=>curBy.get(c)?.avg||0)),XS.money,`SUMIFS(${BR('E')},${BR('H')},$A${rr})`)
         .set(5,r,g.budget>0?per.filter(v=>v>g.budget+.005).length:'',XS.int,`IF(N($B${rr})>0,COUNTIF(J${rr}:U${rr},">"&($B${rr}+0.005)),"")`).set(6,r,cs.join(', '),XS.muted);
@@ -2336,6 +2346,7 @@ async function xlBook(onProgress){
   }
   BU.cfRule(`D5:D${bt+1}`,XCF.over);
   BU.cfRule(`D5:D${bt}`,XCF.bar(XP.violet,'<cfvo type="num" val="0"/><cfvo type="num" val="1"/>'));
+  BU.group={from:9,to:20,closed:true};   // dettaglio dei 12 mesi raggruppato e chiuso: il foglio si apre pulito (A-H)
   BU.freeze={r:4};BU.height(3,30);BU.print.titles='$4:$4';BU.print.area=`$A$1:$H$${(grp?gLast+2:bLast+1)}`;   // il dettaglio dei 12 mesi (J:U) resta nel foglio ma non si stampa
 
   // ---------- 3. Movimenti (la fonte di quasi tutto: tabella filtrabile) ----------
@@ -2546,7 +2557,7 @@ async function xlBook(onProgress){
       [15,12,10,24,13,15,14,10,16,10,14,15,10,13].forEach((w,c)=>PL.width(c,w));
       PL.set(0,0,`Piano · ${L.name}`,XS.title);
       PL.set(0,1,'Celle gialle = dati del contratto: se le cambi, il piano si ricalcola.',XS.muted);
-      PL.set(0,7,'Colonne G-I: versamenti extra',XS.muted).set(0,8,'e debito della banca · C: nuovo tasso',XS.muted);
+      PL.set(0,7,'Versamenti extra: colonne G-H',XS.muted).set(0,8,'Nuovo tasso: C · Debito banca: I',XS.muted);
       [['Capitale',+L.P,XS.inMoney],['TAN %',+L.tan,XS.inTan],['Numero di rate',+L.n,XS.inNum],['Prima rata',XL.serial(L.start),XS.inDate],['Spese per rata',+L.fee||0,XS.inMoney]]
         .forEach(([l,v,s],i)=>PL.set(0,2+i,l,XS.kpiL).set(1,2+i,v,s));
       dvNum(PL,'B3','decimal',0.01,1e9,'Il capitale è maggiore di zero.');dvNum(PL,'B4','decimal',0,30,'Il TAN va da 0 a 30 (per cento).');dvNum(PL,'B5','whole',1,600,'Da 1 a 600 rate.');
@@ -2584,7 +2595,9 @@ async function xlBook(onProgress){
       PL.freeze={r:10};PL.height(9,30);PL.print.titles='$10:$10';
       // il grafico copre le rate del piano (se allunghi la durata, allarga l'intervallo del grafico)
       const CL=Math.min(FL,10+Math.max(+L.n,act.length)), cRows=rows.slice(0,CL-10);
-      PL.charts.push({from:[6,2],to:[14,9],xml:XC.line('Debito residuo',{ref:`${q}!$A$${F0}:$A$${CL}`,cache:cRows.map(x=>x.act?String(x.k):'')},[{name:'Debito residuo',ref:`${q}!$L$${F0}:$L$${CL}`,cache:cRows.map(x=>x.act?x.L:NaN),color:XP.violet}])});
+      // stampa: solo le rate del piano (le 120 righe di riserva in fondo sono vuote); M-N (rate totali, rata di base) sono colonne di calcolo, raggruppate e chiuse
+      PL.print.area=`$A$1:$N$${Math.min(FL+1,CL+1)}`;PL.group={from:12,to:13,closed:true};
+      PL.charts.push({from:[6,1],to:[14,9],xml:XC.line('Debito residuo rata per rata',{ref:`${q}!$A$${F0}:$A$${CL}`,cache:cRows.map(x=>x.act?String(x.k):'')},[{name:'Debito residuo',ref:`${q}!$L$${F0}:$L$${CL}`,cache:cRows.map(x=>x.act?x.L:NaN),color:XP.violet}],{skip:cRows.length>36?12:cRows.length>18?6:0})});
       const r=4+li,rr=r+1;
       LS.set(0,r,L.name,XS.link).set(1,r,+L.P,XS.money,`${q}!B3`).set(2,r,+L.tan,XS.tan,`${q}!B4`).set(3,r,+L.n,XS.int,`${q}!B5`).set(4,r,XL.serial(L.start),XS.date,`${q}!B6`)
         .set(5,r,(act.find(x=>x.date>today)||act[act.length-1]||{D:0}).D,XS.money,`IFERROR(INDEX(${q}!D${F0}:D${FL},MIN(${q}!E4+1,COUNT(${q}!D${F0}:D${FL}))),0)`)
@@ -2649,8 +2662,8 @@ async function xlBook(onProgress){
     S.cfRule('B6',XCF.neg);
     // dove sono le righe del mese in Movimenti (che è in ordine di data): prima riga e quante sono
     S.set(4,2,'Movimenti del mese',XS.kpiL).set(5,2,n,XS.int,`COUNTIFS(${inMonth(yy,mm)})`);
-    S.set(4,3,'Da riga di Movimenti',XS.kpiL).set(5,3,firstRow.get(k)||(moves.filter(e=>keyOf(e.date)<k).length+2),XS.int,`COUNTIF(${MVc('A')},"<"&DATE(${yy},${mm},1))+2`);
-    S.set(4,4,'Elenco',XS.kpiL).set(5,4,'OK',0,`IF(Movimenti!$O$2=0,"OK","⚠ Ordina Movimenti per Data")`);
+    S.set(4,3,'Da riga di Movimenti',XS.muted).set(5,3,firstRow.get(k)||(moves.filter(e=>keyOf(e.date)<k).length+2),XS.helper,`COUNTIF(${MVc('A')},"<"&DATE(${yy},${mm},1))+2`);   // dato tecnico, in grigio
+    S.set(4,4,'Elenco',XS.muted).set(5,4,'OK',XS.helper,`IF(Movimenti!$O$2=0,"OK","⚠ Ordina Movimenti per Data")`);
     S.cfRule('F5','<cfRule type="cellIs" dxfId="1" priority="PRIO" operator="notEqual"><formula>"OK"</formula></cfRule>');
     S.set(4,5,'L’elenco qui sotto è letto dal foglio Movimenti: cambia o aggiungi lì.',XS.muted);
     ['Data','Giorno','Tipo','Categoria','Nota','Importo'].forEach((h,c)=>S.set(c,9,h,XS.head));
@@ -2670,7 +2683,7 @@ async function xlBook(onProgress){
     // riepilogo per categoria (da Movimenti) + grafico
     const cm=Object.create(null);list.filter(e=>e.t==='Spesa').forEach(e=>cm[e.category]=(cm[e.category]||0)+e.amount);
     const ce=Object.entries(cm).sort((a,b)=>b[1]-a[1]);
-    ['Categoria','Speso','% del mese','Budget','Stato'].forEach((h,c)=>S.set(7+c,9,h,XS.head));
+    ['Categoria','Speso','% del mese','Budget','Stato','Tipo'].forEach((h,c)=>S.set(7+c,9,h,XS.head));
     const bS=`SUMIFS(Budget!$B$${bFirst}:$B$${bLast},Budget!$A$${bFirst}:$A$${bLast},H$R)`;
     ce.forEach(([cat,v],i)=>{
       const r=10+i, rr=r+1, b=state.budgets[cat];
@@ -2755,7 +2768,7 @@ async function xlBook(onProgress){
     D.set(1,3,'Anno',XS.kpiL).set(2,3,Y,XS.input);
     D.dv.push(`<dataValidation type="list" allowBlank="0" showInputMessage="1" showErrorMessage="1" errorStyle="warning" promptTitle="Anno" prompt="Scegli l'anno: tutto il file si aggiorna" sqref="C4"><formula1>"${yList.join(',')}"</formula1></dataValidation>`);
     D.set(5,3,'Mese',XS.kpiL);box(D,6,7,3,MONTHS[m0-1],XS.input);D.height(3,24);
-    D.set(9,3,'‹ scegli anno e mese dai menu: tessere, budget e tutti i fogli dell’anno si aggiornano',XS.muted);
+    D.set(9,3,'← celle gialle: scegli anno e mese dai menu. Tutto il file si aggiorna.',XS.muted);
     D.dv.push(`<dataValidation type="list" allowBlank="0" showInputMessage="1" showErrorMessage="1" promptTitle="Mese" prompt="Scegli il mese da guardare" sqref="G4:H4"><formula1>"${MONTHS.join(',')}"</formula1></dataValidation>`);
     D.set(17,3,m0,XS.helper,'IFERROR(MATCH(G4,Riepilogo!$B$5:$B$16,0),12)');   // R4 = numero del mese scelto (lo usa anche il foglio Budget)
     const card=(r,k,label,v,vs,f,sv,ss,sf)=>{const c=CC[k];box(D,c,c+2,r,label,XS.cardL);box(D,c,c+2,r+1,v,vs,f);box(D,c,c+2,r+2,sv,ss,sf)};
@@ -2844,7 +2857,7 @@ async function xlBook(onProgress){
     D.active='G4';
   }
   // «← Indice» in alto a destra in ogni foglio (prima cella libera della riga 1 dopo le colonne usate)
-  sheets.forEach(sh=>{if(sh===IX||sh===DSH)return;let c=Math.max(sh.colW.length-1,1);while(sh.rows[0]?.[c])c++;sh.link(c,0,'← Indice','Indice!A1',XS.back)});
+  sheets.forEach(sh=>{if(sh===IX||sh===DSH)return;let c=Math.max(sh.colW.length-1,1);while(sh.rows[0]?.[c]||sh.hidden.has(c)||sh.group&&c>=sh.group.from&&c<=sh.group.to)c++;sh.link(c,0,'← Indice','Indice!A1',XS.back)});
   return{sheets,names,monthKeys};
 }
 async function exportExcel(){
@@ -2854,7 +2867,7 @@ async function exportExcel(){
   try{
     const{sheets,names,monthKeys}=await xlBook(p=>toast(`Preparo il file Excel… ${Math.round(p*100)}%`));
     const blob=await buildXlsx(sheets,names);
-    download(`budget_${todayStr()}.xlsx`,blob,blob.type);
+    download(`Budget Flow ${todayStr()}.xlsx`,blob,blob.type);   // nome chiaro: programma e giorno dell'esportazione
     toast(`Excel scaricato: ${sheets.length} fogli (${monthKeys.length} mensili)`);
   }catch(err){console.error(err);alert('Esportazione non riuscita: '+err.message)}
   finally{xlsBusy=false;btns.forEach(b=>b.disabled=false)}
@@ -3295,6 +3308,7 @@ on('calendar','keydown',ev=>{
 });
 on('moves','click',ev=>{if(ev.target.closest('[data-more]')){movLimit+=MOV_PAGE;renderMoves()}if(ev.target.closest('[data-mov-all]')){movRange=null;movLimit=MOV_PAGE;renderMoves()}if(ev.target.closest('[data-mov-add]')){const t=todayStr(),d=`${y}-${String(m).padStart(2,'0')}`;openAdd(t.startsWith(d)?t:d+'-01')}});
 for(const id of['dayList','moves','hrList'])on(id,'click',ev=>{const it=ev.target.closest('button.item');if(it)openEdit(it.dataset.id)});
+on('hrList','click',ev=>{if(ev.target.closest('[data-hr-add]'))openAdd(todayStr())});   // A1-9: «Ultimi movimenti» vuoto → pannello + su oggi
 on('moves','click',ev=>{if(!ev.target.closest('[data-fut-tog]'))return;local.futOpen=local.futOpen?0:1;writeJSON(LOCAL_KEY,local);renderMoves();$('moves').querySelector('[data-fut-tog]')?.focus()});
 
 // Budget per categoria e regole ricorrenti
@@ -8551,7 +8565,7 @@ function renderHomeRecent(){
   const DF=DF_HR;hrMemo={k:mk};
   $('hrList').innerHTML=top.length?top.map(({e,inc})=>{const d=DF.format(new Date(e.date+'T12:00:00'));
     return inc?itemHtml(e,e.note||'Entrata','Entrata · '+d,true):itemHtml(e,e.note||e.category,(e.note?e.category+' · ':'')+d)}).join('')
-    :'<div class="empty">I movimenti che aggiungi appariranno qui.</div>';
+    :'<div class="empty">I movimenti che aggiungi appariranno qui.<br><button type="button" class="primary" data-hr-add style="margin-top:12px">＋ Aggiungi una spesa</button></div>';   // A1-9: stato vuoto con il pulsante, come in Movimenti
 }
 function budPins(){
   const all=[...activeBudgets().map(([c,b])=>({k:'c:'+c,name:c,b,col:catColor(c),v:catMonth(c)})),
@@ -8687,7 +8701,10 @@ function renderStrip(){
   const tday=+td.slice(8),cur=td.slice(0,7)===`${y}-${pad(m)}`;
   $('mAxT').textContent=cur?'oggi '+tday:'';$('mAxE').textContent=dim;
 }
-document.addEventListener('click',ev=>{const b=ev.target.closest('[data-strip]');if(!b)return;setSel(b.dataset.strip);show('cal')});
+document.addEventListener('click',ev=>{let b=ev.target.closest('[data-strip]');
+  // scelta dell'utente (2026.12.71): un tocco tra le barrette strette apre il giorno più vicino al dito
+  if(!b&&ev.target.closest('#mStrip,#monthCard .mAxis')){let best=1e9;for(const x of $('mStrip').querySelectorAll('[data-strip]')){const r=x.getBoundingClientRect(),dd=Math.abs(ev.clientX-(r.left+r.width/2));if(dd<best){best=dd;b=x}}}
+  if(!b)return;setSel(b.dataset.strip);show('cal')});
 // striscia dei giorni: una sola fermata col tasto Tab, poi frecce (Inizio/Fine per il primo e l'ultimo giorno)
 on('mStrip','keydown',ev=>{const bs=[...$('mStrip').querySelectorAll('button')],i=bs.indexOf(document.activeElement);if(i<0)return;
   const j={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:bs.length-1}[ev.key];if(j==null)return;ev.preventDefault();const t=bs[Math.max(0,Math.min(bs.length-1,j))];
@@ -8747,7 +8764,7 @@ function closeAdd(quiet){
   sh.classList.remove('open');document.body.classList.remove('addOpen');sheetInert(false);
   const done=()=>{if(!sh.classList.contains('open'))sh.hidden=true};
   clearTimeout(closeAdd.t);
-  if(quiet||matchMedia('(prefers-reduced-motion:reduce)').matches)done();else closeAdd.t=setTimeout(done,230);
+  if(quiet||SMOOTH()==='auto')done();else closeAdd.t=setTimeout(done,230);
   // il fuoco torna dove era (o sul «+»), non sulla pagina intera
   const ret=addRet?.isConnected&&addRet!==document.body&&addRet.focus?addRet:$('navAdd');
   if(!quiet&&ret&&ret.offsetParent!==null)try{ret.focus({preventScroll:true})}catch{}
@@ -9386,17 +9403,25 @@ function next30(days=30){
 // larghezza dei due grafici nuovi: misurata una volta e poi riusata finché finestra, testo e densità non cambiano
 // (leggere clientWidth a ogni apertura costringe il browser a impaginare tutta la pagina a metà disegno: stesso criterio di gMeasure)
 const e2Wc=new Map();
-function e2W(id,def){
+// Prima apertura: niente lettura sincrona (costringerebbe il browser a impaginare due volte). Si disegna con la stima
+// (ultima larghezza nota o quella del contenitore principale), si misura al fotogramma successivo, quando l'impaginazione
+// serve comunque, e si ridisegna solo quel grafico se la larghezza vera è diversa e nessun disegno più recente l'ha già sostituito.
+const e2Wtok=new Map();let e2Wseq=0;
+function e2W(id,def,redo){
   const k=innerWidth+'|'+innerHeight+'|'+lpref('scale')+'|'+document.body.classList.contains('arrange')+'|'+(document.documentElement.dataset.density||''),c=e2Wc.get(id);
   if(c&&c.k===k)return c.w;
-  const cw=Math.round($(id)?.clientWidth||0);if(cw)e2Wc.set(id,{k,w:Math.max(280,cw)});
-  return Math.max(280,cw||def);
+  const tok=++e2Wseq;e2Wtok.set(id,tok);
+  const est=Math.max(280,c?.w||Math.min(def,innerWidth-64));
+  if(!redo){const cw=Math.round($(id)?.clientWidth||0);if(cw)e2Wc.set(id,{k,w:Math.max(280,cw)});return Math.max(280,cw||def)}
+  requestAnimationFrame(()=>{const cw=Math.round($(id)?.clientWidth||0);if(!cw)return;const w=Math.max(280,cw);e2Wc.set(id,{k,w});
+    if(Math.abs(w-est)>2&&e2Wtok.get(id)===tok)try{redo()}catch(err){logError(err,'grafico '+id)}});
+  return est;
 }
 const DF_N30=new Intl.DateTimeFormat('it-IT',{day:'numeric',month:'short'});
 const n30Day=date=>DF_N30.format(new Date(date+'T12:00:00')).replace('.','');
 function n30Chart(N){
   if(!N.series.length)return'';
-  const W=e2W('n30Fig',560),H=170,l=46,r=W-12,tp=22,bt=H-24,n=N.series.length;
+  const W=e2W('n30Fig',560,()=>{const f=$('n30Fig');if(f)f.innerHTML=n30Chart(N)}),H=170,l=46,r=W-12,tp=22,bt=H-24,n=N.series.length;
   const vals=N.series.map(s=>s[1]),lo=Math.min(0,...vals),hi=Math.max(...vals,1),step=gNice(hi-lo),y0=Math.floor(lo/step)*step,y1=Math.ceil(hi/step)*step||step;
   const X=i=>l+i/(n-1)*(r-l),Yv=v=>bt-(v-y0)/(y1-y0||1)*(bt-tp);
   let path=`M${X(0).toFixed(1)},${Yv(vals[0]).toFixed(1)}`;for(let i=1;i<n;i++)path+=`H${X(i).toFixed(1)}V${Yv(vals[i]).toFixed(1)}`;
@@ -9486,7 +9511,7 @@ function yoySummary(Y){
 }
 function yoyFig(S){
   const ms=S.months.filter(x=>x.a||x.b);if(ms.length<1)return'';
-  const W=e2W('dqYoyFig',560),H=150,l=40,r=W-6,tp=8,bt=H-20,mx=Math.max(...S.months.map(x=>Math.abs(x.d)),1),st=gNice(mx),top=Math.ceil(mx/st)*st,mid=(tp+bt)/2;
+  const W=e2W('dqYoyFig',560,()=>{const f=$('dqYoyFig');if(f&&!f.hidden)f.innerHTML=yoyFig(S)}),H=150,l=40,r=W-6,tp=8,bt=H-20,mx=Math.max(...S.months.map(x=>Math.abs(x.d)),1),st=gNice(mx),top=Math.ceil(mx/st)*st,mid=(tp+bt)/2;
   const gw=(r-l)/12,bw=Math.min(26,gw*.62),Yv=v=>mid-v/top*(bt-tp)/2;
   let g=`<line x1="${l}" x2="${r}" y1="${mid}" y2="${mid}" class="n30G z"/>`;
   for(const v of[top,-top])g+=`<line x1="${l}" x2="${r}" y1="${Yv(v).toFixed(1)}" y2="${Yv(v).toFixed(1)}" class="n30G"/><text x="${l-6}" y="${(Yv(v)+4).toFixed(1)}" text-anchor="end">${v>0?'+':'−'}${esc(gK(Math.abs(v)))}</text>`;

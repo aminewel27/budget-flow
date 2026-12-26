@@ -1,10 +1,10 @@
 {
-  "version": "2026.12.70",
+  "version": "2026.12.71",
   "date": "26/12/2026",
   "notes": [
-    "Excel completo rifatto: si apre su una Dashboard con anno e mese a scelta, cifre principali, grafici, categorie e budget",
-    "Tutto è formula: se cambi un importo, aggiungi una riga in Movimenti o modifichi stipendi, budget o tasso di un prestito, riepiloghi, fogli dei mesi, Indice e grafici si aggiornano",
-    "Fogli nuovi: Mutui e prestiti con piano rata per rata ricalcolabile, Conti con saldo, Spostamenti, Debiti, Prossimi 30 giorni, Versamenti obiettivi; menu a tendina per categoria, conto e tipo",
-    "Grafica con i colori dell'app, grafici più leggibili, budget superati in rosso, «← Indice» in ogni foglio, stampa larga una pagina"
+    "Telefono: spese ricorrenti, gruppi di budget e obiettivi di nuovo leggibili; pulsanti più facili da toccare; nomi dei movimenti su due righe invece di tagliati",
+    "Striscia dei giorni nella Home: un tocco apre il giorno più vicino al dito; tema scuro con più contrasto e «Da guardare» in ambra",
+    "PC e tablet: frecce del mese accanto al nome, riepilogo 3+3, angoli coerenti con la scelta «piccoli/grandi», stampa delle finestre corretta",
+    "Excel: mesi abbreviati sotto i grafici, debito residuo più pulito, colonne da compilare tutte gialle, colonne di calcolo raggruppate, file «Budget Flow AAAA-MM-GG.xlsx»; Analisi e Piani si aprono più leggeri"
   ]
 }

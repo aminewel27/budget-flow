@@ -29,6 +29,11 @@ const T=[
  ['t_x1_excel.js','Excel «vivo»: XML valido, formule ricalcolate con LibreOffice = numeri dell\'app, se cambi importo/riga/stipendio/budget/tasso i riepiloghi cambiano, mutui rata per rata, conti, debiti',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_g69_excel.js','giudice 69: anno e mese scelti nella Dashboard (Riepilogo, Categorie, Gruppi, Budget seguono = app), riga nuova fino alla Dashboard, grafici su celle con formule',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_x2_excel.js','Excel (grafica): validatore delle regole di Microsoft Excel, dashboard con formule = app, file «vivo» (importo, mese, budget), grafici, stampa, LibreOffice',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_a1_tel.js','designer A1: telefono (375 e 412 px, chiaro/scuro, testo grande): Piani leggibili (ricorrenti, gruppi, obiettivi), niente fuori schermo, contrasto del tema scuro, aree di tocco 44 px, data dell\'import, Home vuota col pulsante',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_a2_pc.js','A2 PC e tablet: «mese dopo» e «Oggi» accanto al mese, riepilogo 3+3, variabili di raggi e ombre (angoli piccoli/grandi), contrasto AA, Tab con anello, niente scorrimento orizzontale, stampa con finestra aperta, grafici con testo alternativo',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_a3_excel.js','A3 · grafica del file Excel: nome del file, proprietà, mesi brevi nei grafici, linee del mutuo senza pallini, ciambella leggibile, celle gialle del Budget vive, colonne di calcolo raggruppate, stampa del piano senza righe vuote, ricalcolo = valori salvati',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_g71_scelte.js','scelte dell\'utente 71: tocco sulla striscia dei giorni → giorno più vicino; tema scuro «Da guardare» ambra con bordo',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_g70_giudice.js','giudice 70: una sola regola per il contrasto del tema scuro (A1+A2), regole del telefono e del PC separate, raggi in variabili, menu prima del contenuto, nome del file Excel = guida, stessi comandi di prima',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_b3_confronto.js','velocità: schede e dati uguali alla copia vecchia (se presente, OLD=...)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
 ];
 let fail=0;const t0=Date.now();
