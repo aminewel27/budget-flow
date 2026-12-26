@@ -1372,6 +1372,150 @@ details.foldForm[open]>summary{margin-bottom:10px}
 }
 /* D1-5: Movimenti su telefono: la ricerca su una riga sua, in alto (prima il suggerimento era tagliato a metà parola) */
 @media(max-width:640px){#mov .row>#search{order:-1;flex:1 1 100%!important;min-width:0!important}}
+.movSearch>#search{flex:1 1 100%;min-width:0}
+.movTools{gap:6px;margin:0 0 4px}
+.movTools>button{background:transparent;box-shadow:none;border-color:transparent;color:var(--muted);font-weight:650}
+.movTools>button:hover{color:var(--text);background:var(--surface-2)}
+.movPills select.mtCat{flex:none;width:auto;max-width:210px;border-radius:99px;padding:8px 34px 8px 14px;font-weight:650;font-size:0.875rem;min-height:0;height:auto}
+.movPills select.mtCat.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft,rgba(59,79,216,.12))}
+@media(pointer:coarse){.movPills select.mtCat{min-height:44px}}
+/* ===== Design «E» tappa 1 (approvato dall'utente): Home «Oggi in primo piano», pannello +, Movimenti. Colori di sempre ===== */
+/* Riquadro principale: «Oggi puoi spendere», frase, barra del mese con il segno di oggi e le scadenze, tre caselle */
+.heroBig{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.heroBig .big{min-width:0}
+.heroInfo{flex:none;width:28px;height:28px;min-height:0;padding:0;margin-top:8px;border-radius:50%;font:italic 700 0.875rem/1 Georgia,"Times New Roman",serif;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.24);color:#fff;box-shadow:none}
+.heroInfo:hover{background:rgba(255,255,255,.24)}
+.heroSub{margin:-6px 0 0;font-size:0.9375rem;line-height:1.45;color:rgba(255,255,255,.84);max-width:62ch}
+.heroSub b{color:#fff;font-weight:700}
+.hBar{display:grid;gap:7px;margin-top:2px}
+.hTrack{position:relative;height:10px;border-radius:99px;background:rgba(255,255,255,.16);margin-top:16px}
+.hFill{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,var(--heat2),var(--heat3));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.hTrack.over .hFill{background:linear-gradient(90deg,var(--heat3),var(--heat4))}
+.hToday{position:absolute;top:-6px;bottom:-6px;width:3px;margin-left:-1.5px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px rgba(11,20,51,.35)}
+.hMarks{position:absolute;inset:0;pointer-events:none}
+.hMark{position:absolute;bottom:15px;transform:translateX(-50%);font-style:normal;font-size:0.75rem;line-height:1;pointer-events:auto;cursor:default}
+.hMark::after{content:"";position:absolute;left:50%;top:calc(100% + 1px);width:2px;height:5px;margin-left:-1px;border-radius:1px;background:rgba(255,255,255,.55)}
+.hCap{display:flex;justify-content:space-between;gap:10px;font-size:0.8125rem;color:rgba(255,255,255,.78)}
+.hCap .hTodayLbl{flex:none}
+.hTiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hTile{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:3px;align-content:start;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.09);min-width:0}
+.hTile:hover{background:rgba(255,255,255,.15)}
+.hTile:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.hTile span{font-size:0.75rem;color:rgba(255,255,255,.74);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hTile b{font-size:1.0625rem;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
+.heroSal{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:4px;border-top:1px solid rgba(255,255,255,.10)}
+.hero .heroSal .salLbl{flex:0 1 auto;margin:0;font-size:0.8125rem;font-weight:600;color:rgba(255,255,255,.78)}
+.hero .heroSal #salary{flex:1 1 9ch;max-width:220px!important;min-width:0}
+@media(max-width:760px){.hero .heroSal .salLbl{flex:0 1 auto;margin:0}.hero .heroSal #salary{flex:1 1 8ch!important;max-width:none!important}}
+@media(max-width:380px){.hTile{padding:9px 9px}.hTile b{font-size:0.9375rem}}
+html[data-hero="soft"] .heroSub,html[data-hero="soft"] .hCap,html[data-hero="soft"] .hTile span,html[data-hero="soft"] .hero .heroSal .salLbl{color:var(--muted)}
+html[data-hero="soft"] .heroSub b,html[data-hero="soft"] .hTile b{color:var(--text)}
+html[data-hero="soft"] .hTile{background:var(--surface-2)}
+html[data-hero="soft"] .hTrack{background:var(--surface-2)}
+html[data-hero="soft"] .hToday{background:var(--text);box-shadow:none}
+html[data-hero="soft"] .hMark::after{background:var(--border-strong)}
+html[data-hero="soft"] .heroInfo{background:var(--surface-2);border-color:var(--border);color:var(--text)}
+html[data-hero="soft"] .heroSal{border-color:var(--border)}
+/* con «oggi» in primo piano la striscia dei giorni si accorcia un po' */
+.hero.heroToday{gap:11px}
+.hero.heroToday .mLegend{display:none}   /* il significato dei colori resta nel testo di ogni giorno e della striscia */
+/* PC: «oggi» a sinistra, le tre caselle in colonna a destra */
+@media(min-width:1000px){
+  .hero.heroToday{grid-template-columns:minmax(0,1.5fr) minmax(220px,1fr);column-gap:28px;grid-template-areas:"nav nav" "lbl tiles" "big tiles" "sub tiles" "bar tiles" "gc gc"}
+  .hero.heroToday>.monthNav{grid-area:nav}.hero.heroToday>.heroLabel{grid-area:lbl}.hero.heroToday>.heroBig{grid-area:big}.hero.heroToday>.heroSub{grid-area:sub}
+  .hero.heroToday>.hBar{grid-area:bar}.hero.heroToday>#gaugeCaption{grid-area:gc}.hero.heroToday>.hTiles{grid-area:tiles;grid-template-columns:1fr;align-content:center}
+  .hero.heroToday>.mStrip{grid-area:strip}.hero.heroToday>.mAxis{grid-area:axis}.hero.heroToday>.mLegend{grid-area:leg}.hero.heroToday>.heroSal{grid-area:sal}
+  .hero.heroToday>.gauge{display:none}
+  .hero.heroToday .hTile{grid-template-columns:1fr auto;align-items:baseline;padding:12px 16px}
+  .hero.heroToday .hTile b{font-size:1.1875rem}
+}
+/* «In arrivo»: schede in fila, la più vicina in rosso */
+#upCard .upSub{font-size:0.75rem;font-weight:600;margin-left:4px}
+#upList{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity;scrollbar-width:thin}
+#upList .item.upT{flex:0 0 auto;width:clamp(150px,42%,210px);display:grid;grid-template-columns:minmax(0,1fr);gap:3px;align-content:start;justify-content:stretch;padding:12px 14px;border-radius:16px;background:var(--surface-2);scroll-snap-align:start}
+#upList .item.upT[data-id]{cursor:pointer}
+#upList .upT .when{font-size:0.8125rem;font-weight:700;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* giudice 67: date («Mer 23 dic · tra 3 gg») e nomi vanno a capo invece di essere tagliati */
+#upList .item.upT{width:clamp(164px,46%,240px)}
+#upList .upT .when{white-space:normal;overflow:visible}
+#upList .upT .l{align-items:flex-start}
+#upList .upT .t{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.25}
+#upList .upT .when.soon{color:var(--neg)}
+#upList .upT .l{gap:7px}
+#upList .upT .l .av{width:26px;height:26px;font-size:0.875rem;border-radius:8px;flex:none}
+#upList .upT .t{font-weight:700;font-size:0.9375rem}
+#upList .upT .upK{font-size:0.6875rem}
+#upList .upT b{font-size:1.0625rem;font-weight:800}
+/* «Da guardare»: al massimo 2, con i pulsanti che risolvono */
+#tipsCount{font-weight:700;color:var(--accent)}
+#tipsList{display:grid;gap:8px}
+/* Pannello +: importo, aiuti (importo abituale, categorie tipiche del giorno), categorie, tastierino; sotto il resto e «Ripeti con un tocco» */
+.typHint{margin:-6px 0 8px;text-align:center;font-size:0.8125rem;color:var(--muted)}
+.timeSug .rpLbl{color:var(--accent);font-weight:700}
+.timeSug{background:var(--accent-soft,rgba(59,79,216,.08));border-radius:14px;padding:5px 6px 5px 10px}
+.timeSug button{background:var(--surface)}
+.frLbl{margin:4px 2px 6px;font-size:0.6875rem;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);flex:none}
+.freqRow .frLbl{width:100%}
+.addPanel .freqRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;overflow:visible;padding:2px 0 8px;margin:6px 0 0}
+.addPanel .freqRow .frLbl{grid-column:1/-1;margin:0 2px}
+.addPanel .freqRow button.freq{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;align-content:start;gap:4px;min-height:84px;padding:10px 12px;border-radius:16px;white-space:normal;text-align:left;font-size:0.8125rem;font-weight:650;background:var(--surface-2);border:1px solid transparent}
+.addPanel .freqRow button.freq:hover{border-color:var(--accent)}
+.addPanel .freqRow button.freq .av{width:30px;height:30px;font-size:1rem;border-radius:10px}
+.addPanel .freqRow button.freq span:not(.av){display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25;max-width:100%;overflow-wrap:anywhere}
+.addPanel .freqRow button.freq b{font-size:0.875rem;font-weight:800}
+.addPanel .freqRow button.freq.var b{font-weight:600}
+.addPanel #quickAdd{display:flex!important;flex-direction:column}
+.addPanel #quickAdd .segRow{display:contents}
+.addPanel #quickAdd .segRow>.seg{flex:none;width:calc(100% - 46px);max-width:none;margin-bottom:8px}
+.addPanel #quickAdd .formGrid,.addPanel #quickAdd #aQuickHint{order:2}
+.addPanel #quickAdd .scanBtns{order:3;margin:10px 0 0}
+.addPanel #quickAdd .addMore,.addPanel #quickAdd .moreRow,.addPanel #quickAdd #aReceipt{order:3}
+.addPanel #quickAdd #freqRow{order:4}
+.addPanel #quickAdd .sheetBtns{order:9}
+.addPanel #quickAdd .scanBtns button{border-radius:12px}
+/* Movimenti: pastiglie, tre caselle, giorni con totale e barretta, «In programma» in una cornice tratteggiata */
+.movPills{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 2px;scrollbar-width:none}
+.movPills::-webkit-scrollbar{display:none}
+.movPills button{flex:none;border-radius:99px;padding:8px 16px;font-weight:650;font-size:0.875rem;background:var(--surface);border:1px solid var(--border-strong);box-shadow:none;color:var(--text);white-space:nowrap}
+.movPills button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.movPills button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 88%,#0B1433)}
+.movStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 4px}
+.movStats>div{display:grid;gap:2px;padding:10px 12px;border-radius:14px;background:var(--surface-2);min-width:0}
+.movStats span{font-size:0.75rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.movStats b{font-size:1.0625rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#movSummary{margin:8px 2px;font-size:0.8125rem}
+.dayHead{align-items:center;gap:10px}
+.dayHead>b{flex:none}
+.dBar{flex:1 1 auto;height:4px;border-radius:99px;background:var(--surface-2);overflow:hidden;min-width:24px}
+.dBar>i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.dayHead>.num{flex:none}
+.futBox{border:1.5px dashed color-mix(in srgb,var(--accent) 45%,var(--border));border-radius:16px;padding:4px 6px 6px;margin:6px 0 4px;display:grid;gap:4px}
+.futBox>.dayHead:first-child{margin-top:4px}
+.recPrevH{margin:10px 6px 2px;font-size:0.75rem}
+.recPrev{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 10px;border-radius:14px}
+.recPrev .l{display:flex;align-items:center;gap:12px;min-width:0}
+.recPrev .l>span:last-child{min-width:0}
+.recPrev .t{display:block;font-weight:600;font-size:0.9062rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recPrev .muted{display:block;font-size:0.7812rem}
+.recPrev .amt{font-weight:700;white-space:nowrap;font-size:0.9375rem;color:var(--muted)}
+@media(pointer:coarse){.movPills button,.hTile,.heroInfo{min-height:44px}.heroInfo{width:44px;margin-top:0}}
+@media(max-width:380px){.movStats>div{padding:9px 9px}.movStats b{font-size:0.9375rem}}
+/* testo grande sul telefono: le caselle vanno a capo invece di tagliare le cifre */
+@media(max-width:760px){html.zoomBig :is(.hTiles,.movStats){grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr))}html.zoomBig .hTile{padding:9px 10px}}
+/* testo grande sul telefono: gli aiuti del pannello + scendono sotto il tastierino (resta intero sopra «Aggiungi») */
+@media(max-width:999px){html.zoomBig .addPanel #quickAdd :is(#aTyp,#timeSug){order:1}html.zoomBig .addPanel .typHint{margin:2px 0 8px}}
+
+/* giudice 67: riquadro «Il mese giorno per giorno» (striscia dei giorni e stipendio) sotto il riquadro blu, su fondo chiaro/scuro della scheda */
+.monthCard{display:grid;gap:8px}
+.monthCard .cardHead{margin-bottom:0}
+.monthCard .mAxis,.monthCard .mLegend{color:var(--muted)}
+.monthCard .mStrip button.fut i{border-color:var(--border-strong,var(--border))}
+.monthCard .mStrip button.t::after{background:var(--text)}
+.monthCard .mStrip button:focus-visible{outline-color:var(--accent)}
+.monthCard .mSal{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:10px;margin-top:4px;border-top:1px solid var(--border)}
+.monthCard .mSal .salLbl{flex:0 1 auto;margin:0;font-size:0.8125rem;font-weight:600;color:var(--muted);opacity:1}
+.monthCard .mSal #salary{flex:1 1 9ch;max-width:240px;min-width:0}
+@media(max-width:760px){.monthCard .mSal #salary{max-width:none}}
 </style>
 <style id="userStyle"></style>
 </head>
@@ -1484,16 +1628,31 @@ details.foldForm[open]>summary{margin-bottom:10px}
       <button class="navBtn" id="nextM" aria-label="Mese successivo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
       <button class="small" id="btnToday">Oggi</button>
       <div class="spacer"></div>
-      <label for="salary" class="salLbl">Stipendio del mese €</label>
-      <input id="salary" inputmode="decimal" placeholder="0,00" style="max-width:200px" class="num" autocomplete="off">
     </div>
     <div class="heroLabel" id="heroLabel">Saldo del mese</div>
-    <div class="big num" id="saldoBig">—</div>
+    <div class="heroBig"><div class="big num" id="saldoBig">—</div><button type="button" class="heroInfo" id="heroInfo" hidden aria-label="Come è calcolata questa cifra" title="Come è calcolata questa cifra">i</button></div>
+    <p class="heroSub" id="heroSub" hidden></p>
+    <div class="hBar" id="hBar" hidden>
+      <div class="hTrack" id="hTrack" role="progressbar" aria-label="Quota del disponibile già usata" aria-valuemin="0" aria-valuemax="100"><i class="hFill" id="hFill"></i><span class="hToday" id="hToday" aria-hidden="true"></span><span class="hMarks" id="hMarks"></span></div>
+      <div class="hCap num"><span id="hBarCap"></span><span class="hTodayLbl" aria-hidden="true">▲ oggi</span></div>
+    </div>
     <div class="gauge" id="gauge" role="progressbar" aria-label="Quota delle entrate spesa" aria-valuemin="0" aria-valuemax="100"><i style="width:0%"></i></div>
     <div class="muted num" id="gaugeCaption"></div>
+    <div class="hTiles" id="hTiles">
+      <button type="button" class="hTile" id="htIncB" title="Stipendio e altre entrate del mese: tocca per cambiare lo stipendio"><span>Entrate</span><b class="num money" id="htInc"></b></button>
+      <button type="button" class="hTile" id="htExpB" title="Spese del mese: tocca per vederle in Movimenti"><span>Spese</span><b class="num money" id="htExp"></b></button>
+      <button type="button" class="hTile" id="htUpB"><span id="htUpL">Nel mese</span><b class="num money" id="htUp"></b></button>
+    </div>
+  </div>
+  <div class="card monthCard" id="monthCard">
+    <div class="cardHead"><h3>Il mese giorno per giorno</h3></div>
     <div class="mStrip" id="mStrip" role="group" aria-label="Spese giorno per giorno"></div>
     <div class="mAxis"><span>1</span><span id="mAxT"></span><span id="mAxE"></span></div>
     <div class="mLegend" aria-hidden="true"><span>giorni tranquilli</span><i></i><span>giorni cari</span></div>
+    <div class="mSal">
+      <label for="salary" class="salLbl">Stipendio del mese €</label>
+      <input id="salary" inputmode="decimal" placeholder="0,00" class="num" autocomplete="off">
+    </div>
   </div>
   <div class="card todayCard" id="todayCard" hidden>
     <div class="tcTop">
@@ -1510,13 +1669,13 @@ details.foldForm[open]>summary{margin-bottom:10px}
     <button class="ghost small" id="sumReadyClose" aria-label="Nascondi fino al mese prossimo" title="Nascondi fino al mese prossimo">✕</button>
   </div>
   <div class="card upCard" id="upCard" hidden>
-    <div class="cardHead"><h3>In arrivo nei prossimi 7 giorni</h3><span class="muted num" id="upTotal"></span></div>
+    <div class="cardHead"><h3>In arrivo <small class="muted upSub">prossimi 7 giorni</small></h3><span class="muted num" id="upTotal"></span></div>
     <div id="upList" class="list"></div>
     <button class="small ghost upMore" id="upMore" hidden>Mostra tutte</button>
     <div class="row upBtns"><button class="small" id="upIcs" title="Aggiungi scadenze, rate e abbonamenti al calendario del telefono o del PC, con promemoria">📅 Aggiungi al calendario</button></div>
   </div>
   <div class="card tipsCard" id="tipsCard" hidden>
-    <div class="cardHead"><h3>Avvisi e consigli</h3><span class="muted" id="tipsCount"></span></div>
+    <div class="cardHead"><h3>Da guardare</h3><span class="muted num" id="tipsCount"></span></div>
     <div id="tipsList"></div>
     <button class="ghost small" id="tipsMore" hidden></button>
   </div>
@@ -1545,6 +1704,8 @@ details.foldForm[open]>summary{margin-bottom:10px}
     </div>
     <div class="freqRow" id="freqRow" hidden aria-label="Spese frequenti: un tocco per aggiungerle"></div>
     <div class="qaBig" id="qaBig"><input id="aAmount" inputmode="decimal" placeholder="0" class="num" aria-label="Importo in euro" autocomplete="off"><span class="qaCur" aria-hidden="true">€</span></div>
+    <p class="typHint" id="aTyp" hidden aria-live="polite"></p>
+    <div class="recPick timeSug" id="timeSug" role="group" aria-label="Categorie tipiche per questo giorno" hidden></div>
     <div class="recPick" id="recPick" role="group" aria-label="Usate di recente" hidden></div>
     <div class="recPick incSug" id="incSug" role="group" aria-label="Entrate frequenti: un tocco compila descrizione e importo" hidden></div>
     <div class="catPick" id="catPick" role="group" aria-label="Gruppo"></div>
@@ -1854,15 +2015,25 @@ details.foldForm[open]>summary{margin-bottom:10px}
       <h2 id="movMonth" aria-live="polite"></h2>
       <button class="navBtn" id="movNext" aria-label="Mese successivo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
     </div>
-    <div class="row">
-      <button class="xlsBtn small" title="Scarica tutti i movimenti e i riepiloghi in Excel"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg>Excel</button>
-      <input id="search" type="search" placeholder="Cerca o chiedi, es. bar di ottobre" style="flex:2;min-width:180px" aria-label="Cerca movimenti">
-      <select id="fCat" style="flex:1;min-width:150px" aria-label="Filtra"></select>
-      <button class="small" id="btnSel" title="Seleziona più movimenti per cambiarli o eliminarli insieme (oppure tieni premuto un movimento)">☑ Seleziona</button>
-      <button class="small" id="btnBank2" title="Importa i movimenti dall'estratto conto della banca">Importa dalla banca</button>
+    <div class="row movSearch">
+      <input id="search" type="search" placeholder="Cerca o chiedi, es. bar di ottobre" aria-label="Cerca movimenti">
+    </div>
+    <div class="movPills" id="movPills" role="group" aria-label="Mostra solo">
+      <button type="button" data-mt="" aria-pressed="true" id="mtAll">Tutto</button><button type="button" data-mt="exp" aria-pressed="false">Spese</button><button type="button" data-mt="inc" aria-pressed="false">Entrate</button><button type="button" data-mt="fut" aria-pressed="false">In programma</button>
+      <select id="fCat" class="mtCat" aria-label="Filtra"></select>
     </div>
     <div id="askBox" class="askBox" hidden aria-live="polite"></div>
-    <div class="muted num" id="movSummary" style="margin:10px 2px" aria-live="polite"></div>
+    <div class="movStats" id="movStats" hidden>
+      <div><span>Spese</span><b class="num money" id="msExp"></b></div>
+      <div><span>Entrate</span><b class="num money pos" id="msInc"></b></div>
+      <div><span id="msAvgL">Media/giorno</span><b class="num money" id="msAvg"></b></div>
+    </div>
+    <div class="muted num" id="movSummary" aria-live="polite"></div>
+    <div class="row movTools">
+      <button class="small" id="btnSel" title="Seleziona più movimenti per cambiarli o eliminarli insieme (oppure tieni premuto un movimento)">☑ Seleziona</button>
+      <button class="xlsBtn small" title="Scarica tutti i movimenti e i riepiloghi in Excel"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg>Excel</button>
+      <button class="small" id="btnBank2" title="Importa i movimenti dall'estratto conto della banca">Importa dalla banca</button>
+    </div>
     <div id="moves" class="list"></div>
   </div>
 </section>
@@ -2491,7 +2662,7 @@ details.foldForm[open]>summary{margin-bottom:10px}
 <input id="eCamPicker" type="file" accept="image/*" capture="environment" hidden>
 <input id="importFile" type="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=2026.12.67"></script>
+<script src="app.js?v=2026.12.68"></script>
 <script>/* se lo script non è arrivato (aggiornamento a metà senza rete) */if(typeof APP_VERSION==="undefined"){var b=document.getElementById("boot");if(b){b.hidden=false;b.innerHTML='<p style="max-width:22em;text-align:center;line-height:1.5">Aggiornamento non completato: collegati a internet e riapri l’app. I tuoi dati sono al sicuro sul telefono.</p><button type="button" onclick="location.reload()" style="margin-top:12px">Riprova</button>'}addEventListener("online",function(){location.reload()})}</script>
 </body>
 </html>

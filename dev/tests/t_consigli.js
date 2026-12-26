@@ -22,7 +22,7 @@ const {chromium,openApp}=require('./lib'),{gen}=require('./gen');
   // uguali al calcolo da zero, anche se subito dopo il gesto si cambia scheda o mese (lettura della pagina senza ridisegnare)
   const dom=(wait)=>p.evaluate(async w=>{await new Promise(r=>setTimeout(r,w));const shown=$('tipsCard').hidden?'':[...$('tipsList').querySelectorAll('p')].map(x=>x.textContent).join('§');
     const save=[renderTips.k,renderTips.st,renderTips.tips,renderTips.acts,tipActs];renderTips.k=null;const tips=buildTips();[renderTips.k,renderTips.st,renderTips.tips,renderTips.acts,tipActs]=save;
-    const d=document.createElement('div');const want=(tipsAll?tips:tips.slice(0,3)).map(t=>{d.innerHTML=t.text;return d.textContent}).join('§');
+    const d=document.createElement('div');const want=(tipsAll?tips:tips.slice(0,2))   /* design «E»: «Da guardare» mostra i primi 2 */.map(t=>{d.innerHTML=t.text;return d.textContent}).join('§');
     return{same:shown===want,curTab,n:tips.length}},wait);
   await p.evaluate(()=>{state.expenses.push({id:'tE1',date:todayStr(),amount:350,category:'Ristorante',note:'cena prova',u:now()},{id:'tE2',date:todayStr(),amount:260,category:'Ristorante',note:'cena prova 2',u:now()});idxValid=false;show('dash');save()});await p.waitForTimeout(150);
   const edit=v=>`openEdit('tE1');$('eAmount').value='${v}';saveExpense()`;

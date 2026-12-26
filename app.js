@@ -28,7 +28,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.67';
+const APP_VERSION='2026.12.68';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -58,6 +58,8 @@ const SMOOTH=()=>matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'s
 const euroRaw=n=>fmt.format(Number(n)||0);          // per esportazioni: sempre con l'importo vero
 let privOn=false;                                   // modalità privata: importi nascosti sullo schermo
 const euro=n=>privOn?'••• €':euroRaw(n);
+const FMT0=new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',maximumFractionDigits:0,minimumFractionDigits:0,useGrouping:'always'});
+const euroInt=n=>privOn?'••• €':FMT0.format(Math.round(Number(n)||0));   // cifre «circa» (frase della Home): senza centesimi
 if(/[?&]view=oggi\b/.test(location.search))document.documentElement.classList.add('miniMode');
 const pad=n=>String(n).padStart(2,'0');
 const round2=n=>Math.round(n*100)/100;
@@ -606,6 +608,8 @@ function show(id){
   if(!TABS.includes(id))id='dash';
   if(arranging&&arranging!==id)stopArrange();
   if(selOn&&id!==curTab)stopSel();
+  // pastiglie di Movimenti (Spese/Entrate/In programma): valgono finché resti lì; entrando da un'altra scheda si riparte da «tutto»
+  if(id==='mov'&&curTab!=='mov'){if(!show.keepMt)movType='';show.keepMt=0}
   curTab=id;document.body.dataset.tab=id;
   $('arrangeBtn').hidden=!canArrange(id);
   $('pageTitle').textContent=TAB_NAMES[id];
@@ -679,6 +683,7 @@ function renderSelects(){
   if(!$('aDate').value)$('aDate').value=sel;
 }
 
+let heroFc=null,heroA;
 function renderDash(){
   $('monthLabel').textContent=cap(new Date(y,m-1,1).toLocaleDateString('it-IT',{month:'long',year:'numeric'}));
   const t=totalMonth(), sal=Number(state.salary[ym()]||0), extra=sum(incMonth()), inc=round2(sal+extra), saldo=inc-t;
@@ -728,8 +733,9 @@ function renderDash(){
       // spese fisse inserite a mano (es. mutuo) non ancora arrivate questo mese e non coperte da una ricorrente
       +[...fixedCats()].reduce((s2,[c,f])=>expMonth().some(e=>e.category===c)||state.recurring.some(r=>r.category===c&&r.start<=cur&&(!r.end||r.end>=cur))?s2:s2+f.amount,0);
     $('forecast').textContent=t||upcoming?euro(t+rate*(dim-el)+upcoming):'—';
+    heroFc={total:t+rate*(dim-el)+upcoming,rate,has:!!(t||upcoming)};
     $('forecast').parentElement.title='Spese già fatte + stima delle spese variabili fino a fine mese + ricorrenti ancora da registrare';
-  }else $('forecast').textContent='—';
+  }else{$('forecast').textContent='—';heroFc=null}
 
   // Confronto con il mese prima sullo STESSO periodo (es. 1–10 dicembre contro 1–10 novembre)
   const pv=new Date(y,m-2,1), pY=pv.getFullYear(), pM=pv.getMonth()+1, vp=$('vsPrev');
@@ -740,8 +746,9 @@ function renderDash(){
   vp.parentElement.title=isCurrent?`Spese dal 1 al ${el} di questo mese contro lo stesso periodo del mese prima`:'Spese del mese contro il mese prima';
 
   renderStrip();
+  try{renderHero({t,inc,sal,extra,saldo,isCurrent,isFuture,plannedM,avgAll})}catch(err){logError(err,'riquadro principale')}
   // i riquadri nascosti della Home non si calcolano (si ridisegnano appena li riattivi)
-  if(!homeOff('chartCard'))renderChart(avgAll);if(!homeOff('calRow')){renderCalendar();renderDay()}if(!homeOff('catCard'))renderCats();renderDashGoals();renderAccCard();renderDebtCard();renderHealth();renderNoSpend();renderAddMore();renderToday();renderUpcoming();renderSumReady();if(tipsLater){tipsLater=false;clearTimeout(renderTips.t);renderTips.t=setTimeout(()=>{try{if(curTab==='dash')renderTips()}catch(err){logError(err,'consigli')}},60)}else renderTips();renderFreq();   // dopo un'aggiunta i consigli arrivano un attimo dopo: il pannello si chiude subito
+  if(!homeOff('chartCard'))renderChart(avgAll);if(!homeOff('calRow')){renderCalendar();renderDay()}if(!homeOff('catCard'))renderCats();renderDashGoals();renderAccCard();renderDebtCard();renderHealth();renderNoSpend();renderAddMore();renderToday(heroA);heroA=undefined;renderUpcoming();renderSumReady();if(tipsLater){tipsLater=false;clearTimeout(renderTips.t);renderTips.t=setTimeout(()=>{try{if(curTab==='dash')renderTips()}catch(err){logError(err,'consigli')}},60)}else renderTips();renderFreq();   // dopo un'aggiunta i consigli arrivano un attimo dopo: il pannello si chiude subito
   try{renderHomeExtras()}catch(err){logError(err,'riquadri home')}
 }
 
@@ -942,7 +949,7 @@ function renderYearCompare(){
 
 // formattatori di data creati una volta sola: crearli a ogni riga è lento
 const DF_DAY=new Intl.DateTimeFormat('it-IT',{weekday:'short',day:'numeric',month:'short',year:'numeric'}),DF_MOVD=new Intl.DateTimeFormat('it-IT',{weekday:'long',day:'numeric',month:'long'}),DF_UP=new Intl.DateTimeFormat('it-IT',{weekday:'long',day:'numeric',month:'short'});
-const MOV_PAGE=150;let movLimit=MOV_PAGE;
+const MOV_PAGE=150;let movLimit=MOV_PAGE,movType='';   // movType: pastiglie di Movimenti ('' tutto, exp, inc, fut)
 // periodo della barra toccata in Analisi: vale solo finché resta lo stesso filtro e non si cerca nulla
 let movRange=null;
 function renderMoves(){
@@ -959,37 +966,68 @@ function renderMoves(){
   else{const inG=fc.startsWith('g:')?new Set(groupCats(fc.slice(2))):null;
     exp=fc===ONLY_INC?[]:(global?state.expenses:expMonth()).filter(e=>(!fc||(inG?inG.has(e.category):e.category===fc))&&match(e)&&(!rg||(e.date>=rg.from&&e.date<=rg.to)));
     inc=fc&&fc!==ONLY_INC?[]:(global?state.incomes:incMonth()).filter(match)}
+  const tdM=todayStr();
+  // design «E»: pastiglie Spese / Entrate / In programma = restringono quello che si sta guardando (mese, periodo o ricerca)
+  const mt=movType;
+  if(mt==='exp')inc=[];else if(mt==='inc')exp=[];else if(mt==='fut'){exp=exp.filter(e=>e.date>tdM);inc=inc.filter(e=>e.date>tdM)}
+  const perLbl=ask?'Risultati':rg?rg.label:global?'Tutto l’archivio':cap(MONTHS[m-1]);
+  $('mtAll').textContent=perLbl;$('fCat').classList.toggle('on',!!fc);
+  for(const bt of $('movPills').querySelectorAll('[data-mt]'))bt.setAttribute('aria-pressed',bt.dataset.mt===mt);
   // prima quello che è «in programma» (date future, dalla più vicina), poi i movimenti già fatti (dal più recente)
-  const tdM=todayStr(),arr=[...inc.map(e=>({e,inc:true})),...exp.map(e=>({e,inc:false}))].sort((a,b)=>{const fa=a.e.date>tdM,fb=b.e.date>tdM;return fa!==fb?(fa?-1:1):fa?byDateDesc(b.e,a.e):byDateDesc(a.e,b.e)});
+  const arr=[...inc.map(e=>({e,inc:true})),...exp.map(e=>({e,inc:false}))].sort((a,b)=>{const fa=a.e.date>tdM,fb=b.e.date>tdM;return fa!==fb?(fa?-1:1):fa?byDateDesc(b.e,a.e):byDateDesc(a.e,b.e)});
   const futN=arr.findIndex(x=>x.e.date<=tdM),nFut=futN<0?arr.length:futN,futExp=round2(arr.slice(0,nFut).reduce((a,x)=>x.inc?a:a+x.e.amount,0));
   movIds=arr.map(x=>x.e.id);
+  const sExp=sum(exp),sInc=sum(inc);
   $('movSummary').textContent=(ask?'Movimenti trovati: ':rg?rg.label+': ':global?'Ricerca in tutto l’archivio: ':MONTHS[m-1]+' '+y+': ')
-    +arr.length+(arr.length===1?' movimento':' movimenti')+' · spese '+euro(sum(exp))+(futExp>0?` (di cui ${euro(futExp)} in programma)`:'')+(inc.length?' · entrate '+euro(sum(inc)):'');
+    +arr.length+(arr.length===1?' movimento':' movimenti')+' · spese '+euro(sExp)+(futExp>0?` (di cui ${euro(futExp)} in programma)`:'')+(inc.length?' · entrate '+euro(sInc):'');
+  // tre caselle: spese, entrate e media al giorno (giorni del periodo; mese in corso: fino a oggi). Ricerca in tutto l'archivio: numero di movimenti
+  {const curM=ym()===tdM.slice(0,7),futM=ym()>tdM.slice(0,7);let days=0;
+    if(rg)days=Math.round((Date.parse(rg.to+'T12:00:00')-Date.parse(rg.from+'T12:00:00'))/864e5)+1;
+    else if(!global&&!ask&&!futM)days=curM?+tdM.slice(8):new Date(y,m,0).getDate();
+    const pastExp=curM&&!global&&!rg?sum(exp.filter(e=>e.date<=tdM)):sExp;
+    $('movStats').hidden=!arr.length&&!movType;
+    const fit=v=>Math.abs(v)>=1000?euroInt(v):euro(v);   // caselle strette: oltre i mille senza centesimi (esatti nella riga sotto)
+    $('msExp').textContent=fit(sExp);$('msInc').textContent=fit(sInc);$('msExp').title=euro(sExp);$('msInc').title=euro(sInc);
+    $('msAvgL').textContent=days&&mt!=='inc'&&mt!=='fut'?'Media/giorno':'Movimenti';
+    $('msAvg').textContent=days&&mt!=='inc'&&mt!=='fut'?euro(round2(pastExp/days)):String(arr.length);
+    $('msAvg').parentElement.title=days&&mt!=='inc'&&mt!=='fut'?`Spese ${curM&&!rg?'fino a oggi':'del periodo'} diviso ${days} giorni`:''}
   const rgBtn=rg?`<button type="button" class="ghost small" data-mov-all style="margin:0 2px 8px">Mostra tutto l’archivio</button>`:'';
-  if(!arr.length){   // D1-4: mese vuoto senza ricerca né filtro: si dice cosa fare e c'è il pulsante per aggiungere
-    const bare=!q&&!fc&&!rg&&!global;
-    $('moves').innerHTML=rgBtn+(bare?`<div class="empty">Nessun movimento in ${esc(MONTHS[m-1].toLowerCase())}&nbsp;${y}.<br><button type="button" class="primary" data-mov-add style="margin-top:12px">＋ Aggiungi una spesa</button></div>`:'<div class="empty">Nessun movimento trovato.</div>');return}
+  // ricorrenti del mese in corso non ancora registrate: si vedono in «In programma» (non sono movimenti: non contano nei totali)
+  const recs=!global&&!rg&&!ask&&ym()===tdM.slice(0,7)&&mt!=='inc'?heroMarks().out.flatMap(x=>x.items.filter(i=>i.rec).map(i=>({...i,date:x.date}))):[];
+  if(!arr.length&&!recs.length){   // D1-4: mese vuoto senza ricerca né filtro: si dice cosa fare e c'è il pulsante per aggiungere
+    const bare=!q&&!fc&&!rg&&!global&&!mt;
+    $('moves').innerHTML=rgBtn+(bare?`<div class="empty">Nessun movimento in ${esc(MONTHS[m-1].toLowerCase())}&nbsp;${y}.<br><button type="button" class="primary" data-mov-add style="margin-top:12px">＋ Aggiungi una spesa</button></div>`
+      :mt==='fut'&&!q&&!fc?`<div class="empty">Niente in programma ${rg?'nel periodo':global?'':'in '+esc(MONTHS[m-1].toLowerCase())+'&nbsp;'+y}.</div>`:'<div class="empty">Nessun movimento trovato.</div>');return}
   const tagHead=q.startsWith('#')&&q.length>1?tagSummaryHtml(q,exp):'';
   const sub=new Map(),subI=new Map(),yNow=todayStr().slice(0,4);for(const{e,inc:i}of arr){const M=i?subI:sub;M.set(e.date,(M.get(e.date)||0)+e.amount)}
+  let dMax=0;for(const v of sub.values())if(v>dMax)dMax=v;
   let html='',curDay='';
   // nella vista del mese «In programma» è chiuso (si apre con un tocco e l'app lo ricorda): in cima ci sono le spese già fatte
-  const futFold=nFut>0&&!global&&!local.futOpen;
+  const futFold=nFut+recs.length>0&&!global&&!local.futOpen&&mt!=='fut';
+  const recTot=round2(recs.reduce((a,x)=>a+x.amount,0)),nF=nFut+recs.length;
+  const recHtml=()=>recs.length?`<p class="recPrevH muted">Ricorrenti in arrivo, si registrano da sole il giorno giusto</p>`+recs.map(x=>{const d=new Date(x.date+'T12:00:00');
+    return`<div class="recPrev"><span class="l">${avatar(x.category,catColor(x.category))}<span><span class="t">↻ ${esc(x.title)}</span><span class="muted">${esc(cap(DF_MOVD.format(d)))} · ricorrente</span></span></span><span class="amt num money">${euro(x.amount)}</span></div>`}).join(''):'';
+  if(nF)html+=global?`<h3 class="movSec">📅 In programma <small class="muted">${nFut} ${nFut===1?'movimento':'movimenti'}</small></h3>`
+    :`<h3 class="movSec"><button type="button" class="ghost small" data-fut-tog aria-expanded="${!futFold}">📅 In programma · ${nF} ${nF===1?'voce':'voci'}${futExp+recTot>0?' · '+euro(round2(futExp+recTot)):''} <span aria-hidden="true">${futFold?'▸':'▾'}</span></button></h3>`;
+  if(nF&&!futFold)html+='<div class="futBox">';
   arr.slice(0,movLimit+(futFold?nFut:0)).forEach(({e,inc:i},ix)=>{
-    if(nFut&&ix===0)html+=global?`<h3 class="movSec">📅 In programma <small class="muted">${nFut} ${nFut===1?'movimento':'movimenti'}</small></h3>`
-      :`<h3 class="movSec"><button type="button" class="ghost small" data-fut-tog aria-expanded="${!futFold}">📅 In programma · ${nFut} ${nFut===1?'movimento':'movimenti'}${futExp>0?' · '+euro(futExp):''} <span aria-hidden="true">${futFold?'▸':'▾'}</span></button></h3>`;
     if(futFold&&ix<nFut)return;
-    if(nFut&&ix===nFut)html+='<h3 class="movSec">Già fatti</h3>';
+    if(nF&&ix===nFut){if(!futFold)html+=recHtml()+'</div>';if(ix<arr.length)html+='<h3 class="movSec">Già fatti</h3>'}
     if(e.date!==curDay){
       curDay=e.date;
       const dd=new Date(curDay+'T12:00:00'),nice=curDay===todayStr()?'Oggi':(curDay.slice(0,4)===yNow?DF_MOVD:DF_DAY).format(dd);
-      html+=`<div class="dayHead"><b>${esc(nice)}</b><span class="num">${subI.has(curDay)?`<span class="pos">+${euro(subI.get(curDay))}</span>`:''}${sub.has(curDay)?`<span class="muted">${euro(sub.get(curDay))}</span>`:''}</span></div>`;
+      const w=sub.has(curDay)&&dMax>0?Math.max(3,sub.get(curDay)/dMax*100):0;
+      html+=`<div class="dayHead"><b>${esc(nice)}</b><i class="dBar" aria-hidden="true"><i style="width:${w.toFixed(0)}%"></i></i><span class="num">${subI.has(curDay)?`<span class="pos">+${euro(subI.get(curDay))}</span>`:''}${sub.has(curDay)?`<span class="muted">${euro(sub.get(curDay))}</span>`:''}</span></div>`;
     }
     html+=i?itemHtml(e,e.note||'Entrata','Entrata',true):itemHtml(e,e.note||e.category,e.note?e.category:'');
   });
+  // solo cose in programma (o tutte già mostrate): la cornice si chiude qui
+  if(nF&&!futFold&&(nFut>=Math.min(arr.length,movLimit)))html+=recHtml()+'</div>';
   // Si mostrano 150 voci alla volta: anche con anni di dati la pagina resta leggera
   {const lim=movLimit+(futFold?nFut:0);if(arr.length>lim)html+=`<button class="more" data-more="1">Mostra altri ${Math.min(MOV_PAGE,arr.length-lim)} · ne restano ${arr.length-lim}</button>`}
   $('moves').innerHTML=rgBtn+tagHead+html;
 }
+$('movPills').addEventListener('click',ev=>{const b=ev.target.closest('[data-mt]');if(!b)return;const v=b.dataset.mt;movType=movType===v?'':v;movLimit=MOV_PAGE;renderMoves()});
 
 const fmtMB=b=>b>=1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(b/1024))+' KB';
 let storageRun=0;
@@ -3264,12 +3302,14 @@ function applyPreset(x){
 }
 
 // ---------- Dashboard: parti visibili e ordine ----------
-const DASH_PARTS=[['todayCard','Oggi puoi spendere'],['quickAdd','Aggiunta rapida'],['sumReady','Riepilogo del mese appena finito'],['tipsCard','Avvisi e consigli'],['upCard','In arrivo nei prossimi 7 giorni'],
+const DASH_PARTS=[['monthCard','Il mese giorno per giorno (e stipendio)'],['todayCard','Oggi puoi spendere'],['quickAdd','Aggiunta rapida'],['sumReady','Riepilogo del mese appena finito'],['tipsCard','Da guardare (avvisi e consigli)'],['upCard','In arrivo nei prossimi 7 giorni'],
   ['kpiRow','I quattro numeri del mese'],['askCard','Chiedi'],['chartCard','Andamento giornaliero'],['calRow','Calendario e dettaglio del giorno'],
   ['catCard','Ripartizione per categoria'],['dashGoals','Obiettivi di risparmio'],['accCard','I tuoi conti'],['debtCard','Chi deve a chi'],
   ['healthCard','Salute delle tue finanze'],['nsCard','Sfida: giorni senza spese extra'],['homeRecent','Ultimi movimenti'],['homeBud','Budget in evidenza'],['homePie','Torta delle spese']];
 // riquadri nuovi della Home (partono nascosti) e stato della selezione multipla
 const HOME_NEW_OFF=['homeRecent','homeBud','homePie'];
+// sempre visibili (si possono spostare, non nascondere): l'aggiunta rapida e il riquadro con lo stipendio del mese (giudice 67)
+const HOME_FIXED=['quickAdd','monthCard'];
 const SEL_LISTS=['moves','dayList','calDayList','hrList'];
 let selOn=false,selIds=new Set(),selSrc='',selLast='',movIds=[],selAct='';
 // ---------- Blocchi spostabili in ogni scheda ----------
@@ -3289,7 +3329,7 @@ function layoutOf(tab){
   if(tab==='dati'&&Array.isArray(d.order)&&!d.v62){d.order=['backupCard',...d.order.filter(k=>k!=='backupCard'&&k!=='aiCard'),'aiCard'];d.v62=1;writeJSON(LOCAL_KEY,local)}
   const order=(Array.isArray(d.order)?d.order:[]).filter((k,i,a)=>keys.includes(k)&&a.indexOf(k)===i);
   keys.forEach((k,i)=>{if(!order.includes(k)){const prev=keys.slice(0,i).reverse().find(x=>order.includes(x));order.splice(prev?order.indexOf(prev)+1:0,0,k)}});
-  const off=(Array.isArray(d.off)?d.off:[]).filter(k=>keys.includes(k)&&k!=='quickAdd');
+  const off=(Array.isArray(d.off)?d.off:[]).filter(k=>keys.includes(k)&&!(tab==='dash'&&HOME_FIXED.includes(k)));
   if(tab==='dash'){const on2=Array.isArray(d.on)?d.on:[];for(const k of HOME_NEW_OFF)if(keys.includes(k)&&!on2.includes(k)&&!off.includes(k))off.push(k)}
   return{order,off};
 }
@@ -3326,7 +3366,7 @@ function drawBars(){
     bar.innerHTML=`<button type="button" class="blkGrip" data-arr-drag="${esc(k)}" aria-label="Trascina ${nm}" title="Tieni premuto e trascina"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/></svg></button>`
       +`<span class="blkName">${nm}</span>`
       +`<button type="button" data-arr-up="${esc(k)}"${i>0?'':' disabled'} aria-label="Sposta su ${nm}">↑</button><button type="button" data-arr-down="${esc(k)}"${i>=0&&i<vis.length-1?'':' disabled'} aria-label="Sposta giù ${nm}">↓</button>`
-      +`<button type="button" class="blkEye" data-arr-hide="${esc(k)}" aria-pressed="${off}"${k==='quickAdd'?' disabled title="L’aggiunta rapida resta sempre visibile"':''}>${off?'Mostra':'Nascondi'}</button>`;
+      +`<button type="button" class="blkEye" data-arr-hide="${esc(k)}" aria-pressed="${off}"${HOME_FIXED.includes(k)?` disabled title="${k==='quickAdd'?'L’aggiunta rapida':'Il riquadro con lo stipendio'} resta sempre visibile"`:''}>${off?'Mostra':'Nascondi'}</button>`;
   }
 }
 function moveBlock(k,dir){
@@ -3406,6 +3446,9 @@ function applyTheme(){
     if(!local.home2){const off=['kpiRow','chartCard','calRow','catCard','askCard','homeBud','homePie'];
       local.dash={order:['todayCard','quickAdd','sumReady','tipsCard','upCard','homeRecent','healthCard','nsCard','debtCard','accCard','dashGoals','homeBud','kpiRow','chartCard','calRow','catCard','askCard','homePie'],off,on:HOME_NEW_OFF.filter(k=>!off.includes(k))};
       local.home2=1;writeJSON(LOCAL_KEY,local)}
+    // una sola volta (design «E»): «In arrivo» sale sopra «Da guardare», solo se erano ancora nell'ordine di partenza (un ordine scelto da te resta)
+    if(!local.home3){const o=local.dash?.order;if(Array.isArray(o)){const i=o.indexOf('tipsCard');if(i>=0&&o[i+1]==='upCard'){o[i]='upCard';o[i+1]='tipsCard'}}
+      local.home3=1;writeJSON(LOCAL_KEY,local)}
     renderLogo();placeAdd();applyDashLayout();setupFolds()}catch(err){logError(err,'logo / dashboard')}
   H.style.setProperty('--zoom',lpref('scale'));
   H.classList.toggle('zoomBig',+lpref('scale')>1.05);   // testo «Grande»/«Molto grande»: pannello + più compatto sul telefono (index.html)
@@ -3445,8 +3488,8 @@ function renderLook(){
   if(document.activeElement!==$('subIn'))$('subIn').value=pref('subtitle');
   $('startTab').innerHTML=TABS.map(t=>`<option value="${t}"${lpref('start')===t?' selected':''}>${TAB_NAMES[t]}</option>`).join('');
   const L2=dashLayout();
-  $('dashParts').innerHTML=L2.order.map((id,i)=>{const nm=(DASH_PARTS.find(x=>x[0]===id)||[])[1];const off=L2.off.includes(id),fixed=id==='quickAdd';
-    return`<div class="dp${off?' off':''}"><input type="checkbox" data-dp-show="${id}"${off?'':' checked'}${fixed?' disabled title="L\u2019aggiunta rapida resta sempre visibile"':''} aria-label="Mostra ${esc(nm)}"><span>${esc(nm)}</span><button class="small" data-dp-up="${id}"${i?'':' disabled'} aria-label="Sposta su ${esc(nm)}">↑</button><button class="small" data-dp-down="${id}"${i<L2.order.length-1?'':' disabled'} aria-label="Sposta giù ${esc(nm)}">↓</button></div>`}).join('');
+  $('dashParts').innerHTML=L2.order.map((id,i)=>{const nm=(DASH_PARTS.find(x=>x[0]===id)||[])[1];const off=L2.off.includes(id),fixed=HOME_FIXED.includes(id);
+    return`<div class="dp${off?' off':''}"><input type="checkbox" data-dp-show="${id}"${off?'':' checked'}${fixed?` disabled title="${id==='quickAdd'?'L\u2019aggiunta rapida':'Il riquadro con lo stipendio'} resta sempre visibile"`:''} aria-label="Mostra ${esc(nm)}"><span>${esc(nm)}</span><button class="small" data-dp-up="${id}"${i?'':' disabled'} aria-label="Sposta su ${esc(nm)}">↑</button><button class="small" data-dp-down="${id}"${i<L2.order.length-1?'':' disabled'} aria-label="Sposta giù ${esc(nm)}">↓</button></div>`}).join('');
 }
 on('themeBtn','click',()=>{
   const order=['auto','light','dark','black'];setOpt('theme','local',order[(order.indexOf(lpref('theme'))+1)%4]);
@@ -4106,8 +4149,59 @@ function renderFreq(){
   renderFreq.dirty=false;
   freqItems=addKind==='exp'?frequentExpenses($('aDate').value):[];
   row.hidden=!freqItems.length;if(!freqItems.length){row.innerHTML='';return}
-  row.innerHTML=freqItems.map((f,i)=>`<button type="button" class="freq${f.amount?'':' var'}" data-fi="${i}" title="${f.amount?'Un tocco per aggiungerla':'Riempie nota e categoria: tu scrivi solo l’importo'} · tieni premuto per non suggerirla più">${avatar(f.category,catColor(f.category))}<span>${esc(f.note)}</span><b class="num">${f.amount?euro(f.amount):'≈ '+euro(f.typical)}</b></button>`).join('');
+  // design «E»: tessere grandi «Ripeti con un tocco» (sotto il tastierino nel pannello +); importo fisso = aggiunta subito, con «Annulla» nel messaggio
+  row.innerHTML='<p class="frLbl">Ripeti con un tocco</p>'+freqItems.map((f,i)=>`<button type="button" class="freq${f.amount?'':' var'}" data-fi="${i}" title="${f.amount?'Un tocco per aggiungerla':'Riempie nota e categoria: tu scrivi solo l’importo'} · tieni premuto per non suggerirla più">${avatar(f.category,catColor(f.category))}<span>${esc(f.note)}</span><b class="num">${f.amount?euro(f.amount):'≈ '+euro(f.typical)}</b></button>`).join('');
 }
+// ---- Aiuti del pannello + (design «E»): categorie tipiche di questo giorno (e fascia oraria) e importo abituale della categoria
+const SLOTS=[[5,11,'mattina'],[11,15,'a pranzo'],[15,19,'pomeriggio'],[19,24,'sera']];
+const slotOf=h=>SLOTS.find(([a,b])=>h>=a&&h<b)||null;
+/* Solo con abbastanza storico: le spese degli ultimi 6 mesi nello stesso giorno della settimana (almeno 4 giorni con spese).
+   Una categoria si propone se compare in almeno il 35% di quei giorni (e almeno 3 volte). Se la data è oggi e ci sono abbastanza spese
+   inserite il giorno stesso (l'ora in cui le avevi aggiunte), pesa di più la stessa fascia oraria. Niente IA: solo conteggi. */
+function timeCats(dateStr){
+  const today=todayStr(),date=dateStr||today,H=date===today?new Date().getHours():null,sl=H==null?null:slotOf(H);
+  const k=[date,sl?.[2]||'',state.expenses.length,hrGen,changeSeq].join('|');if(timeCats.k===k)return timeCats.v;
+  // le date dello stesso giorno della settimana negli ultimi 6 mesi (fino a oggi): un confronto di testo per spesa, niente Date
+  const wdDates=new Set(),base=new Date(date+'T12:00:00');
+  for(let k=0;k<=27;k++){const ds=isoDate(new Date(base.getFullYear(),base.getMonth(),base.getDate()-7*k));if(ds<=today)wdDates.add(ds)}
+  const days=new Set(),per=new Map(),inSlot=new Map();let timed=0;
+  for(const e of state.expenses){
+    if(!wdDates.has(e.date)||e.rec||!e.category||isFixedExp(e))continue;
+    days.add(e.date);let x=per.get(e.category);if(!x)per.set(e.category,x=new Set());x.add(e.date);
+    if(sl&&e.u>1e12){const t=new Date(e.u);if(isoDate(t)===e.date){timed++;const s2=slotOf(t.getHours());if(s2===sl)inSlot.set(e.category,(inSlot.get(e.category)||0)+1)}}
+  }
+  let v=null;
+  if(days.size>=4){
+    const useSlot=sl&&timed>=6,nd=days.size;
+    const list=[...per].map(([c,ds])=>({c,n:ds.size,s:ds.size/nd+(useSlot?(inSlot.get(c)||0)/timed*2:0)}))
+      .filter(x=>x.n>=3&&x.n/nd>=.35&&state.cats.includes(x.c)&&(!useSlot||inSlot.get(x.c))).sort((a,b)=>b.s-a.s).slice(0,2).map(x=>x.c);
+    const wdN=new Date(date+'T12:00:00').toLocaleDateString('it-IT',{weekday:'long'});
+    if(list.length)v={cats:list,label:useSlot?`${cap(wdN)} ${sl[2]} di solito`:`Di ${wdN} di solito`};
+  }
+  timeCats.k=k;timeCats.v=v;return v;
+}
+// «di solito qui spendi X–Y €»: metà centrale degli importi della categoria nell'ultimo anno (almeno 8 spese)
+function typRange(cat){
+  if(!cat||cat===NEW_CAT)return null;
+  const k0=[state.expenses.length,hrGen,changeSeq].join('|');if(typRange.k0!==k0){typRange.k0=k0;typRange.m=new Map()}
+  if(typRange.m.has(cat))return typRange.m.get(cat);
+  const cut=isoDate(new Date(Date.now()-365*864e5)),a=[];
+  for(const e of state.expenses)if(e.category===cat&&!e.rec&&e.date>=cut&&e.amount>0)a.push(e.amount);
+  let r=null;if(a.length>=8){const lo=quant(a,.25),hi=quant(a,.75);r={lo,hi,n:a.length}}
+  typRange.m.set(cat,r);return r;
+}
+function renderAddHints(){
+  const isInc=addKind==='inc',cur=$('aCat').value;
+  const ts=$('timeSug'),tc=isInc?null:timeCats($('aDate').value);
+  ts.hidden=!tc;
+  if(tc){const h=`<span class="rpLbl">🕘 ${esc(tc.label)}</span>`+tc.cats.map(c=>{const ic=catIcon(c);return`<button type="button" data-tc="${esc(c)}" aria-pressed="${c===cur}">${/^\p{L}$/u.test(ic)?'':`<span aria-hidden="true">${esc(ic)}</span> `}${esc(hasGroups()?subName(c):c)}</button>`}).join('');
+    if(ts._h!==h){ts._h=h;ts.innerHTML=h}}
+  const ty=$('aTyp'),r=isInc||privOn?null:typRange(cur);ty.hidden=!r;
+  if(r){const f=v=>v<10?numIn(round2(v)):String(Math.round(v)),lo=f(r.lo),hi=f(r.hi);
+    ty.textContent=lo===hi?`di solito per ${hasGroups()?subName(cur):cur} spendi circa ${lo} €`:`di solito per ${hasGroups()?subName(cur):cur} spendi ${lo}–${hi} €`;
+    ty.title=`Metà centrale delle ${r.n} spese di quest'ultimo anno in questa categoria`}
+}
+on('timeSug','click',ev=>{const b=ev.target.closest('[data-tc]');if(!b)return;pickMacro=null;pickAll=false;pickCat(b.dataset.tc);renderCatPick();setTimeout(updAddBtn,0)});
 (()=>{
   const row=$('freqRow');
   row.addEventListener('click',async ev=>{
@@ -4127,7 +4221,7 @@ function renderFreq(){
     if(!confirm(`Non suggerire più “${f.note}”?`))return;
     local.freqHide=[...new Set([...(local.freqHide||[]),f.k])];writeJSON(LOCAL_KEY,local);renderFreq();toast('Non verrà più suggerita');
   });
-  $('aDate').addEventListener('change',()=>renderFreq());
+  $('aDate').addEventListener('change',()=>{renderFreq();try{renderAddHints()}catch{}});
 })();
 
 // ---------- 4. Spese strane: doppioni e importi insoliti ----------
@@ -4472,6 +4566,7 @@ function buildTips(){
   return tips.filter(x=>!(hidden[x.id]>nowT)).sort((a,b)=>(b.kind==='alert')-(a.kind==='alert')||b.score-a.score);
 }
 function renderTips(){
+  const TIPS_SHOWN=2;
   const card=$('tipsCard'),t=new Date(),isCur=y===t.getFullYear()&&m===t.getMonth()+1;
   /* I consigli si ricalcolano solo se è cambiato qualcosa: dati (changeSeq, hrGen, stato sostituito dalla sincronizzazione),
      preferenze locali (consigli nascosti…), giorno o mese guardato. Tornare alla Home non li rifà ogni volta. */
@@ -4479,10 +4574,10 @@ function renderTips(){
   if(isCur&&renderTips.k===mk&&renderTips.st===state){tips=renderTips.tips;tipActs=renderTips.acts}
   else{tipActs=new Map();tips=isCur?buildTips():[];renderTips.k=isCur?mk:'';renderTips.st=state;renderTips.tips=tips;renderTips.acts=tipActs}
   card.hidden=!tips.length;if(!tips.length)return;
-  const shown=tipsAll?tips:tips.slice(0,3);
-  $('tipsCount').textContent=tips.length>1?`${tips.length}`:'';
+  const shown=tipsAll?tips:tips.slice(0,TIPS_SHOWN);   // «Da guardare»: i 2 più importanti, gli altri con «Vedi tutti»
+  $('tipsCount').textContent=tips.length>shown.length?`${shown.length} di ${tips.length}`:tips.length>1?`${tips.length}`:'';
   $('tipsList').innerHTML=shown.map(x=>`<div class="tipItem ${x.kind}"><span class="ti" aria-hidden="true">${x.icon}</span><p>${x.text}</p><div class="ta">${x.act?`<button class="small primary" data-tip-act="${esc(x.id)}">${esc(x.act)}</button>`:''}<button class="ghost small" data-tip-hide="${esc(x.id)}" aria-label="${x.kind==='good'?'Ok':'Non mi interessa'}: ${esc(x.text.replace(/<[^>]+>/g,'').slice(0,60))}">${x.kind==='good'?'Ok':'Non mi interessa'}</button></div></div>`).join('');
-  $('tipsMore').hidden=tips.length<=3;$('tipsMore').textContent=tipsAll?'Mostra meno':`Mostra altri ${tips.length-3}`;
+  $('tipsMore').hidden=tips.length<=TIPS_SHOWN;$('tipsMore').textContent=tipsAll?'Mostra meno':`Vedi tutti (${tips.length})`;
 }
 (()=>{
   $('tipsList').addEventListener('click',ev=>{
@@ -4507,7 +4602,7 @@ function upcomingItems(days=7){
   }
   return out;
 }
-let upAll=false;
+let upAll=false;const DF_UPS=new Intl.DateTimeFormat('it-IT',{weekday:'short',day:'numeric',month:'short'});
 on('upMore','click',()=>{upAll=!upAll;renderUpcoming()});
 function renderUpcoming(){
   const card=$('upCard'),t=new Date(),isCur=y===t.getFullYear()&&m===t.getMonth()+1;
@@ -4518,8 +4613,9 @@ function renderUpcoming(){
   const full=items.length;if(!upAll&&full>6)items.length=5;
   $('upMore').hidden=full<=6;$('upMore').textContent=upAll?'Mostra meno':`Mostra tutte (${full})`;
   $('upList').innerHTML=items.map(x=>{
-    const d=new Date(x.date+'T12:00:00'),when=x.date===tomorrow?'Domani':cap(DF_UP.format(d));
-    return`<div class="item"${x.id?` data-id="${esc(x.id)}"`:''}><span class="l">${avatar(x.category,catColor(x.category))}<span><span class="t">${x.kind==='rec'?'↻ ':''}${esc(x.title)}</span><span class="when${x.date===tomorrow?' soon':''}">${esc(when)}${x.kind==='rec'?' · ricorrente':' · già inserita'}</span></span></span><b class="num">${euro(x.amount)}</b></div>`}).join('');
+    const d=new Date(x.date+'T12:00:00'),when=x.date===tomorrow?'Domani':cap(DF_UPS.format(d)).replace('.',''),dd=Math.round((d-new Date(t.getFullYear(),t.getMonth(),t.getDate(),12))/864e5),soon=dd<=3;
+    // schede in fila (design «E»): giorno in alto (in rosso se entro 3 giorni), nome con l'icona, importo
+    return`<div class="item upT${soon?' soonT':''}"${x.id?` data-id="${esc(x.id)}"`:''}><span class="when${soon?' soon':''}">${esc(when)}${x.date!==tomorrow&&soon?` · tra ${dd} gg`:''}</span><span class="l">${avatar(x.category,catColor(x.category))}<span class="t">${x.kind==='rec'?'↻ ':''}${esc(x.title)}</span></span><span class="upK muted">${x.kind==='rec'?'ricorrente':'già inserita'}</span><b class="num">${euro(x.amount)}</b></div>`}).join('');
 }
 // File calendario (.ics) con le scadenze dei prossimi mesi
 function buildIcs(months,alarm){
@@ -4963,10 +5059,77 @@ function dailyAllowance(){
   const tomorrow=daysLeft>1?round2((avail-spentToday)/(daysLeft-1)):null;
   return{src,base,perDay,left,spentToday,planned,upcoming,goals,avail,daysLeft,tomorrow};
 }
-function renderToday(){
+// ---------- Riquadro principale della Home (design «E», tappa 1) ----------
+/* Mese in corso con «Oggi puoi spendere» acceso in «Personalizza la Home» e i dati per calcolarlo (stipendio/entrate o budget):
+   la cifra grande è quanto puoi spendere oggi (stesso calcolo di dailyAllowance), con una frase, la barra del mese
+   (segno di oggi e ricorrenti in arrivo) e tre caselle. Negli altri casi il riquadro resta il riepilogo del mese di prima. */
+function heroMarks(){
+  const t=new Date(),dim=new Date(t.getFullYear(),t.getMonth()+1,0).getDate(),out=[];
+  for(let d=t.getDate()+1;d<=dim;d++){const date=isoDate(new Date(t.getFullYear(),t.getMonth(),d));
+    const rs=upcomingOn(date),pl=(byDate.get(date)?.items||[]);
+    if(rs.length||pl.length)out.push({d,date,items:[...rs.map(r=>({title:r.note||r.category,category:r.category,amount:r.amount,rec:1})),...pl.map(e=>({title:e.note||e.category,category:e.category,amount:e.amount}))]})}
+  return{dim,out};
+}
+function renderHero(c){
+  const a=c.isCurrent?dailyAllowance():null;heroA=a;   // renderToday riusa lo stesso calcolo
+  const on=!!a&&!homeOff('todayCard'),hero=$('saldoBig').closest('.hero');
+  hero.classList.toggle('heroToday',on);
+  $('heroInfo').hidden=$('heroSub').hidden=$('hBar').hidden=!on;$('gaugeCaption').hidden=on;
+  // tre caselle: entrate, spese, e (mese in corso) quello che deve ancora arrivare, altrimenti la media al giorno
+  // nelle caselle strette gli importi sono arrotondati all'euro; la cifra esatta è nel suggerimento (title) e nel resto della Home
+  const tile=(id,v,txt)=>{const b=$(id);b.textContent=v==null?'—':Math.abs(v)>=1000?euroInt(v):euro(v);b.title=v==null?'':txt+': '+euro(v)};
+  tile('htInc',c.inc||null,'Entrate');tile('htExp',c.t,'Spese');
+  const up=c.isCurrent?round2(recLeft()+c.plannedM):0;
+  $('htUpL').textContent=c.isCurrent?'Nel mese':'Media al giorno';
+  tile('htUp',c.isCurrent?up:c.isFuture?null:c.avgAll,c.isCurrent?'Ancora da pagare nel mese':'Media al giorno');
+  $('htUpB').title=c.isCurrent?'Ricorrenti ancora da registrare e spese in programma di questo mese':'Tutto lo speso del mese diviso i giorni';
+  $('htIncB').title=c.inc&&c.extra&&c.sal?`Entrate: stipendio ${euro(c.sal)} + altre entrate ${euro(c.extra)} · tocca per cambiare lo stipendio`:'Stipendio e altre entrate del mese: tocca per cambiare lo stipendio';
+  if(!on)return;
+  const lbl=$('heroLabel'),big=$('saldoBig'),sub=$('heroSub');
+  const days=`${a.daysLeft} ${a.daysLeft===1?'giorno':'giorni'}`;
+  // giudice 67: l'ultimo giorno del mese, o senza un ritmo di spesa (meno di 1 € al giorno: solo spese fisse, nessuno storico),
+  // la frase «se resti sotto i 0 € al giorno» non ha senso: si usa la frase sulla quota del giorno
+  const fc=a.src==='entrate'&&heroFc&&heroFc.has&&heroFc.rate>=1&&a.daysLeft>1?heroFc:null,leftover=fc?Math.round(c.inc-fc.total-a.goals):null;
+  const proj=fc?(leftover>=0?` Se resti sotto i <b>${euroInt(Math.max(fc.rate,0))}</b> al giorno, a fine mese ti avanzano circa <b>${euroInt(leftover)}</b>.`
+    :` Al ritmo di adesso (circa ${euroInt(fc.rate)} al giorno) a fine mese andresti sotto di circa <b>${euroInt(-leftover)}</b>`):'';
+  const spent=a.spentToday?`Già spesi oggi <b>${euro(a.spentToday)}</b>.`:'Oggi non hai ancora speso nulla.';
+  if(a.avail<=0){
+    lbl.textContent='Questo mese hai già usato tutto il disponibile';{const v=round2(a.avail-a.spentToday);big.textContent=(v<0?'\u2212':'')+euro(Math.abs(v))}big.className='big num neg';
+    sub.innerHTML=`Mancano ${days} alla fine del mese.${a.spentToday?` Comprende le spese di oggi (${euro(a.spentToday)}).`:''}${proj}${proj&&leftover<0?'.':''}`;
+  }else if(a.left>=0){
+    lbl.textContent=a.spentToday?'Oggi puoi spendere ancora':'Oggi puoi spendere';big.textContent=euro(a.left);big.className='big num';
+    sub.innerHTML=spent+(fc?(leftover>=0?proj:proj+`: per arrivare in pari resta sotto i <b>${euroInt(Math.floor(a.perDay))}</b> al giorno.`)
+      :a.daysLeft<=1?` Oggi è l’ultimo giorno del mese${a.src==='budget'?'':': quello che non spendi resta da parte'}.`
+      :` Resta sotto i <b>${euroInt(Math.floor(a.perDay))}</b> al giorno per ${a.src==='budget'?'rispettare i budget':'arrivare in pari'} fino a fine mese (${days}).`);
+  }else{
+    lbl.textContent='Oggi hai superato la quota di';big.textContent=euro(-a.left);big.className='big num neg';
+    sub.innerHTML=`Quota di oggi ${euro(a.perDay)}, spesi <b>${euro(a.spentToday)}</b>.${a.tomorrow!=null?` Da domani la quota scende a <b>${euro(Math.max(0,a.tomorrow))}</b> al giorno.`:''}`;
+  }
+  // barra del mese: quanto del disponibile è già usato, il segno di oggi e le ricorrenti/spese in programma in arrivo
+  const used=round2(a.base-a.avail-a.planned-a.upcoming-a.goals+a.spentToday)||0,pct=a.base>0?used/a.base*100:0;
+  const{dim,out}=heroMarks(),td=new Date().getDate();
+  $('hFill').style.width=Math.max(0,Math.min(pct,100)).toFixed(1)+'%';$('hTrack').classList.toggle('over',pct>100);
+  $('hTrack').setAttribute('aria-valuenow',Math.round(Math.max(0,Math.min(pct,100))));
+  $('hTrack').setAttribute('aria-valuetext',`Usati ${euro(used)} di ${euro(a.base)}; oggi è il giorno ${td} di ${dim}`);
+  $('hToday').style.left=(td/dim*100).toFixed(2)+'%';
+  const mk=out.map(x=>{const tot=round2(x.items.reduce((s2,i)=>s2+i.amount,0)),tt=`${x.d} ${MONTHS[new Date().getMonth()].toLowerCase()}: `+x.items.map(i=>`${i.title} ${euro(i.amount)}${i.rec?' (ricorrente)':''}`).join(', ');
+    return`<i class="hMark" style="left:${((x.d-.5)/dim*100).toFixed(2)}%" title="${esc(tt)}" data-tot="${tot}">${esc(catIcon(x.items[0].category))}</i>`}).join('');
+  const mb=$('hMarks');if(mb._h!==mk){mb._h=mk;mb.innerHTML=mk}
+  // la barra è un «progressbar» (i lettori di schermo non leggono quello che contiene): le scadenze vanno nel suo testo
+  if(out.length)$('hTrack').setAttribute('aria-valuetext',$('hTrack').getAttribute('aria-valuetext')+'. In arrivo: '+out.map(x=>`il ${x.d} `+x.items.map(i=>`${i.title} ${euro(i.amount)}`).join(', ')).join('; '));
+  $('hBarCap').textContent=`Usati ${euro(used)} di ${euro(a.base)}${a.src==='budget'?' di budget':''} (${Math.round(pct)}%)`;
+}
+on('heroInfo','click',()=>{renderToday(dailyAllowance(),true);
+  choose('Come calcolo «Oggi puoi spendere»',`<p><b>${esc($('tcLabel').textContent)}: ${esc($('tcVal').textContent)}</b></p><p>${esc($('tcInfo').textContent)}</p><p class="muted">Calcolo: entrate del mese (o, senza entrate, il totale dei budget) meno le spese già fatte, quelle già previste, le ricorrenti in arrivo e il risparmio per gli obiettivi, diviso i giorni che restano (oggi compreso). La frase sotto la cifra usa la stessa stima della «Proiezione a fine mese».</p>`,[{v:'ok',label:'Ho capito',primary:true},{v:'set',label:'Cambia la Home'}]).then(v=>{if(v==='set')$('homeEditBtn').click()})});
+on('htIncB','click',()=>{const s=$('salary');s.scrollIntoView({block:'center',behavior:SMOOTH()});s.focus({preventScroll:true});s.select?.()});
+on('htExpB','click',()=>{$('search').value='';$('fCat').value='';movType='';movLimit=MOV_PAGE;show('mov');scrollTo(0,0)});
+on('htUpB','click',()=>{const c=$('upCard');if(c&&!c.hidden&&!c.classList.contains('blkOff'))c.scrollIntoView({block:'start',behavior:SMOOTH()});else{movType='fut';show.keepMt=1;show('mov');scrollTo(0,0)}});
+function renderToday(pre,force){
   const card=$('todayCard'),t=new Date(),isCur=y===t.getFullYear()&&m===t.getMonth()+1;
-  card.hidden=!isCur;if(!isCur)return;
-  const a=dailyAllowance(),lbl=$('tcLabel'),val=$('tcVal'),info=$('tcInfo'),bar=$('tcBarWrap');
+  card.hidden=!isCur;if(!isCur&&!force)return;
+  const a=pre!==undefined?pre:dailyAllowance(),lbl=$('tcLabel'),val=$('tcVal'),info=$('tcInfo'),bar=$('tcBarWrap');
+  // il riquadro in alto mostra già la cifra di oggi: questo resta per le spiegazioni (pulsante «i») e quando mancano i dati
+  if(a&&$('saldoBig').closest('.hero').classList.contains('heroToday'))card.hidden=true;
   if(!a){lbl.textContent='Quanto puoi spendere oggi?';val.textContent='—';val.className='num';bar.hidden=true;
     info.textContent='Inserisci lo stipendio del mese (qui sopra) o un budget per categoria: ti dirò ogni giorno quanto puoi spendere.';return}
   bar.hidden=a.avail<=0;
@@ -6569,7 +6732,7 @@ function healthScore(){
       parts.push({k:'save',name:'Quanto risparmi',max:30,pts:30*clamp01(rate/.2),
         txt:rate<0?`Spendi più di quanto entra: ${euro(sp-inc)} al mese in media`:`Metti da parte ${ilPct(pct1(rate*100))} delle entrate (${euro(inc-sp)} al mese) · ideale almeno il 20%`,
         good:'risparmi bene',bad:rate<0?'spendi più di quanto entra':'risparmi poco',
-        tip:`Per arrivare al 20% servirebbero circa <b>${euro(Math.max(0,inc*.2-(inc-sp)))} di spese in meno al mese</b>. Negli «Avvisi e consigli» trovi dove tagliare.`});
+        tip:`Per arrivare al 20% servirebbero circa <b>${euro(Math.max(0,inc*.2-(inc-sp)))} di spese in meno al mese</b>. In «Da guardare», nella Home, trovi dove tagliare.`});
       // 2) peso delle spese fisse (ideale: meno del 50% delle entrate)
       const fixed=prev.reduce((a,[py,pm])=>a+sum(expMonth(py,pm).filter(isFixedExp)),0)/N,share=fixed/inc;
       parts.push({k:'fixed',name:'Spese fisse',max:15,pts:15*clamp01((.8-share)/.3),
@@ -7827,7 +7990,7 @@ navigator.serviceWorker?.addEventListener('message',ev=>{if(ev.data?.type==='bf-
 
 // ---------- Home personalizzabile: riquadri in più e pannello "Personalizza la Home" ----------
 // I riquadri nuovi partono nascosti: la Home resta com'era finché non li accendi
-const HOME_DESC={todayCard:'Quanto puoi spendere oggi per restare nel budget',quickAdd:'Aggiungi spese ed entrate, anche da foto o a voce',
+const HOME_DESC={monthCard:'Le spese di ogni giorno (tocca un giorno per il calendario) e lo stipendio del mese: sempre visibile',todayCard:'Quanto puoi spendere oggi, in grande nel riquadro in alto (spento: in alto torna il saldo del mese)',quickAdd:'Aggiungi spese ed entrate, anche da foto o a voce',
   sumReady:'Appare a inizio mese con il riepilogo del mese finito',tipsCard:'Budget quasi finiti, spese strane, scadenze',upCard:'Bollette, rate e abbonamenti dei prossimi giorni',
   kpiRow:'Spese, media al giorno, proiezione, confronto',askCard:'Fai domande sulle tue spese',chartCard:'Barre delle spese di ogni giorno',
   calRow:'Calendario del mese e movimenti del giorno scelto',catCard:'Quanto hai speso per categoria, con i budget',dashGoals:'Avanzamento dei risparmi',
@@ -7898,7 +8061,7 @@ function renderHomePie(){
 // pannello "Personalizza la Home"
 function renderHomeEd(){
   const L=dashLayout();$('heInline').checked=addInline();
-  $('heList').innerHTML=L.order.map((id,i)=>{const nm=(DASH_PARTS.find(x=>x[0]===id)||[])[1]||id,off=L.off.includes(id),fixed=id==='quickAdd',isNew=HOME_NEW_OFF.includes(id);
+  $('heList').innerHTML=L.order.map((id,i)=>{const nm=(DASH_PARTS.find(x=>x[0]===id)||[])[1]||id,off=L.off.includes(id),fixed=HOME_FIXED.includes(id),isNew=HOME_NEW_OFF.includes(id);
     let opt='';
     if(!off&&id==='homeRecent')opt=`<label class="heOpt">Quanti<select data-he-recent>${[3,5,8,10].map(n=>`<option${(homeOpt().recent||5)===n?' selected':''}>${n}</option>`).join('')}</select></label>`;
     if(!off&&id==='homeBud'){const{all}=budPins(),pin=homeOpt().bud||[];
@@ -7909,7 +8072,7 @@ function renderHomeEd(){
 function homePreset(p){
   const L=dashLayout();
   if(p==='reset'){delete local.dash;writeJSON(LOCAL_KEY,local);applyLayout('dash');render();renderHomeEd();toast('Home come all’inizio');return}
-  const keep={essential:['todayCard','quickAdd','upCard','tipsCard','homeBud','homeRecent'],full:L.order}[p];
+  const keep={essential:['monthCard','todayCard','quickAdd','upCard','tipsCard','homeBud','homeRecent'],full:L.order}[p];
   L.off=L.order.filter(k=>!keep.includes(k));saveDash(L);render();renderHomeEd();
   toast(p==='full'?'Tutti i riquadri visibili':'Home essenziale');
 }
@@ -8037,6 +8200,7 @@ function openAdd(date,noFocus){
   const sh=$('addSheet');sh.hidden=false;document.body.classList.add('addOpen');sheetInert(true);
   if(!history.state?.sheet)try{history.pushState({sheet:1},'',location.hash)}catch{}   // Indietro chiude il pannello
   if(renderFreq.dirty)try{renderFreq()}catch{}
+  try{renderAddHints()}catch(err){logError(err,'aiuti del pannello +')}
   requestAnimationFrame(()=>requestAnimationFrame(()=>sh.classList.add('open')));
   $('addPanel').scrollTop=0;
   if(!noFocus)setTimeout(()=>$('aAmount').focus({preventScroll:true}),60);
@@ -8125,6 +8289,8 @@ function renderRecPick(isInc,cur){
 function renderCatPick(){
   const box=$('catPick');if(!box||!state)return;
   const isInc=addKind==='inc';box.hidden=isInc;$('subPick').hidden=true;renderRecPick(isInc,$('aCat').value);
+  // aiuti (importo abituale, categorie del giorno): subito dopo il gesto, e solo se il pannello è ancora aperto (dopo «Aggiungi» si chiude)
+  if(addIsOpen()||addInline()){clearTimeout(renderAddHints.t);renderAddHints.t=setTimeout(()=>{if(addIsOpen()||addInline())try{renderAddHints()}catch(err){logError(err,'aiuti del pannello +')}},0)}
   $('quickAdd').classList.toggle('picking',!isInc);
   if(isInc)return;
   const cur=$('aCat').value,used=c=>catCount.get(c)||0;let tiles=[];

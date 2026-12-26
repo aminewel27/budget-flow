@@ -32,21 +32,24 @@ Sul telefono il menu è in basso: **Home**, **Movimenti**, il pulsante **＋** a
 3. Per farla installare ad amici e parenti: **Impostazioni → App su telefono e computer → 📲 Condividi l'app**. Compare un **codice QR** da inquadrare, con il link da copiare o mandare. Ognuno ha i suoi dati: le tue spese non vengono condivise.
 4. Al primo avvio una **guida rapida** in 4 schermate ti mostra le cose principali (puoi saltarla e rivederla da **Impostazioni → Versione → 👋 Guida rapida**). Vedi anche alcune **spese di esempio**: tocca {{Inizia da zero}} nel riquadro "Benvenuto!" per partire con l'app vuota. Se aggiungi subito una spesa o un'entrata tua, gli esempi spariscono da soli (con **Annulla** puoi tenerli). Vengono tolte solo le 8 spese di esempio originali: i tuoi dati non vengono mai toccati. Se hai scelto di tenerle, finché restano nei totali la Home lo ricorda con il pulsante {{Toglile}}.
 5. Sul telefono il tasto **Indietro** chiude il pannello «Aggiungi» e, dalle altre schede, ti riporta alla Home.
-6. Scrivi lo **stipendio del mese** nel campo in alto nella Home: da lì l'app calcola saldo, risparmio e quanto puoi spendere ogni giorno.
+6. Scrivi lo **stipendio del mese** nel campo della Home (riquadro «Il mese giorno per giorno», sotto il riquadro blu): da lì l'app calcola saldo, risparmio e quanto puoi spendere ogni giorno.
 7. Se usi l'app anche su un altro dispositivo, collega la **sincronizzazione** (capitolo 17).
 
 > **Aggiornamenti.** Quando esce una nuova versione compare la scheda **"Nuova versione disponibile"**: tocca {{Aggiorna ora}}. I tuoi dati restano dove sono. L'app si apre subito dalla copia salvata sul telefono, anche con poco segnale: la versione nuova si scarica in sottofondo, quindi se non tocchi «Aggiorna ora» la trovi comunque alla prossima apertura. Puoi controllare anche da **Impostazioni → Versione e aggiornamenti → Controlla aggiornamenti**.
 
 # 3 La Home
 !(home.jpg) Home sul telefono
-È la pagina principale. Dall'alto verso il basso trovi:
-- **Mese** con le frecce ‹ › per cambiarlo e {{Oggi}} per tornare al mese corrente.
-- **Stipendio del mese**: il campo dove inserirlo.
-- **Ti restano questo mese** (entrate meno spese) e, sotto, la **striscia dei giorni**: una barretta per ogni giorno del mese, colorata dal blu (giorno tranquillo) al rosso (giorno caro) rispetto a quanto spendi di solito in un giorno, senza le spese fisse. I giorni futuri sono tratteggiati e il puntino indica oggi. Tocca una barretta per aprire quel giorno nel calendario.
-- **Oggi puoi spendere**: la quota del giorno (capitolo 4).
-- **Aggiunta rapida** di spese ed entrate (capitolo 5).
+È la pagina principale e risponde subito alla domanda di ogni giorno: **quanto posso spendere oggi?** Dall'alto verso il basso trovi:
+- Il **riquadro blu**, con il **mese** e le frecce ‹ › per cambiarlo ({{Oggi}} torna al mese corrente). Nel mese corrente la cifra grande è **Oggi puoi spendere ancora** (capitolo 4); sotto, una frase dice quanto hai già speso oggi e come finirà il mese al ritmo di adesso (es. «Se resti sotto i 51 € al giorno, a fine mese ti avanzano circa 120 €»). Il pulsante **i** accanto alla cifra spiega come è calcolata.
+- La **barra del mese**: quanto del disponibile hai già usato («Usati … di …»). La lineetta bianca è **oggi**: se la barra la supera stai spendendo più in fretta del mese; le piccole icone sopra la barra sono le **bollette e le ricorrenti in arrivo** nei giorni in cui scadono (tienici sopra il dito o il mouse per nome e importo).
+- Tre caselle: **Entrate** (tocca per cambiare lo stipendio), **Spese** (apre Movimenti) e **Nel mese** (quello che deve ancora arrivare fino a fine mese: ricorrenti ancora da registrare più le spese in programma; il riquadro «In arrivo» più sotto mostra solo i prossimi 7 giorni). Nelle caselle le cifre sopra i mille euro sono arrotondate all'euro; quelle esatte sono nel resto della Home.
+- Subito sotto, il riquadro **Il mese giorno per giorno** con la **striscia dei giorni**: una barretta per ogni giorno del mese, colorata dal blu (giorno tranquillo) al rosso (giorno caro) rispetto a quanto spendi di solito in un giorno, senza le spese fisse. I giorni futuri sono tratteggiati e il puntino indica oggi. Tocca una barretta per aprire quel giorno nel calendario.
+- **Stipendio del mese**: il campo dove inserirlo, in fondo al riquadro «Il mese giorno per giorno». Questo riquadro si può spostare ({{Sposta i riquadri}} o «Personalizza la Home») ma non nascondere, perché contiene lo stipendio. Lo stipendio si può cambiare anche in Analisi → Anno.
+- Se guardi un **altro mese**, o se non hai ancora inserito stipendio, entrate o budget, il riquadro mostra come prima il **saldo del mese** (Ti restano / Speso questo mese) con l'invito a inserire lo stipendio.
+- **Aggiunta rapida** di spese ed entrate (capitolo 5), se l'hai fissata nella Home.
 - **Com'è andato…?**: nei primi 10 giorni del mese, il riepilogo del mese appena finito (capitolo 15).
-- **In arrivo nei prossimi 7 giorni**: bollette, rate e abbonamenti in scadenza (capitolo 7).
+- **In arrivo**: le bollette, le rate, gli abbonamenti e le spese in programma dei prossimi 7 giorni, come schede in fila da scorrere; la più vicina (entro 3 giorni) è in rosso con «tra 3 gg» (capitolo 7).
+- **Da guardare**: i **2 avvisi più importanti** (budget a rischio, spese strane, consigli), ognuno con i suoi pulsanti; in alto a destra «2 di 13» e in fondo {{Vedi tutti}} per gli altri (capitolo 23).
 - Quattro numeri: **Spese del mese**, **Media al giorno** (tutto lo speso fino a oggi diviso i giorni trascorsi; sotto, in piccolo, la media senza spese fisse come mutuo e affitto), **Proiezione fine mese** (stima di quanto avrai speso alla fine del mese), **Rispetto al mese prima** (confronto sullo stesso periodo).
 - **Chiedi**: fai una domanda sulle tue spese (capitolo 14).
 - **Andamento giornaliero**: un grafico a barre del mese. Tocca una barra per vedere quel giorno.
@@ -55,13 +58,13 @@ Sul telefono il menu è in basso: **Home**, **Movimenti**, il pulsante **＋** a
 - **Obiettivi di risparmio**, se ne hai creati.
 - **I tuoi conti** e **Chi deve a chi**, se li usi (capitoli 24 e 25).
 
-Alcuni riquadri (quattro numeri, andamento, calendario piccolo, ripartizione, Chiedi) partono nascosti per tenere la Home leggera: riattivali in **✎ Personalizza la Home** (capitolo 36). L'ordine si cambia anche con ✥ in alto sul computer, o da **Impostazioni → Aspetto → Sposta o nascondi i riquadri** (capitolo 20).
+Spegnendo **Oggi puoi spendere** in **✎ Personalizza la Home** il riquadro blu torna a mostrare il saldo del mese come cifra grande. Alcuni riquadri (quattro numeri, andamento, calendario piccolo, ripartizione, Chiedi) partono nascosti per tenere la Home leggera: riattivali in **✎ Personalizza la Home** (capitolo 36). L'ordine si cambia anche con ✥ in alto sul computer, o da **Impostazioni → Aspetto → Sposta o nascondi i riquadri** (capitolo 20).
 
 > Il pulsante **＋** al centro del menu apre l'aggiunta rapida da qualsiasi scheda; si chiude da solo dopo aver aggiunto, con ✕, con `Esc` o toccando fuori. Se preferisci averla fissa nella Home come prima: **✎ Personalizza la Home → Aggiunta rapida fissa nella Home**.
 
 # 4 Oggi puoi spendere
 !(oggi.jpg) Quota del giorno
-Questo riquadro ti dice **quanto puoi spendere oggi** per arrivare a fine mese senza superare le entrate. Si ricalcola ogni giorno: se ieri hai speso poco, oggi hai un po' di più.
+La cifra grande della Home (nel mese corrente) ti dice **quanto puoi spendere oggi** per arrivare a fine mese senza superare le entrate. Si ricalcola ogni giorno: se ieri hai speso poco, oggi hai un po' di più. Il pulsante **i** accanto alla cifra apre la spiegazione con tutti i numeri (quota di oggi, già speso, cosa è stato tenuto da parte).
 
 ## Come viene calcolato
 Prende le **entrate del mese** (stipendio più altre entrate) e toglie:
@@ -71,21 +74,23 @@ Prende le **entrate del mese** (stipendio più altre entrate) e toglie:
 - quanto mettere da parte per gli **obiettivi di risparmio** con una scadenza.
 
 !(in_arrivo.jpg) Scadenze dei prossimi 7 giorni
-Quello che resta viene diviso per i giorni che mancano alla fine del mese, oggi compreso. La barra mostra quanto della quota di oggi hai già usato.
+Quello che resta viene diviso per i giorni che mancano alla fine del mese, oggi compreso. La frase sotto la cifra usa la stessa stima della **Proiezione fine mese** (spese fatte, ritmo delle spese variabili, ricorrenti in arrivo): «se resti sotto i … € al giorno, a fine mese ti avanzano circa …», oppure, se al ritmo di adesso andresti sotto, di quanto e qual è il limite al giorno per arrivare in pari.
 - Se superi la quota, il numero diventa rosso e l'app ti dice a **quanto scende la quota da domani**.
 - Se non hai inserito lo stipendio, usa il totale dei **budget delle categorie**; senza nessuno dei due ti invita a inserire lo stipendio.
-- Il riquadro compare solo quando guardi il mese corrente.
+- La cifra di oggi compare solo quando guardi il mese corrente; negli altri mesi il riquadro blu mostra il riepilogo del mese.
 
 # 5 Aggiungere spese ed entrate
 !(aggiunta.jpg) Aggiunta rapida
 1. Tocca **＋** al centro del menu (sul computer **＋ Aggiungi** in alto a sinistra) e scegli **Spesa** o **Entrata**.
 2. Scrivi l'**importo**, grande in alto: sul telefono con il **tastierino** sotto (⌫ cancella, la virgola per i centesimi, es. `12,50`).
-3. Tocca un **gruppo** (es. 🚗 Trasporto): sotto compaiono le sue **sottocategorie** (Carburante, Pedaggi…). Tocca quella giusta. Con **＋ Nuova** ne crei una dentro quel gruppo. Se non hai gruppi vedi le categorie più usate e **Tutte**. Più veloce: la riga **Recenti** in alto mostra le ultime 4 sottocategorie che hai scelto, basta un tocco.
+3. Tocca un **gruppo** (es. 🚗 Trasporto): sotto compaiono le sue **sottocategorie** (Carburante, Pedaggi…). Tocca quella giusta. Con **＋ Nuova** ne crei una dentro quel gruppo. Se non hai gruppi vedi le categorie più usate e **Tutte**. Più veloce: la riga **Recenti** mostra le ultime 4 sottocategorie che hai scelto, basta un tocco; quando hai abbastanza storico, una riga azzurra sopra suggerisce le categorie **tipiche di quel giorno** (es. «🕘 Di domenica di solito: Pizzeria»; se inserisci spese il giorno stesso, anche per fascia oraria: «Domenica sera di solito…»). Sotto l'importo, una riga discreta dice quanto spendi **di solito** in quella categoria (es. «di solito per Pizzeria spendi 15–30 €»): utile per accorgersi di una cifra sbagliata. Sono solo conteggi delle tue spese, senza IA.
 4. Controlla la **data** (di solito è già quella giusta).
 5. Scrivi una **nota**, per esempio il nome del negozio: la **categoria si sceglie da sola**. L'app impara dalle spese che hai già inserito (se "Esselunga" era Supermercato, la prossima volta lo propone) e riconosce molti nomi noti (Eni → Carburante, Enel → Bollette…). Se scegli tu la categoria, non la cambia più. Puoi anche saltare il passo 3 e scrivere solo la nota.
 6. Premi {{Aggiungi spesa · oggi}} (il pulsante dice anche il giorno scelto).
 
 Per una nuova categoria scegli **＋ Nuova categoria…** nel menu delle categorie.
+
+Il **tastierino** resta sempre intero sopra il pulsante {{Aggiungi}}, anche con il testo grande. Sotto il tastierino trovi data e nota, poi {{Bolletta PDF}}, {{Scatta foto}}, {{Carica foto}} e ✨ AI (se l'hai accesa), {{🏷 Etichetta}} e {{👥 Dividi}}, e in fondo **Ripeti con un tocco**: le tessere grandi delle spese che fai più spesso (capitolo 23). Una tessera con l'importo fisso aggiunge subito la spesa, con **Annulla** nel messaggio in basso.
 
 ## Altri dettagli (facoltativi)
 - **Pagato con**: se hai creato dei conti, scegli con cosa hai pagato (capitolo 24). L'app ricorda l'ultimo scelto.
@@ -100,7 +105,7 @@ Per una nuova categoria scegli **＋ Nuova categoria…** nel menu delle categor
 Tocca un movimento in qualsiasi elenco (Home, Calendario, Movimenti): si apre **Modifica spesa**. Puoi cambiare tutto, aggiungere o sostituire la foto dello scontrino, **eliminare** la spesa oppure premere {{Rendi ricorrente}} per farla ripetere ogni mese.
 
 ## Entrate
-Lo **stipendio** va nel campo in alto della Home (o in Analisi → Anno). Le **altre entrate** (rimborsi, tredicesima, regali…) si aggiungono con **Entrata** nell'aggiunta rapida: vengono sommate allo stipendio in tutti i calcoli. Toccando **Entrata** il pannello si semplifica: spariscono foto e bollette e compaiono le **entrate frequenti** (es. 💼 Stipendio 1.860 €): un tocco compila descrizione e ultimo importo.
+Lo **stipendio** va nel campo della Home, nel riquadro «Il mese giorno per giorno» (o in Analisi → Anno). Le **altre entrate** (rimborsi, tredicesima, regali…) si aggiungono con **Entrata** nell'aggiunta rapida: vengono sommate allo stipendio in tutti i calcoli. Toccando **Entrata** il pannello si semplifica: spariscono foto e bollette e compaiono le **entrate frequenti** (es. 💼 Stipendio 1.860 €): un tocco compila descrizione e ultimo importo.
 
 # 6 Scontrini e bollette in PDF
 !(bolletta.jpg) Bolletta letta dal PDF
@@ -130,7 +135,7 @@ Mutuo, affitto, bollette fisse, abbonamenti: impostale una volta e l'app le regi
 Nei mesi più corti una spesa del giorno 31 cade l'ultimo giorno del mese. Ogni spesa generata si può modificare o eliminare come le altre. In alternativa usa **Rendi ricorrente** su una spesa esistente.
 
 ## In arrivo nei prossimi 7 giorni
-Nella Home un riquadro elenca le spese ricorrenti e quelle con data futura dei prossimi 7 giorni, con il totale. "Domani" è evidenziato.
+Nella Home il riquadro **In arrivo** mostra, come schede in fila da scorrere, le spese ricorrenti e quelle con data futura dei prossimi 7 giorni, con il totale. La più vicina (entro 3 giorni) è in rosso con «tra N gg». Le stesse scadenze del mese compaiono come piccole icone sulla **barra del mese** del riquadro blu e, in Movimenti, nella sezione **In programma**.
 
 ## Scadenze nel calendario del telefono
 1. Nel riquadro **In arrivo** premi {{📅 Aggiungi al calendario}}.
@@ -249,7 +254,12 @@ Per ogni obiettivo vedi la percentuale raggiunta e quanto mettere da parte al me
 
 # 14 Movimenti: cerca e chiedi
 !(domanda.jpg) Risposta a una domanda
-**Movimenti → Lista** elenca spese ed entrate del mese scelto con le frecce ‹ › in alto, divise per giorno, 150 alla volta (**Mostra altri** per continuare). I movimenti con data futura stanno in alto, sotto **In programma**: la sezione è chiusa e mostra quanti sono e il totale; toccala per aprirla (l'app ricorda la scelta). Il riepilogo dice quanto hai speso finora e quanto è ancora in programma. Ogni giorno ha il suo totale: in verde le entrate, in grigio le spese. Il menu filtra per categoria o solo entrate. Se arrivi qui toccando una barra di **Analisi**, vedi solo il periodo di quella barra, con {{Mostra tutto l'archivio}} in cima.
+**Movimenti → Lista** elenca spese ed entrate del mese scelto con le frecce ‹ › in alto, divise per giorno, 150 alla volta (**Mostra altri** per continuare).
+- In alto la **ricerca** e una fila di **pastiglie**: la prima è il periodo che stai guardando (il mese, il periodo arrivato da Analisi o «Tutto l'archivio» durante una ricerca) e mostra tutto; {{Spese}}, {{Entrate}} e {{In programma}} mostrano solo quel tipo di movimenti dentro lo stesso periodo (ritocca la pastiglia per tornare a tutto). Quando torni in Movimenti da un'altra scheda si riparte da tutto. L'ultima pastiglia è il **menu delle categorie**: filtra per gruppo, categoria o solo entrate in tutto l'archivio, come prima.
+- Tre caselle: **Spese**, **Entrate** e **Media/giorno** (spese fino a oggi diviso i giorni trascorsi; con un periodo da Analisi, i giorni del periodo; nella ricerca in tutto l'archivio la casella conta i movimenti). Sotto, il riepilogo con il numero di movimenti e le cifre esatte; poi {{☑ Seleziona}}, {{Excel}} e {{Importa dalla banca}}.
+- Ogni giorno ha il suo totale (in verde le entrate, in grigio le spese) e una **barretta** che mostra quanto quel giorno è stato caro rispetto agli altri dell'elenco.
+- I movimenti con data futura stanno in alto, sotto **In programma**, in una cornice tratteggiata insieme alle **ricorrenti in arrivo** di questo mese (che si registrano da sole il giorno giusto e non contano nei totali finché non arrivano). La sezione è chiusa e mostra quante voci sono e il totale; toccala per aprirla (l'app ricorda la scelta).
+- Se arrivi qui toccando una barra di **Analisi**, vedi solo il periodo di quella barra, con {{Mostra tutto l'archivio}} in cima.
 
 ## Gesti col dito (telefono)
 - **Scorri a sinistra** un movimento per eliminarlo: compare l'avviso con **Annulla** se ci hai ripensato.
@@ -441,7 +451,7 @@ Tutte calcolate sul tuo dispositivo, a partire dalle tue spese: niente servizi e
 
 !(frequenti.jpg) Spese frequenti
 ## Spese frequenti a un tocco
-Nell'aggiunta rapida, sopra l'importo, compaiono le spese che fai più spesso (almeno 3 volte negli ultimi 6 mesi). L'ordine cambia in base all'ora e al giorno: il caffè la mattina, la spesa il sabato.
+Nell'aggiunta rapida, sotto il tastierino nella sezione **Ripeti con un tocco**, compaiono come tessere grandi le spese che fai più spesso (almeno 3 volte negli ultimi 6 mesi). L'ordine cambia in base all'ora e al giorno: il caffè la mattina, la spesa il sabato.
 - Se l'importo è sempre lo stesso (es. Bar Centrale 1,50 €), un tocco la **aggiunge** con la data del modulo, con **Annulla** nel messaggio in basso.
 - Se l'importo cambia (es. Esselunga ≈ 61 €), il tocco compila nota e categoria: scrivi solo l'importo.
 - Tieni premuto un suggerimento (clic destro sul PC) per non vederlo più.
@@ -458,8 +468,8 @@ Scegli **Sì, è giusta** per salvare comunque, oppure **Modifica** per corregge
 Per ogni categoria con un budget, l'app stima quanto avrai speso a fine mese (quanto hai già speso, più quanto spendi di solito nei giorni che restano secondo i 3 mesi precedenti, più le spese ricorrenti e quelle già previste; più il mese va avanti, più conta il ritmo del mese in corso). Le spese che arrivano una volta al mese (mutuo, affitto, assicurazione) sono contate come un solo pagamento: se è già pagato o già in programma non si aggiunge nulla. Tiene conto della **stagione**: se hai almeno un anno di spese, confronta lo stesso mese degli anni scorsi con i 3 mesi prima. Per esempio, se a dicembre al ristorante spendi di solito il doppio, la previsione di dicembre lo sa, e sotto il budget leggi «a dicembre di solito +100%». La previsione compare in Piani sotto ogni categoria, nel messaggio quando aggiungi una spesa e negli avvisi della Home.
 
 !(avvisi.jpg) Avvisi e consigli
-## Avvisi e consigli
-Nella Home, per il mese corrente, il riquadro **Avvisi e consigli** mostra prima gli avvisi (budget superati o a rischio, categorie che stanno crescendo) e poi i consigli, ordinati per quanto potresti risparmiare:
+## Da guardare: avvisi e consigli
+Nella Home, per il mese corrente, il riquadro **Da guardare** mostra i 2 più importanti ({{Vedi tutti}} per gli altri): prima gli avvisi (budget superati o a rischio, categorie che stanno crescendo) e poi i consigli, ordinati per quanto potresti risparmiare:
 - un **mese più caro del solito** in arrivo (regali a dicembre, vacanze ad agosto…): negli ultimi 10 giorni del mese prima e nei primi giorni del mese ti dice quanto spendi in più di solito e per cosa;
 - tante **piccole spese** (caffè, snack…) e quanto risparmieresti dimezzandole;
 - i tuoi **abbonamenti** e quanto costano all'anno;
@@ -633,7 +643,7 @@ In **Impostazioni › 📁 Documenti** conservi garanzie, contratti, polizze e r
 - **＋ Aggiungi documento**: titolo, tipo, data, scadenza (con i pulsanti 1, 2, 3, 5 anni), spesa collegata e nota (es. numero di serie).
 - Dalla modifica di una spesa: **＋ Garanzia / documento** lo collega subito a quella spesa.
 - Ricerca su titolo, tipo, nota e spesa collegata; filtri per tipo.
-- Nei 30 giorni prima della scadenza compare un avviso nell'archivio e in **Home › Avvisi e consigli**.
+- Nei 30 giorni prima della scadenza compare un avviso nell'archivio e in **Home › Da guardare**.
 - I cedolini allegati in Anno compaiono da soli nell'archivio.
 - I documenti sono inclusi nel backup e nella sincronizzazione (cifrati come gli scontrini).
 
@@ -670,6 +680,7 @@ Funziona in Movimenti, nel dettaglio del giorno (Home e Calendario) e negli Ulti
 In fondo alla Home tocca **✎ Personalizza la Home** (oppure **Impostazioni › Aspetto**). Per ogni riquadro:
 - l'interruttore lo **mostra o lo nasconde** (l'aggiunta rapida resta sempre);
 - ↑ ↓ lo spostano; **✥ Sposta trascinando** ti fa trascinare i riquadri direttamente nella Home.
+- **Oggi puoi spendere** non è un riquadro a parte: acceso, è la cifra grande del riquadro blu (con frase, barra e caselle); spento, il riquadro blu mostra il saldo del mese come cifra grande.
 
 Scelte pronte: **Essenziale** (oggi puoi spendere, aggiunta rapida, in arrivo, avvisi, budget in evidenza, ultimi movimenti), **Tutto** e **Come all'inizio**.
 

@@ -22,6 +22,8 @@ const T=[
  ['t_d1_grafica.js','grafica su telefono: aree di tocco, contrasto delle iniziali, tastierino intero (anche con testo grande), Movimenti vuoto, mese su una riga, emoji delle categorie',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_b3_equiv.js','velocità: risultati identici alle versioni di prima (sincronizzazione, Home, Analisi, ricerca)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_d2_grafica.js','grafica: «Altre» distinta, confronto annuale, tacche tonde, PC largo centrato, stampa, contrasto ed etichette',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_e1_design.js','design «E» tappa 1: «Oggi puoi spendere» = logica dell\'app, In arrivo / Da guardare, tessere con Annulla, filtri di Movimenti come prima, elenco di funzioni',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_g67_frase.js','giudice 67: frase di «Oggi» (sole spese fisse, ultimo giorno), «In arrivo» non tagliato, striscia e stipendio sotto il riquadro blu, «Nel mese»',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_b3_confronto.js','velocità: schede e dati uguali alla copia vecchia (se presente, OLD=...)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
 ];
 let fail=0;const t0=Date.now();

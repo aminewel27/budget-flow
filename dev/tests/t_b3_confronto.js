@@ -25,8 +25,25 @@ async function open(b,file){
   // fotografia: HTML delle schede principali + dati serializzati come per la sincronizzazione
   const snap=p=>p.evaluate(()=>{const o={};const H=id=>{const e=$(id);return e?e.innerHTML.replace(/\s+/g,' '):''};
     const cur=curTab;
-    show('dash');renderTips();o.home=H('dash');
-    show('mov');o.mov=H('moves')+'|'+$('movSummary').textContent;
+    show('dash');renderTips();
+    // Design «E» tappa 1 (voluto): cambiano il riquadro principale (cifra di oggi, frase, barra, caselle), l'aspetto di «In arrivo»
+    // (schede in fila), «Da guardare» (2 avvisi invece di 3) e l'ordine In arrivo/Da guardare. Si confronta tutto il resto della Home
+    // per intero e, di quei riquadri, ogni dato: mese, didascalia, striscia dei giorni, stipendio, «Oggi puoi spendere» (il riquadro resta
+    // calcolato come prima, solo nascosto quando la cifra è in alto), voci e totale di «In arrivo», testi degli avvisi mostrati.
+    {const T=e=>e?e.textContent.replace(/\s+/g,' ').trim():'';const c=$('dash').cloneNode(true);
+     for(const sel of['.hero','#monthCard','#upCard','#tipsCard'])c.querySelector(sel)?.remove();
+     // tolto #monthCard (in cima), gli altri riquadri hanno «order» spostato di uno: si rinumerano mantenendo l'ordine relativo
+     {const ch=[...c.children].filter(e=>e.style.order!=='').sort((x,y)=>x.style.order-y.style.order);ch.forEach((e,i)=>e.style.order=String(i+1))}   // giudice 67: striscia e stipendio in #monthCard (confrontati in homeHero)
+     const tc=c.querySelector('#todayCard');if(tc)tc.removeAttribute('hidden');
+     o.home=c.innerHTML.replace(/\s+/g,' ').replace('In «Da guardare», nella Home, trovi dove tagliare.','Negli «Avvisi e consigli» trovi dove tagliare.');
+     o.homeHero=[T($('monthLabel')),T($('gaugeCaption')),$('mStrip').innerHTML,T($('mAxT')),T($('mAxE')),$('salary').value,T($('tot')),T($('avgDay')),T($('forecast')),T($('vsPrev'))].join('|');
+     o.homeUp=$('upCard').hidden+'|'+T($('upTotal'))+'|'+[...$('upList').querySelectorAll('.item')].map(i=>T(i.querySelector('.t'))+' '+T(i.querySelector('b'))+' '+(/ricorrente/.test(i.textContent)?'R':'P')+' '+(i.dataset.id||'')).join('§');
+     o.homeTips=$('tipsCard').hidden+'|'+[...$('tipsList').querySelectorAll('p')].slice(0,2).map(T).join('§')}
+    show('mov');
+    // Movimenti: si confrontano le voci (HTML completo di ogni movimento, nello stesso ordine), il riepilogo e i giorni con i totali;
+    // cambiano di proposito la barretta dei giorni, la cornice e le ricorrenti in arrivo dentro «In programma»
+    {const T=e=>e?e.textContent.replace(/\s+/g,' ').trim():'';
+     o.mov=[...$('moves').querySelectorAll('.item')].map(i=>i.outerHTML.replace(/\s+/g,' ')).join('')+'|'+$('movSummary').textContent+'|'+[...$('moves').querySelectorAll('.dayHead')].map(T).join('§')+'|'+[...$('moves').querySelectorAll('.more,[data-mov-all],[data-mov-add],.empty')].map(T).join('§')}
     // D2 (giudice): il disegno dei grafici cambia di proposito (tacche tonde, «Altre» a righe, 8 voci nella ciambella).
     // Di ogni <svg> si confrontano ancora l'etichetta (aria-label) e il totale al centro della ciambella; della legenda della ciambella
     // le prime 7 voci (nome, importo, percentuale), uguali in tutte e due le versioni; i numeri dei grafici restano nelle tabelle «Vedi i numeri in tabella».

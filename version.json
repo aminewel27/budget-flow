@@ -1,10 +1,10 @@
 {
-  "version": "2026.12.67",
-  "date": "25/12/2026",
+  "version": "2026.12.68",
+  "date": "26/12/2026",
   "notes": [
-    "Pannello +: su iPhone e telefoni piccoli il tastierino non finisce più sotto «Aggiungi»; con il testo grande il pannello diventa compatto e sta tutto nello schermo",
-    "Più emoji automatiche per le categorie (🅿️ parcheggio, 🚕 taxi, 🛵 domicilio…), iniziali più leggibili, pulsanti più facili da toccare",
-    "Analisi: grafici più chiari (niente «Altre» con una sola categoria, confronto annuale leggibile, numeri tondi sugli assi), riquadri ordinati su tablet",
-    "PC: contenuto centrato sugli schermi larghi e stampa (Ctrl+P) funzionante; Movimenti vuoto con pulsante per aggiungere; revisione di 2 designer e un giudice"
+    "Nuova Home: in alto «Oggi puoi spendere ancora», con quanto hai già speso oggi, la barra del mese con le bollette in arrivo e le caselle Entrate, Spese e Nel mese",
+    "Sotto: «Il mese giorno per giorno» con la striscia dei giorni e lo stipendio, poi «In arrivo» e al massimo 2 avvisi da guardare con i loro pulsanti",
+    "Pannello +: «di solito spendi…», categorie tipiche del giorno e tessere «Ripeti con un tocco» (con Annulla)",
+    "Movimenti: filtri a pastiglie, caselle Spese / Entrate / Media al giorno, giorni raggruppati con una barretta, «In programma» con le ricorrenti in arrivo"
   ]
 }
