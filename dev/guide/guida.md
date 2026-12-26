@@ -19,8 +19,8 @@ Sul telefono il menu è in basso: **Home**, **Movimenti**, il pulsante **＋** a
 | **Home** | Quanto ti resta nel mese, la striscia colorata dei giorni, quanto puoi spendere oggi, avvisi e consigli, scadenze, ultimi movimenti e i riquadri che scegli tu. |
 | **＋ Aggiungi** | Si apre un pannello dal basso con l'aggiunta rapida: importo, nota, categoria, scontrino, bolletta, voce, ricorrenza, divisione con altri. |
 | **Movimenti** | In alto scegli **Lista** (tutte le spese ed entrate, ricerca, domande, importazione dalla banca) o **Calendario** (il mese giorno per giorno, con le spese previste). |
-| **Analisi** | In alto scegli **Grafici** (sei grafici per mese, anno o 12 mesi) o **Anno** (tabella dei 12 mesi, stipendi, cedolini, confronto con l'anno prima, eventi). |
-| **Piani** | Budget dei gruppi e sottocategorie, obiettivi di risparmio, spese ricorrenti, mutui e prestiti. |
+| **Analisi** | In alto scegli **Domande** (tre risposte: budget, dove risparmiare, confronto con l'anno scorso), **Grafici** (sei grafici per mese, anno o 12 mesi) o **Anno** (tabella dei 12 mesi, stipendi, cedolini, confronto con l'anno prima, eventi). Dal menu Analisi si apre su Domande; se passi a Grafici o Anno, il menu ti riporta lì finché non chiudi l'app. |
+| **Piani** | Quanto puoi spendere al giorno restando nei budget, budget dei gruppi e sottocategorie, i prossimi 30 giorni (entrate, uscite e saldo previsti), obiettivi di risparmio con la data d'arrivo, spese ricorrenti, mutui e prestiti. |
 | **Impostazioni** | In ordine di importanza: **backup** per primo, poi uso su più dispositivi, sicurezza, conti, banca, documenti, Excel, aspetto, spazio, versione e, in fondo, l'AI facoltativa. Un indice in alto porta a ogni sezione. |
 
 # 2 Primi passi
@@ -176,7 +176,16 @@ Le risposte vengono **ricordate**: la prossima volta che carichi il file aggiorn
 - Cambia mese con le frecce in alto o scorrendo la griglia; {{Oggi}} torna a oggi.
 - {{Aggiungi in questo giorno}} apre l'aggiunta rapida con quella data già impostata.
 
-# 10 Grafici
+# 10 Analisi: Domande e Grafici
+## Domande
+Aprendo **Analisi** trovi **Domande**: in alto il mese (cambialo con le frecce) e tre caselle con le risposte brevi; tocca una casella per andare alla risposta completa. Tutti i numeri vengono dai tuoi dati e dagli stessi calcoli che l'app usa negli avvisi e in Piani.
+n) **Sto rispettando i budget?** Una barra per ogni budget (gruppi, e categorie con un budget fuori dai gruppi): la parte piena è lo speso, il **tratteggio** arriva alla previsione di fine mese e la **tacca nera** è dove dovresti essere oggi (budget × giorni passati). Sotto una frase: «In linea · 120 € disponibili, 11 € al giorno», «Rallenta: al massimo 3 € al giorno per restare in 150 €» (la stessa cifra degli avvisi della Home) o «Superato di 20 €». Tocca un budget per vederne le spese in **Movimenti**; {{Cambia i budget in Piani}} porta ai budget. Nei mesi passati vedi solo se l'hai rispettato e quanto è avanzato.
+n) **Dove posso risparmiare?** Le categorie che questo mese vanno oltre il tuo solito (la media dei 3 mesi prima, tenendo conto della stagione), con quanto prevedi di spendere, quanto spendi di solito, quante spese hai fatto e quanto risparmieresti tornando al solito. Sotto, se ci sono: abbonamenti che costano di più, spese insolite e l'elenco degli abbonamenti. Tocca una voce per vederne le spese (o l'elenco delle ricorrenti). Servono almeno 2 mesi di spese; nei primi 6 giorni del mese il confronto non c'è ancora.
+n) **Come va rispetto all'anno scorso?** Quanto hai speso dal 1° gennaio a oggi rispetto allo stesso giorno dell'anno prima (gli stessi totali della scheda Anno), una barra per mese (verde = speso meno, rossa = di più; il mese in corso fino a oggi) e i gruppi che sono cambiati di più. {{Apri il confronto dell'anno}} porta alla scheda Anno.
+
+In fondo **Dove vanno i soldi** del mese: tocca un gruppo per vederne le spese. Con pochi dati ogni domanda dice cosa manca invece di restare vuota. Sul computer le domande stanno su due colonne.
+
+## Grafici
 !(analisi.jpg) Analisi: com'è andato il mese
 In alto scegli il periodo: **Mese**, **Anno** o **12 mesi**, e scorri con le frecce. Sotto trovi un riepilogo (speso, entrate, risparmiato, media al giorno, confronto, categoria principale).
 
@@ -209,7 +218,14 @@ Le spese sono organizzate in **gruppi**, ognuno con le sue **sottocategorie**. P
 
 !(piani_budget.jpg) Piani: i budget del mese
 ## Budget
-In cima a **Piani** c'è **Budget di dicembre** (il mese in corso): per ogni gruppo con un budget vedi quanto hai speso, una barra (arancione dall'80%, rossa se superi o se la previsione supera il budget), una tacca dove arriverai a fine mese e una frase: «Restano 80 €», «Previsione 285 €: superi il budget verso il 16», «Budget superato di 6 €». Tocca **Modifica** per andare ai budget.
+In cima a **Piani** c'è **Budget di dicembre** (il mese in corso). Per prima cosa una cifra: **quanto puoi ancora spendere al giorno restando nei budget**, da domani a fine mese. È lo stesso calcolo della quota «da domani» di «Oggi puoi spendere» quando non ci sono entrate: la somma dei budget meno quanto hai già speso in quelle categorie (oggi compreso), le spese già in programma e le ricorrenti in arrivo, divisa per i giorni da domani a fine mese (l'ultimo giorno del mese: quanto resta per oggi). È la stessa regola delle righe dei budget, quindi con un solo budget le due cifre coincidono; un budget già superato abbassa la cifra.
+
+Poi, per ogni budget, la stessa barra di Analisi › Domande: speso, tratteggio fino alla previsione di fine mese, tacca nera di dove dovresti essere oggi, e una frase («In linea…», «Rallenta: al massimo…», «Superato di…»). Tocca **Modifica** per andare ai budget.
+
+## Prossimi 30 giorni
+Sotto i budget trovi cosa arriva nei prossimi 30 giorni: spese ricorrenti, spese ed entrate inserite con una data futura, spese fisse che inserisci a mano ogni mese (es. affitto) e non sono ancora arrivate, rate di mutui e prestiti (se in quel mese non c'è già una spesa o una ricorrente dello stesso importo, anche pagata in un altro giorno) e lo **stipendio** dei mesi che iniziano nel periodo, solo se l'hai già scritto nel campo Stipendio di quel mese (l'app lo conta al 1° del mese). Lo stipendio non viene mai stimato: se non è inserito non compare, e un'entrata futura che hai già registrato conta nel giorno in cui l'hai messa. Tre caselle con entrate e uscite previste e, se hai inserito i tuoi **conti** (Impostazioni › Conti), il **punto più basso** del saldo con un grafico a gradini; senza conti vedi la differenza tra entrate e uscite e un pulsante per aggiungere un conto. Sotto, l'elenco delle voci: tocca una spesa in programma per modificarla.
+
+Sul computer Piani è su due colonne: budget a sinistra, prossimi 30 giorni e obiettivi a destra; il resto sotto, a tutta larghezza. Se con **Sposta i riquadri** cambi l'ordine, a destra restano solo i riquadri che metti subito dopo i budget; gli altri vanno a tutta larghezza nell'ordine che hai scelto.
 
 Più sotto, in **Categorie e budget mensili**, scrivi il budget mensile di ogni gruppo (vuoto = nessun limite). La barra diventa arancione dall'80% e rossa oltre il 100%; sotto c'è la previsione di fine mese. Con ▼ apri il gruppo e puoi dare anche a una sottocategoria un **sotto-limite**: è un limite in più dentro il budget del gruppo, ti avvisa quando lo superi ma non si somma (non riduce due volte quanto puoi spendere). Un sotto-limite superato compare anche nel riepilogo in cima a Piani, nel riepilogo del mese e tra i consigli della Home. Nell'Excel il foglio Budget lo indica nella colonna «Tipo», lo lascia fuori dal totale ed elenca anche i budget dei gruppi con il totale complessivo, lo stesso dell'app.
 
@@ -236,7 +252,7 @@ In Movimenti puoi filtrare un gruppo intero, es. "Trasporto (tutto)".
 
 Sotto c'è anche un **consiglio realistico**: l'app confronta quanto serve al mese con quanto risparmi di solito (ultimi 3 mesi). Se la scadenza è troppo vicina ti dice quando ci arriveresti davvero; se ce la fai, quale parte del risparmio serve; senza scadenza, quando ci arrivi mettendo da parte circa il 30% del risparmio.
 
-Per ogni obiettivo vedi la percentuale raggiunta e quanto mettere da parte al mese per arrivare in tempo. Senza scadenza, l'app stima in quanti mesi ci arrivi al ritmo attuale. Quando lo raggiungi compare 🎉. I versamenti degli obiettivi con scadenza vengono tenuti da parte nel calcolo di "Oggi puoi spendere"; gli obiettivi compaiono anche nella Home e nel file Excel.
+Per ogni obiettivo vedi la percentuale raggiunta e quanto mettere da parte al mese per arrivare in tempo. Senza scadenza, l'app stima in quanti mesi ci arrivi al ritmo attuale. La riga 🗓️ dice **quando ci arrivi** al ritmo dei versamenti degli ultimi 3 mesi (es. «A questo ritmo (100 € al mese) arrivi a settembre 2027») e, se c'è una scadenza, se arrivi in tempo o dopo. Quando lo raggiungi compare 🎉. I versamenti degli obiettivi con scadenza vengono tenuti da parte nel calcolo di "Oggi puoi spendere"; gli obiettivi compaiono anche nella Home e nel file Excel.
 
 # 13 Anno, stipendi e cedolini
 !(anno_confronto.jpg) Confronto per gruppo

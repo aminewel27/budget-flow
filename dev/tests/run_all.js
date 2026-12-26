@@ -24,6 +24,8 @@ const T=[
  ['t_d2_grafica.js','grafica: «Altre» distinta, confronto annuale, tacche tonde, PC largo centrato, stampa, contrasto ed etichette',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_e1_design.js','design «E» tappa 1: «Oggi puoi spendere» = logica dell\'app, In arrivo / Da guardare, tessere con Annulla, filtri di Movimenti come prima, elenco di funzioni',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_g67_frase.js','giudice 67: frase di «Oggi» (sole spese fisse, ultimo giorno), «In arrivo» non tagliato, striscia e stipendio sotto il riquadro blu, «Nel mese»',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_e2_design.js','design «E» tappa 2: Analisi › Domande (budget, risparmio, anno scorso) e Piani (quota del giorno, Prossimi 30 giorni, obiettivi) = funzioni dell\'app, casi limite, elenco dei comandi di Analisi e Piani',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_g68_giudice.js','giudice 68: rata del prestito e stipendio non contati due volte nei Prossimi 30 giorni, quota del giorno di Piani = riga del budget («da domani»), fine mese e fuso, testo non tagliato',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_b3_confronto.js','velocità: schede e dati uguali alla copia vecchia (se presente, OLD=...)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
 ];
 let fail=0;const t0=Date.now();

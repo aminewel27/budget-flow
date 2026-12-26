@@ -50,7 +50,23 @@ async function open(b,file){
     const G=id=>H(id).replace(/<svg([^>]*)>([^]*?)<\/svg>/g,(s,a,b)=>'<svg '+((a.match(/aria-label="[^"]*"/)||[''])[0])+'>'+[...b.matchAll(/<text class="ctr\d"[^>]*>([^<]*)<\/text>/g)].map(x=>x[1]).join('|')+'</svg>')
       .replace(/<i( class="swOther"| style="background:var\(--faint\)")><\/i>/g,'<i></i>').replace(/<i( class="lgPrevSw"| style="background:var\(--surface-3\)")><\/i>/g,'<i></i>')
       .replace(/(<div id="gDonutLeg"[^>]*>)((?:<div class="r"[^]*?<\/div>)*)/,(s,o,rows)=>o+(rows.match(/<div class="r"[^]*?<\/div>/g)||[]).slice(0,7).join('')+'#'+(rows.match(/<div class="r"/g)||[]).length);
-    show('graf');o.graf=G('graf');show('anno');o.anno=G('anno');show('budget');o.piani=H('budget');show(cur);
+    // Design «E» tappa 2 (voluto): in Grafici e Anno il selettore in alto ha in più il pulsante «Domande» (tolto qui, il resto si confronta per intero).
+    // In Piani cambiano il riepilogo dei budget (barra con il segno di oggi, frase «in linea / rallenta / superato», quota del giorno in cima),
+    // si aggiungono «Prossimi 30 giorni» e la riga 🗓️ della data d'arrivo degli obiettivi: tutto il resto di Piani si confronta per intero;
+    // del riepilogo si confrontano ancora titolo, numero di righe e, riga per riga, nome, speso «di» budget, percentuale della barra e sotto-limiti superati.
+    const noDom=h=>h.replace('<button data-sub="dom" aria-pressed="false">Domande</button>','');
+    const PI=()=>{const c=$('budget').cloneNode(true),T=e=>e?e.textContent.replace(/\s+/g,' ').trim():'';
+      const bs=c.querySelector('#budSum'),num=t=>t.replace(/[^\d,]/g,'').replace(',','.');
+      // stato: «superato di X» (vecchia: «Budget superato di X», nuova: «Superato di X») oppure la previsione a fine mese (vecchia: nel testo, nuova: data-proj)
+      const st=r=>{const t=[...r.querySelectorAll('small')].map(T).join(' ');const ov=t.match(/[Ss]uperato di ([\d.,]+)/);if(ov)return'over '+num(ov[1]);
+        if(r.dataset.proj!=null)return'proj '+(+r.dataset.proj).toFixed(2);const pr=t.match(/Previsione(?: a fine mese)? ([\d.,]+)/);return pr?'proj '+(+num(pr[1])).toFixed(2):'-'};
+      const rows=[...bs.querySelectorAll('.bsRow')].map(r=>[T(r.querySelector('.bsHd')),r.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow'),st(r),[...r.querySelectorAll('small.w')].map(T).filter(x=>x.startsWith('⚠')).join('/')].join('#'));
+      const sum=T(bs.querySelector('#bsTitle'))+'|'+rows.join('§')+'|'+T(bs.querySelector('.empty'));
+      bs.querySelector('#bsList').innerHTML='';[...c.children].forEach(e=>{e.classList.remove('pcL','pcR');e.style.removeProperty('--pcRows')});   // giudice 68: solo impaginazione a due colonne del PC
+      bs.querySelector('#bsDay')?.remove();c.querySelector('#n30Card')?.remove();c.querySelectorAll('.gEta').forEach(e=>e.remove());
+      {const ch=[...c.children].filter(e=>e.style.order!=='').sort((x,y)=>x.style.order-y.style.order);ch.forEach((e,i)=>e.style.order=String(i+1))}   // tolto «Prossimi 30 giorni», gli altri riquadri si rinumerano mantenendo l'ordine
+      return sum+'|'+c.innerHTML.replace(/\s+/g,' ')};
+    show('graf');o.graf=noDom(G('graf'));show('anno');o.anno=noDom(G('anno'));show('budget');o.piani=PI();show(cur);
     o.dati=stable(shared(state));o.tips=(renderTips.tips||[]).map(t=>t.text).join('§');return o});
   const steps=[
     ['apertura',()=>{}],

@@ -42,6 +42,7 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
+| **2026.12.69** | Nuovo design, tappa 2: Analisi «Domande» (budget, dove risparmiare, anno scorso), Piani con cifra al giorno nei budget, obiettivi con data d'arrivo e «Prossimi 30 giorni» con il punto più basso del saldo; due colonne su PC |
 | **2026.12.68** | Nuovo design, tappa 1: Home «Oggi puoi spendere», riquadro del mese con stipendio, In arrivo e Da guardare; pannello + con tessere «Ripeti con un tocco» e suggerimenti; Movimenti con pastiglie e giorni raggruppati |
 | **2026.12.67** | Grafica: pannello + con tastierino sempre visibile (anche con testo grande), più emoji automatiche, pulsanti da 44 px, grafici di Analisi più chiari, PC centrato, stampa funzionante; revisione di 2 designer e un giudice |
 | **2026.12.66** | Revisione di 3 esperti e un giudice: ricorrenti eliminate o pagate in anticipo contate giuste, backup con i mutui, «ieri» nel cambio d'ora, CSV reimportato con note, rimborsi, etichette e conto, pannelli dentro lo schermo con testo grande, sincronizzazione circa il 30% più veloce |

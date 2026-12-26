@@ -1,10 +1,10 @@
 {
-  "version": "2026.12.68",
+  "version": "2026.12.69",
   "date": "26/12/2026",
   "notes": [
-    "Nuova Home: in alto «Oggi puoi spendere ancora», con quanto hai già speso oggi, la barra del mese con le bollette in arrivo e le caselle Entrate, Spese e Nel mese",
-    "Sotto: «Il mese giorno per giorno» con la striscia dei giorni e lo stipendio, poi «In arrivo» e al massimo 2 avvisi da guardare con i loro pulsanti",
-    "Pannello +: «di solito spendi…», categorie tipiche del giorno e tessere «Ripeti con un tocco» (con Annulla)",
-    "Movimenti: filtri a pastiglie, caselle Spese / Entrate / Media al giorno, giorni raggruppati con una barretta, «In programma» con le ricorrenti in arrivo"
+    "Analisi si apre su «Domande»: sto rispettando i budget? dove posso risparmiare? come va rispetto all'anno scorso? (Grafici e Anno restano come prima)",
+    "Piani: in alto quanto puoi spendere al giorno restando nei budget, barre con il segno di dove dovresti essere oggi, obiettivi con la data d'arrivo stimata",
+    "Nuovo riquadro «Prossimi 30 giorni»: bollette, rate, spese ed entrate in programma e il punto più basso del saldo dei conti (lo stipendio conta solo se l'hai inserito)",
+    "Su PC Analisi e Piani su due colonne; revisione del giudice"
   ]
 }

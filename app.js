@@ -28,7 +28,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.68';
+const APP_VERSION='2026.12.69';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -43,7 +43,7 @@ const LOCAL_KEY='budget_flow_local_v1'+PSUF;       // preferenze di questo dispo
 const DB_NAME='budget_flow'+PSUF;
 const MONTHS=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const NEW_CAT='__new__', ONLY_INC='__in__';
-const TABS=['dash','cal','graf','budget','anno','mov','dati'];
+const TABS=['dash','cal','graf','budget','anno','mov','dati','dom'];
 const DATE_RE=/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, YM_RE=/^\d{4}-(0[1-9]|1[0-2])$/;   // niente «2025-13-40»
 
 // ---------- Helper ----------
@@ -600,8 +600,8 @@ function runRecurring(){
 }
 
 // ---------- Navigazione ----------
-const TAB_NAMES={dash:'Home',cal:'Movimenti',graf:'Analisi',budget:'Piani',anno:'Analisi',mov:'Movimenti',dati:'Impostazioni'};
-const NAV_OF={cal:'mov',anno:'graf'};
+const TAB_NAMES={dash:'Home',cal:'Movimenti',graf:'Analisi',budget:'Piani',anno:'Analisi',mov:'Movimenti',dati:'Impostazioni',dom:'Analisi'};
+const NAV_OF={cal:'mov',anno:'graf',dom:'graf'};
 let curTab='dash';
 function show(id){
   if(!state)return;            // durante l'avvio i tocchi non fanno nulla
@@ -610,7 +610,7 @@ function show(id){
   if(selOn&&id!==curTab)stopSel();
   // pastiglie di Movimenti (Spese/Entrate/In programma): valgono finché resti lì; entrando da un'altra scheda si riparte da «tutto»
   if(id==='mov'&&curTab!=='mov'){if(!show.keepMt)movType='';show.keepMt=0}
-  curTab=id;document.body.dataset.tab=id;
+  curTab=id;document.body.dataset.tab=id;if(ANA_SUBS.includes(id))anaSub=id;   // il menu «Analisi» riporta all'ultima vista (Domande, Grafici o Anno)
   $('arrangeBtn').hidden=!canArrange(id);
   $('pageTitle').textContent=TAB_NAMES[id];
   {const base=document.documentElement.dataset.appTitle||document.title;document.title=id==='dash'||!TAB_NAMES[id]?base:`${TAB_NAMES[id]} · ${base}`}   // il titolo dice in che scheda sei (lettori di schermo, cronologia)
@@ -652,7 +652,7 @@ function render(){
   try{renderCatPick();updAddBtn()}catch(err){logError(err,'scelta categoria')}
   // un riquadro che non si disegna non resta un errore silenzioso: avviso discreto (al massimo ogni 8 s)
   const safe=(fn,name)=>{try{fn()}catch(err){logError(err,'disegno '+name);if(Date.now()-lastErrToast>8000){lastErrToast=Date.now();try{toast('Un riquadro non si è aggiornato ('+name+'): dettagli in Impostazioni → Diagnostica')}catch{}}}};
-  safe(({dash:renderDash,cal:renderCalTab,budget:renderBudget,anno:renderAnnual,mov:renderMoves,dati:renderDati,graf:renderGraphs})[curTab],curTab);
+  safe(({dash:renderDash,cal:renderCalTab,budget:renderBudget,anno:renderAnnual,mov:renderMoves,dati:renderDati,graf:renderGraphs,dom:renderDom})[curTab],curTab);
   if(arranging===curTab)safe(drawBars,'blocchi');
   if(selOn)safe(drawSel,'selezione');
   safe(renderBackupBadge,'backup');safe(renderBanner,'avviso');safe(renderDemo,'benvenuto');safe(renderSyncHint,'avviso sincronizzazione');safe(renderSync,'sincronizzazione');safe(renderInstall,'installazione');
@@ -833,6 +833,7 @@ function renderCats(){
 function renderBudget(){
   try{renderGoals()}catch(err){logError(err,'obiettivi')}
   try{renderBudSum()}catch(err){logError(err,'riepilogo budget')}
+  try{renderNext30()}catch(err){logError(err,'prossimi 30 giorni')}
   try{renderLoans()}catch(err){logError(err,'mutui')}
   $('budMonth').textContent=MONTHS[m-1]+' '+y;
   const used=c=>catCount.get(c)||0;
@@ -2708,7 +2709,7 @@ function renderSync(){
 
 // ---------- Event listener ----------
 const on=(id,ev,fn)=>$(id).addEventListener(ev,fn);
-document.querySelector('.tabs').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b?.dataset.tab)show(b.dataset.tab)});
+document.querySelector('.tabs').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b?.dataset.tab)show(b.dataset.tab==='graf'?anaTab():b.dataset.tab)});   // Analisi: l'ultima vista usata (all'inizio Domande)
 // finché i dati non sono caricati, i pulsanti in alto e in basso non fanno nulla
 document.addEventListener('click',ev=>{if(!state&&ev.target.closest?.('.top,.tabs,.fab')){ev.stopImmediatePropagation();ev.preventDefault()}},true);
 on('backupBadge','click',()=>downloadJson(false));
@@ -3133,7 +3134,7 @@ document.addEventListener('keydown',ev=>{
     ev.preventDefault();
     if(curTab==='graf'&&gPer==='y')$(k==='ArrowRight'?'gNext':'gPrev').click();else goMonth(k==='ArrowRight'?1:-1);
   }
-  else if(/^[1-5]$/.test(k)){ev.preventDefault();show(KEY_TABS[+k-1])}
+  else if(/^[1-5]$/.test(k)){ev.preventDefault();const tb=KEY_TABS[+k-1];show(tb==='graf'?anaTab():tb)}
   else if(k==='?'){ev.preventDefault();keysHelp()}
 });
 on('bigCal','click',ev=>{const d=ev.target.closest('.d[data-date]');if(d)setSel(d.dataset.date)});
@@ -3342,6 +3343,18 @@ function saveLayout(tab,L){
 function applyLayout(tab){
   const L=layoutOf(tab),by=new Map(blocksOf(tab).map(el=>[blkKey(el),el]));
   L.order.forEach((k,i)=>{const el=by.get(k);if(el){el.style.order=i+1;el.classList.toggle('blkOff',L.off.includes(k))}});
+  if(tab==='budget')budCols(L,by);
+}
+/* Piani su PC (da 900 px): budget a sinistra, «Prossimi 30 giorni» e Obiettivi a destra SOLO se nell'ordine scelto vengono subito
+   dopo i budget. Giudice 68: prima la colonna destra era fissa e «Sposta i riquadri» non li spostava più sul PC (portati in fondo,
+   restavano in alto a destra). Con un ordine diverso i riquadri tornano a tutta larghezza, nell'ordine scelto, come prima. */
+function budCols(L,by){
+  const vis=L.order.filter(k=>!L.off.includes(k)&&by.has(k)),R=[],custom=Array.isArray(local.layout?.budget?.order);
+  // ordine iniziale: a destra Prossimi 30 giorni e Obiettivi (impaginazione del design); ordine scelto: solo quelli subito dopo i budget
+  if(vis[0]==='budSum'){if(!custom)R.push(...['n30Card','goalsCard'].filter(k=>vis.includes(k)));
+    else for(const k of vis.slice(1,3)){if(k==='n30Card'||k==='goalsCard')R.push(k);else break}}
+  for(const[k,el]of by){el.classList.toggle('pcR',R.includes(k));el.classList.toggle('pcL',k==='budSum'&&R.length>0)}
+  by.get('budSum')?.style.setProperty('--pcRows',String(Math.max(1,R.length)));
 }
 const dashLayout=()=>layoutOf('dash');
 const saveDash=L2=>saveLayout('dash',L2);
@@ -3486,7 +3499,7 @@ function renderLook(){
     +`<button data-logo="upload" class="up"><span class="logo">＋</span>${pref('logoImg')?'Cambia immagine':'Carica immagine'}</button>`;
   if(document.activeElement!==$('titleIn'))$('titleIn').value=pref('title');
   if(document.activeElement!==$('subIn'))$('subIn').value=pref('subtitle');
-  $('startTab').innerHTML=TABS.map(t=>`<option value="${t}"${lpref('start')===t?' selected':''}>${TAB_NAMES[t]}</option>`).join('');
+  $('startTab').innerHTML=TABS.filter(t=>t!=='dom').map(t=>`<option value="${t}"${lpref('start')===t?' selected':''}>${TAB_NAMES[t]}</option>`).join('');
   const L2=dashLayout();
   $('dashParts').innerHTML=L2.order.map((id,i)=>{const nm=(DASH_PARTS.find(x=>x[0]===id)||[])[1];const off=L2.off.includes(id),fixed=HOME_FIXED.includes(id);
     return`<div class="dp${off?' off':''}"><input type="checkbox" data-dp-show="${id}"${off?'':' checked'}${fixed?` disabled title="${id==='quickAdd'?'L\u2019aggiunta rapida':'Il riquadro con lo stipendio'} resta sempre visibile"`:''} aria-label="Mostra ${esc(nm)}"><span>${esc(nm)}</span><button class="small" data-dp-up="${id}"${i?'':' disabled'} aria-label="Sposta su ${esc(nm)}">↑</button><button class="small" data-dp-down="${id}"${i<L2.order.length-1?'':' disabled'} aria-label="Sposta giù ${esc(nm)}">↓</button></div>`}).join('');
@@ -4440,6 +4453,16 @@ function budgetFixes(Y,M){
   for(const[c,b]of activeBudgets())check(c,b,new Set([c]),x=>{state.budgets[c]=x;stamp('budgets',c);markBud('c:'+c)},'c:'+c,budSince('c:'+c));
   return out.sort((a,b)=>Math.abs(b.sugg-b.b)-Math.abs(a.sugg-a.b));
 }
+// Abbonamenti: ricorrenti di abbonamento o streaming, più i pagamenti di streaming dei mesi scorsi (pExp) presenti in quasi tutti i mesi.
+// Usata dagli «Avvisi e consigli» e da Analisi › Domande (stesso elenco).
+function subsFound(pExp,cur,N){
+  const subs=new Map();
+  for(const r of state.recurring)if((r.end===''||r.end>=cur)&&(/abbonam|stream/i.test(r.category)||STREAMING.test(r.note)))subs.set(nrm(r.note||r.category),{name:r.note||r.category,amount:r.amount});
+  const g=new Map();for(const e of pExp){if(e.rec||!STREAMING.test(e.note))continue;const k=nrm(e.note);(g.get(k)||g.set(k,[]).get(k)).push(e)}
+  // importo dell'ULTIMO pagamento (non la mediana): dopo un rincaro il totale al mese deve essere quello di oggi
+  for(const[k,arr]of g)if(!subs.has(k)&&new Set(arr.map(e=>e.date.slice(0,7))).size>=Math.min(3,N)){const lt=arr.reduce((p,q)=>q.date>p.date?q:p);subs.set(k,{name:lt.note,amount:round2(lt.amount)})}
+  return subs;
+}
 function buildTips(){
   const tips=[],t=new Date(),Y=t.getFullYear(),M=t.getMonth()+1,d=t.getDate(),dim=new Date(Y,M,0).getDate(),mon=MONTHS[M-1].toLowerCase(),cur=ym(Y,M);
   const add=x=>tips.push(x);
@@ -4516,11 +4539,7 @@ function buildTips(){
         add({id:`small:${c}`,kind:'tip',icon:'☕',score:monthly*6,text:`<b>${esc(c)}</b>: circa ${Math.round(per)} piccole spese al mese, in media <b>${euro(monthly)} al mese</b> (${euro(monthly*12)} l'anno). Dimezzandole risparmieresti circa <b>${euro(monthly*6)} l'anno</b>.`});
     }
     // d) abbonamenti
-    const subs=new Map();
-    for(const r of state.recurring)if((r.end===''||r.end>=cur)&&(/abbonam|stream/i.test(r.category)||STREAMING.test(r.note)))subs.set(nrm(r.note||r.category),{name:r.note||r.category,amount:r.amount});
-    const g=new Map();for(const e of pExp){if(e.rec||!STREAMING.test(e.note))continue;const k=nrm(e.note);(g.get(k)||g.set(k,[]).get(k)).push(e)}
-    // importo dell'ULTIMO pagamento (non la mediana): dopo un rincaro il totale al mese deve essere quello di oggi
-    for(const[k,arr]of g)if(!subs.has(k)&&new Set(arr.map(e=>e.date.slice(0,7))).size>=Math.min(3,N)){const lt=arr.reduce((p,q)=>q.date>p.date?q:p);subs.set(k,{name:lt.note,amount:round2(lt.amount)})}
+    const subs=subsFound(pExp,cur,N);
     if(subs.size>=2){const list=[...subs.values()],tot=round2(list.reduce((a,x)=>a+x.amount,0));
       add({id:`subs:${list.map(x=>nrm(x.name)).sort().join(',')}`,kind:'tip',icon:'📺',score:tot*12*.3,text:`Hai <b>${list.length} abbonamenti</b> per <b>${euro(tot)} al mese</b> (${euro(tot*12)} l'anno): ${list.map(x=>esc(x.name)).join(', ')}. Li usi davvero tutti?`})}
     // e) giorno della settimana in cui si spende di più
@@ -5026,9 +5045,10 @@ function renderSumReady(){
 // ---------- Oggi puoi spendere ----------
 /* Quota del giorno = (entrate del mese − spese già fatte − spese già previste − ricorrenti in arrivo − risparmio
    per gli obiettivi) ÷ giorni che restano, oggi compreso. Senza entrate si usa il totale dei budget per categoria. */
-function dailyAllowance(){
+function dailyAllowance(opt){
   const t=new Date(),Y=t.getFullYear(),M=t.getMonth()+1,dim=new Date(Y,M,0).getDate(),d=t.getDate(),today=todayStr(),cur=today.slice(0,7);
-  let base=gInc(Y,M),src='entrate',exps=expMonth(Y,M);
+  // opt.budgetOnly (Piani, design «E» tappa 2): solo i budget, anche se ci sono entrate (stessa regola del caso «senza entrate»)
+  let base=opt?.budgetOnly?0:gInc(Y,M),src='entrate',exps=expMonth(Y,M);
   // categorie coperte da un budget: quelle dei gruppi con budget, più quelle con un budget proprio fuori da esse
   const gB=state.groups.filter(g=>g.budget>0),inG=new Set(gB.flatMap(g=>groupCats(g.id)));
   const budCats=new Set([...inG,...Object.keys(state.budgets).filter(c=>!inG.has(c))]);
@@ -6246,7 +6266,7 @@ function renderGoals(){
     return`<div class="goal">
       <div class="gTop">${avatar(g.name,col)}<div class="gName"><b>${esc(g.name)}</b><span class="muted num">${euro(saved)} di ${euro(g.target)}${g.deadline?' · entro '+MONTHS[+g.deadline.slice(5)-1].toLowerCase()+' '+g.deadline.slice(0,4):''}</span></div><b class="num gPct ${done?'pos':''}">${Math.floor(pct)}%</b></div>
       <div class="gBar" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(g.name)}"><i style="width:${pct.toFixed(1)}%;background:${done?'var(--pos)':col}"></i></div>
-      <p class="muted gPlan${done?' done':''}">${esc(plan)}</p>${(adv=>adv?`<p class="gAdv">${esc(adv)}</p>`:'')(goalAdvice(g,{rest:g.target-saved,done}))}
+      <p class="muted gPlan${done?' done':''}">${esc(plan)}</p>${(et=>et&&et.txt?`<p class="gEta${et.late?' late':''}">🗓️ ${esc(et.txt)}</p>`:'')(done?null:goalEta(g))}${(adv=>adv?`<p class="gAdv">${esc(adv)}</p>`:'')(goalAdvice(g,{rest:g.target-saved,done}))}
       <div class="row"><button class="small primary" data-gadd="${g.id}" aria-label="Versa in ${esc(g.name)}">＋ Versa</button><button class="small" data-gsub="${g.id}"${saved>0?'':' disabled'} aria-label="Preleva da ${esc(g.name)}">− Preleva</button><span class="spacer"></span><button class="small ghost" data-gedit="${g.id}" aria-label="Modifica ${esc(g.name)}">Modifica</button><button class="small ghost del" data-gdel="${g.id}" aria-label="Elimina ${esc(g.name)}">Elimina</button></div>
       ${mv.length?`<details><summary>Movimenti (${mv.length})</summary>${mv.map(x=>`<div class="gm"><span class="muted num">${itDate(x.date)}</span><span>${esc(x.note||(x.amount>0?'Versamento':'Prelievo'))}</span><b class="num ${x.amount<0?'neg':'pos'}">${x.amount>0?'+':'−'}${euro(Math.abs(x.amount))}</b><button class="ghost small" data-gmdel="${x.id}" aria-label="Elimina movimento">✕</button></div>`).join('')}</details>`:''}
     </div>`}).join('')
@@ -6955,23 +6975,29 @@ function tagSummaryHtml(q,exp){
 }
 
 // --- Confronto con l'anno precedente, per gruppo ---
-function renderYoY(){
-  const Y=year,py=Y-1,nowD=new Date(),cur=Y===nowD.getFullYear(),end=cur?todayStr().slice(5):'12-31';
+// Anno contro anno (stesso periodo: dal 1° gennaio a oggi, o l'anno intero), per gruppo o categoria: usato in Anno e in Analisi › Domande
+function yoyRows(Y){
+  const py=Y-1,nowD=new Date(),cur=Y===nowD.getFullYear(),end=cur?todayStr().slice(5):'12-31';
   const inP=(e,yy)=>e.date>=`${yy}-01-01`&&e.date<=`${yy}-${end}`;
   const A=Object.create(null),B=Object.create(null),subA=Object.create(null),subB=Object.create(null);
   for(const e of state.expenses){
     const yy=+e.date.slice(0,4);if(yy!==Y&&yy!==py)continue;if(!inP(e,yy))continue;
     const k=bucketOf(e.category),T=yy===Y?A:B,S=yy===Y?subA:subB;T[k]=(T[k]||0)+e.amount;(S[k]??=Object.create(null))[e.category]=(S[k][e.category]||0)+e.amount;
   }
-  $('yoyTitle').textContent=`${Y} contro ${py}: dove spendi di più o di meno`;
-  $('yoyHint').textContent=cur?`Dal 1° gennaio al ${itDate(todayStr()).replace(/\/\d+$/,'')}, a confronto con lo stesso periodo del ${py}.`:`Anno intero ${Y} a confronto con il ${py}.`;
   const keys=[...new Set([...Object.keys(A),...Object.keys(B)])];
-  if(!Object.keys(B).length||!Object.keys(A).length){$('yoyList').innerHTML=`<div class="empty">Servono spese in entrambi gli anni (${py} e ${Y}) per il confronto.</div>`;return}
-  const rows=keys.map(k=>{const a=round2(A[k]||0),b=round2(B[k]||0);
+  if(!Object.keys(B).length||!Object.keys(A).length)return null;
+  return keys.map(k=>{const a=round2(A[k]||0),b=round2(B[k]||0);
     let drv='';const sa=subA[k]||{},sb=subB[k]||{},subs=[...new Set([...Object.keys(sa),...Object.keys(sb)])];
     if(subs.length>1||(subs.length===1&&subs[0]!==k)){const best=subs.map(c=>[c,round2((sa[c]||0)-(sb[c]||0))]).sort((p,q)=>Math.abs(q[1])-Math.abs(p[1]))[0];
       if(best&&Math.abs(best[1])>=5&&Math.sign(best[1])===Math.sign(a-b))drv=`soprattutto ${best[0]} ${best[1]>0?'+':'−'}${euro(Math.abs(best[1]))}`}
     return{k,a,b,d:round2(a-b),drv}}).sort((p,q)=>Math.abs(q.d)-Math.abs(p.d));
+}
+function renderYoY(){
+  const Y=year,py=Y-1,nowD=new Date(),cur=Y===nowD.getFullYear();
+  $('yoyTitle').textContent=`${Y} contro ${py}: dove spendi di più o di meno`;
+  $('yoyHint').textContent=cur?`Dal 1° gennaio al ${itDate(todayStr()).replace(/\/\d+$/,'')}, a confronto con lo stesso periodo del ${py}.`:`Anno intero ${Y} a confronto con il ${py}.`;
+  const rows=yoyRows(Y);
+  if(!rows){$('yoyList').innerHTML=`<div class="empty">Servono spese in entrambi gli anni (${py} e ${Y}) per il confronto.</div>`;return}
   const mx=Math.max(...rows.map(r=>Math.max(r.a,r.b)),1);
   const g=k=>state.groups.find(x=>x.name===k);
   $('yoyList').innerHTML=rows.map(r=>{const gg=g(r.k),icon=gg?groupIcon(gg):catIcon(r.k),col=bucketColor(r.k),pc=r.b?Math.round(r.d/r.b*100):null;
@@ -7886,7 +7912,7 @@ function selApply(ev){
 })();
 
 // prima di saltare a un riquadro delle schede lunghe li si disegna tutti una volta, così il salto arriva nel punto giusto
-(()=>{const CV=['dati','budget','graf','anno','dash'],siv=Element.prototype.scrollIntoView;
+(()=>{const CV=['dati','budget','graf','anno','dash','dom'],siv=Element.prototype.scrollIntoView;
   Element.prototype.scrollIntoView=function(o){
     const t=this.closest?.('.tab');
     if(t&&CV.includes(t.id)){if(!t.classList.contains('cvAll')){t.classList.add('cvAll');void t.offsetHeight}clearTimeout(t._cv);t._cv=setTimeout(()=>t.classList.remove('cvAll'),1500)}
@@ -8718,31 +8744,343 @@ function loanCsv(){
     const res=x.closest('.lnSimBody')?.querySelector('.lnRes'),nr=tmp.querySelector('.lnRes');if(res&&nr)res.innerHTML=nr.innerHTML});
 })();
 
+// =====================================================================
+// ---------- Design «E» tappa 2: Analisi › Domande e Piani (budget col segno di oggi, Prossimi 30 giorni) ----------
+/* Tutti i numeri vengono dalle funzioni che l'app usa già: previsione dei budget (forecastFor), quota del giorno
+   (dailyAllowance), rincari (priceUps), spese insolite (oddSpends), abbonamenti (subsFound), confronto annuale (yoyRows),
+   ricorrenti in arrivo (upcomingOn), mutui e prestiti (loanInfo), saldo dei conti (accBalance). Niente cifre inventate. */
+const ANA_SUBS=['dom','graf','anno'];
+let anaSub='dom';                                  // ultima vista di Analisi (Domande, Grafici, Anno) in questa sessione: il menu riporta lì
+const anaTab=()=>ANA_SUBS.includes(anaSub)?anaSub:'dom';
+const isCurYM=(Y=y,M=m)=>{const t=new Date();return Y===t.getFullYear()&&M===t.getMonth()+1};
+const MONl=i=>MONTHS[i].toLowerCase();
+// Movimenti filtrati su una categoria (o un gruppo «g:id») e un periodo di mesi: come il tocco sulle barre di Analisi
+function goMovCat(fc,Y,M,Y2=Y,M2=M,label){
+  movRange={fc,from:`${Y}-${pad(M)}-01`,to:`${Y2}-${pad(M2)}-${pad(new Date(Y2,M2,0).getDate())}`,label:label||cap(MONl(M-1))+' '+Y};
+  $('search').value='';$('fCat').value=fc;movType='';movLimit=MOV_PAGE;show('mov');scrollTo(0,0);
+}
+function goMovSearch(q){$('search').value=q;$('fCat').value='';movType='';movLimit=MOV_PAGE;show('mov');scrollTo(0,0)}
+function goPlan(sel){show('budget');setTimeout(()=>{const el=document.querySelector(sel);(el?.closest('.card')||el)?.scrollIntoView({block:'start',behavior:SMOOTH()})},60)}
+
+// ---- budget del mese guardato: gruppi con budget, più i budget di categoria fuori da essi (stessa regola di prima in Piani)
+function budItems(){
+  const gB=hasGroups()?sortedGroups().filter(g=>g.budget>0):[],inG=new Set(gB.flatMap(g=>groupCats(g.id)));
+  return[...gB.map(g=>({fc:'g:'+g.id,nm:g.name,ic:groupIcon(g),col:groupColor(g),b:g.budget,v:groupSpent(g),f:groupForecast(g),
+      sub:groupCats(g.id).filter(c=>state.budgets[c]>0).map(c=>({c,b:state.budgets[c],v:catMonth(c)})).filter(s=>s.v>s.b)})),
+    ...Object.entries(state.budgets).filter(([c,b])=>b>0&&state.cats.includes(c)&&!inG.has(c)).map(([c,b])=>({fc:c,nm:c,ic:catIcon(c),col:catColor(c),b,v:catMonth(c),f:catForecast(c)}))];
+}
+/* Stato di un budget: superato, a rischio (la previsione lo supera: «rallenta, al massimo X € al giorno», stessa cifra degli
+   avvisi della Home), in linea (quanto resta e quanto al giorno) o, nei mesi passati, rispettato. */
+function budState(x,isCur){
+  const f=isCur?x.f:null,proj=f?.proj??null;
+  if(x.v>x.b+.005)return{k:'over',proj,txt:`Superato di ${euro(x.v-x.b)}`+(proj!=null&&proj>x.v+1?` · a fine mese circa ${euroInt(proj)} se continui così`:'')};
+  if(f&&f.overDay&&!f.over){
+    const rest=round2(x.b-f.spent-f.fixedLeft),perDay=Math.max(0,rest/Math.max(1,f.daysLeft));
+    return{k:'risk',proj,perDay,txt:f.once?`Previsione ${euro(proj)}: superi il budget verso il ${f.overDay}`
+      :perDay>=1?`Rallenta: al massimo ${euro(perDay)} al giorno per restare in ${euro(x.b)}`
+      :rest>.005?`Rallenta: restano solo ${euro(rest)} fino a fine mese`:`Le spese già in programma (${euro(f.fixedLeft)}) occupano tutto il budget`};
+  }
+  if(f&&proj!=null){
+    const avail=Math.max(0,round2(x.b-f.spent-f.fixedLeft)),perDay=avail/Math.max(1,f.daysLeft);
+    return{k:'ok',proj,avail,perDay,txt:f.once?`In linea · previsione ${euro(proj)} a fine mese`:`In linea · ${euro(avail)} disponibili, ${euro(perDay)} al giorno`};
+  }
+  if(isCur)return{k:'ok',proj:null,txt:`In linea · restano ${euro(x.b-x.v)}`};
+  const t=new Date(),fut=y>t.getFullYear()||(y===t.getFullYear()&&m>t.getMonth()+1);
+  return{k:fut?'ok':'done',proj:null,txt:fut?`Restano ${euro(x.b-x.v)}`:`Rispettato · avanzati ${euro(x.b-x.v)}`};
+}
+// righe dei budget (Piani e Domande): barra dello speso, tratteggio fino alla previsione, segno «dove dovresti essere oggi»
+function budRowsHtml(items,isCur,act){
+  const t=new Date(),dim=new Date(y,m,0).getDate(),nowP=isCur?Math.min(100,(t.getDate()/dim)*100):null;
+  return items.map(x=>{
+    const s=budState(x,isCur),p=x.v/x.b,proj=s.proj,col=s.k==='over'?'var(--neg)':x.col;
+    const fc=proj!=null&&proj>x.v?`<u class="e2Fc" style="left:${Math.min(p,1)*100}%;width:${Math.max(0,Math.min(proj/x.b,1)-Math.min(p,1))*100}%;--c:${col}" title="Previsione a fine mese: ${esc(euro(proj))}"></u>`:'';
+    const cls=s.k==='over'?'neg':s.k==='risk'?'warnTxt':s.k==='done'?'pos':'e2Ok';
+    return`<div class="bsRow e2Row${act?' e2Tap':''}" data-bud="${esc(x.fc)}"${proj!=null?` data-proj="${proj}"`:''}${act?` data-e2-mov="${esc(x.fc)}" role="button" tabindex="0" title="Vedi le spese di ${esc(x.nm)}"`:''}><div class="bsHd"><span class="bsNm"><span class="av" style="--c:${x.col}" aria-hidden="true">${esc(x.ic)}</span>${esc(x.nm)}</span><span class="num"><b>${euro(x.v)}</b> <span class="muted">di ${euro(x.b)}</span></span></div>
+      <div class="bsTr e2Tr" role="progressbar" aria-label="${esc(x.nm)}: speso ${Math.round(p*100)}% del budget${proj!=null?', previsione '+esc(euro(proj)):''}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100,Math.round(p*100))}"><i style="width:${Math.min(p,1)*100}%;background:${col}"></i>${fc}${nowP!=null?`<s class="e2Now" style="left:${nowP.toFixed(1)}%" title="Dove dovresti essere oggi: ${esc(euro(x.b*t.getDate()/dim))}"></s>`:''}</div>
+      <small class="num e2St ${cls}">${s.txt}</small>${(x.sub||[]).map(sb=>`<small class="w num">⚠ di cui ${esc(sb.c)}: ${euro(sb.v)} di ${euro(sb.b)} (sotto-limite)</small>`).join('')}</div>`}).join('');
+}
+const budLegend=isCur=>isCur?`<p class="e2Leg muted"><span><i class="lS"></i>speso</span><span><i class="lF"></i>previsto a fine mese</span><span><i class="lN"></i>dove dovresti essere oggi</span></p>`:'';
+
+// ---- Piani: «al giorno puoi ancora spendere» restando nei budget (dailyAllowance con i soli budget, come la Home senza entrate)
+function planAllowance(){
+  if(!isCurYM())return null;
+  const a=dailyAllowance({budgetOnly:true});if(!a)return null;
+  // giudice 68: tolto quanto speso oggi, il resto si divide per i giorni da domani a fine mese (l'ultimo giorno: per oggi).
+  // È la cifra «da domani» della Home (a.tomorrow) e la stessa regola delle righe dei budget e degli avvisi (forecastFor.daysLeft):
+  // con un solo budget la cifra in cima e quella della riga coincidono (prima: 20 € in cima e 21,50 € nella riga).
+  const rem=round2(a.avail-a.spentToday),nd=Math.max(1,a.daysLeft-1),per=round2(rem/nd);
+  return{...a,rem,per,nd};
+}
 function renderBudSum(){
   const box=$('bsList');if(!box)return;
-  const nowD=new Date(),isCur=y===nowD.getFullYear()&&m===nowD.getMonth()+1;
-  $('bsTitle').textContent='Budget di '+MONTHS[m-1].toLowerCase()+(y!==nowD.getFullYear()?' '+y:'');
-  // gruppi con budget, più i budget di categoria che non stanno in una di esse (altrimenti un budget superato sparirebbe)
-  const gB=hasGroups()?sortedGroups().filter(g=>g.budget>0):[],inG=new Set(gB.flatMap(g=>groupCats(g.id)));
-  const items=[...gB.map(g=>({nm:g.name,ic:groupIcon(g),col:groupColor(g),b:g.budget,v:groupSpent(g),f:groupForecast(g),
-      sub:groupCats(g.id).filter(c=>state.budgets[c]>0).map(c=>({c,b:state.budgets[c],v:catMonth(c)})).filter(s=>s.v>s.b)})),
-    ...Object.entries(state.budgets).filter(([c,b])=>b>0&&state.cats.includes(c)&&!inG.has(c)).map(([c,b])=>({nm:c,ic:catIcon(c),col:catColor(c),b,v:catMonth(c),f:catForecast(c)}))];
-  if(!items.length){box.innerHTML=`<div class="empty">Non hai ancora budget mensili. <button class="small" id="bsFirst">Imposta un budget</button></div>`;return}
-  box.innerHTML=items.map(x=>{
-    const p=x.v/x.b,f=isCur?x.f:null,proj=f?.proj??null,over=x.v>x.b,risk=!over&&!!f?.overDay;
-    const col=over||risk?'var(--neg)':p>=.8?'var(--warn)':x.col;
-    const mark=proj!=null?`<s style="left:${Math.min(proj/x.b,1)*100}%" title="Previsione a fine mese"></s>`:'';
-    const txt=over?`<small class="w num">Budget superato di ${euro(x.v-x.b)}</small>`
-      :risk?`<small class="w num">Previsione ${euro(proj)}: superi il budget verso il ${f.overDay}</small>`
-      :proj!=null?`<small class="num">Previsione a fine mese ${euro(proj)}</small>`
-      :`<small class="num">${isCur?'Restano '+euro(x.b-x.v):'Usato il '+Math.round(p*100)+'%'}</small>`;
-    return`<div class="bsRow"><div class="bsHd"><span class="bsNm"><span class="av" style="--c:${x.col}" aria-hidden="true">${esc(x.ic)}</span>${esc(x.nm)}</span><span class="num"><b>${euro(x.v)}</b> <span class="muted">di ${euro(x.b)}</span></span></div>
-      <div class="bsTr" role="progressbar" aria-label="${esc(x.nm)}: speso ${Math.round(p*100)}% del budget" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100,Math.round(p*100))}"><i style="width:${Math.min(p,1)*100}%;background:${col}"></i>${mark}</div>${txt}${(x.sub||[]).map(s=>`<small class="w num">⚠ di cui ${esc(s.c)}: ${euro(s.v)} di ${euro(s.b)} (sotto-limite)</small>`).join('')}</div>`}).join('');
+  const nowD=new Date(),isCur=isCurYM();
+  $('bsTitle').textContent='Budget di '+MONl(m-1)+(y!==nowD.getFullYear()?' '+y:'');
+  const items=budItems();
+  if(!items.length){$('bsDay').hidden=true;box.innerHTML=`<div class="empty">Non hai ancora budget mensili. <button class="small" id="bsFirst">Imposta un budget</button></div>`;return}
+  const a=planAllowance(),dim=new Date(y,m,0).getDate();
+  const overs=items.filter(x=>x.v>x.b+.005),overTot=round2(overs.reduce((s,x)=>s+x.v-x.b,0));
+  const day=$('bsDay');day.hidden=!a;
+  if(a){
+    const extra=[a.planned+a.upcoming>0?`già tolti ${euro(a.planned+a.upcoming)} di spese in programma`:'',overs.length?`compresi i ${euro(overTot)} oltre su ${overs.map(x=>esc(x.nm)).join(', ')}`:''].filter(Boolean).join(' · ');
+    day.innerHTML=a.rem>0
+      ?`<b class="num">${euroInt(a.per)}</b><span>al giorno puoi ancora spendere fino al ${dim}, restando nei budget<small class="num">${euro(a.rem)} rimasti ${a.daysLeft>1?`per ${a.nd} ${a.nd===1?'giorno':'giorni'}, da domani`:'per oggi, ultimo giorno del mese'}${extra?' · '+extra:''}</small></span>`
+      :`<b class="num neg">0 €</b><span>al giorno: i budget del mese sono già tutti usati<small class="num">sei oltre di ${euro(-a.rem)}${extra?' · '+extra:''}</small></span>`;
+    day.classList.toggle('over',a.rem<=0);
+  }
+  box.innerHTML=budRowsHtml(items,isCur,false)+budLegend(isCur);
 }
-document.addEventListener('click',ev=>{if(ev.target.closest('#bsEdit,#bsFirst')){const c=document.querySelector('#budget>.budEdit');c.scrollIntoView({block:'start',behavior:SMOOTH()});setTimeout(()=>{   // il cursore va sul primo gruppo/categoria di spese variabili, non su «Mutuo» o «Affitto»
+document.addEventListener('click',ev=>{if(ev.target.closest('#bsEdit,#bsFirst,[data-e2-plan="bud"]')){if(curTab!=='budget')show('budget');const c=document.querySelector('#budget>.budEdit');c.scrollIntoView({block:'start',behavior:SMOOTH()});setTimeout(()=>{   // il cursore va sul primo gruppo/categoria di spese variabili, non su «Mutuo» o «Affitto»
     const fx=/mutuo|affitt|\brata|finanz|prestit|condomin|bollett|assicur|tass|impost/i,ins=[...c.querySelectorAll('input[data-g-budget],input[data-budget]')];
     const nm=el=>el.dataset.budget!=null?el.dataset.budget+' '+(grpOf(el.dataset.budget)?.name||''):(state.groups.find(g=>g.id===el.dataset.gBudget)?.name||'');
     (ins.find(el=>!fx.test(nm(el))&&!(el.dataset.budget!=null&&fixedCats().has(el.dataset.budget)))||ins[0]||c.querySelector('#newCat'))?.focus({preventScroll:true})},400)}});
+
+// ---- Obiettivi: data d'arrivo stimata dal ritmo dei versamenti (stesso ritmo di goalInfo: media degli ultimi 3 mesi)
+function goalEta(g){
+  const saved=goalSaved(g.id),rest=round2(g.target-saved);if(rest<=0)return null;
+  const n0=new Date(),since=isoDate(new Date(n0.getFullYear(),n0.getMonth()-2,1));
+  const rate=state.goalMoves.filter(mv=>mv.goal===g.id&&mv.date>=since).reduce((a,mv)=>a+mv.amount,0)/3;
+  if(!(rate>0))return{rate:0,txt:g.deadline?'':'Nessun versamento negli ultimi 3 mesi: la data d’arrivo comparirà con i prossimi versamenti.'};
+  const n=Math.ceil(rest/rate),d=new Date(n0.getFullYear(),n0.getMonth()+n,1),k=ym(d.getFullYear(),d.getMonth()+1);
+  const when=MONl(d.getMonth())+' '+d.getFullYear(),late=g.deadline&&k>g.deadline;
+  return{rate:round2(rate),n,ym:k,late,txt:`A questo ritmo (${euro(rate)} al mese) arrivi ${aMon(when)}`+(g.deadline?(late?`: dopo la scadenza (${MONl(+g.deadline.slice(5)-1)} ${g.deadline.slice(0,4)})`:': in tempo per la scadenza'):'')};
+}
+
+// ---- Prossimi 30 giorni (da «Regia»): entrate e uscite previste, saldo dei conti giorno per giorno e punto più basso
+function next30(days=30){
+  ensureIdx();
+  const t=new Date(),Y=t.getFullYear(),M=t.getMonth()+1,d=t.getDate(),today=todayStr(),cur=today.slice(0,7);
+  const end=isoDate(new Date(Y,M-1,d+days)),items=[];
+  const dayOf=i=>isoDate(new Date(Y,M-1,d+i));
+  for(let i=1;i<=days;i++){const date=dayOf(i);
+    for(const r of upcomingOn(date))items.push({date,amount:r.amount,title:r.note||r.category,category:r.category,kind:'rec',out:1});
+    for(const e of(byDate.get(date)?.items||[]))items.push({date,amount:e.amount,title:e.note||e.category,category:e.category,kind:'planned',out:1,id:e.id});
+    for(const e of(incByDate.get(date)?.items||[]))items.push({date,amount:e.amount,title:e.note||e.category||'Entrata',category:e.category||'',kind:'inc',out:0,id:e.id});
+  }
+  // spese fisse inserite a mano (es. affitto): se nel mese non ci sono ancora e nessuna ricorrente le copre, arrivano come al solito (stessa regola di dailyAllowance)
+  const months=[];for(let k=0;k<=2;k++){const dd=new Date(Y,M-1+k,1);months.push([dd.getFullYear(),dd.getMonth()+1])}
+  for(const[c,f]of fixedCats())for(const[py,pm]of months){
+    const k=ym(py,pm),dim=new Date(py,pm,0).getDate();
+    if(expMonth(py,pm).some(e=>e.category===c)||state.recurring.some(r=>r.category===c&&r.start<=k&&(!r.end||r.end>=k)))continue;
+    let dd=Math.min(f.day,dim);if(k===cur)dd=Math.min(dim,Math.max(d+1,dd));
+    const date=`${k}-${pad(dd)}`;if(date>today&&date<=end)items.push({date,amount:f.amount,title:c,category:c,kind:'fixed',out:1});
+  }
+  // rate di mutui e prestiti (se non c'è già una spesa o ricorrente dello stesso importo in quel mese).
+  // Giudice 68: si guardano anche le spese del mese con data già passata e le ricorrenti attive in quel mese: una rata
+  // pagata a mano il 2 (o una ricorrente al giorno 1) quando il piano della banca dice il 5 non va contata di nuovo.
+  for(const L of state.loans){let I;try{I=loanInfo(L)}catch{continue}
+    for(let k=I.paid+1;k<=I.rows.length;k++){const date=isoDate(loanDate(L,k));if(date>end)break;if(date<=today)continue;
+      const tot=I.rows[k-1].tot,mk=date.slice(0,7),same=a=>Math.abs(a-tot)<=Math.max(1,tot*.01),[ly,lm]=mk.split('-').map(Number);
+      if(items.some(x=>x.out&&x.date.slice(0,7)===mk&&same(x.amount))||expMonth(ly,lm).some(e=>same(e.amount))
+        ||state.recurring.some(r=>r.start<=mk&&(!r.end||r.end>=mk)&&!state.tomb[`r_${r.id}_${mk}`]&&same(r.amount)))continue;
+      items.push({date,amount:tot,title:'Rata '+L.name,category:'',icon:L.icon||'🏠',kind:'loan',out:1})}}
+  // stipendio dei mesi che iniziano nella finestra: solo quello già inserito (campo «Stipendio» di quel mese), segnato al 1° del mese
+  // come fa l'app. Scelta dell'utente (giudice 68): nessuna stima «come l'ultimo stipendio»; le entrate future registrate contano già sopra.
+  for(const[py,pm]of months.slice(1)){const k=ym(py,pm),date=k+'-01';if(date>end)continue;
+    const v=+state.salary[k]||0;if(v>0)items.push({date,amount:v,title:'Stipendio di '+MONl(pm-1),category:'',icon:'💼',kind:'sal',out:0})}
+  items.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:b.out-a.out||b.amount-a.amount);
+  const out=round2(items.reduce((s,x)=>x.out?s+x.amount:s,0)),inc=round2(items.reduce((s,x)=>x.out?s:s+x.amount,0));
+  let start=null,min=null;const series=[];
+  if(state.accounts.length){
+    start=round2(state.accounts.reduce((s,a)=>s+accBalance(a),0));let bal=start;min={v:start,date:today};series.push([today,start]);
+    for(let i=1;i<=days;i++){const date=dayOf(i);for(const x of items)if(x.date===date)bal+=x.out?-x.amount:x.amount;bal=round2(bal);series.push([date,bal]);if(bal<min.v-.004)min={v:bal,date}}
+  }
+  return{items,out,inc,start,min,series,end,days};
+}
+// larghezza dei due grafici nuovi: misurata una volta e poi riusata finché finestra, testo e densità non cambiano
+// (leggere clientWidth a ogni apertura costringe il browser a impaginare tutta la pagina a metà disegno: stesso criterio di gMeasure)
+const e2Wc=new Map();
+function e2W(id,def){
+  const k=innerWidth+'|'+innerHeight+'|'+lpref('scale')+'|'+document.body.classList.contains('arrange')+'|'+(document.documentElement.dataset.density||''),c=e2Wc.get(id);
+  if(c&&c.k===k)return c.w;
+  const cw=Math.round($(id)?.clientWidth||0);if(cw)e2Wc.set(id,{k,w:Math.max(280,cw)});
+  return Math.max(280,cw||def);
+}
+const DF_N30=new Intl.DateTimeFormat('it-IT',{day:'numeric',month:'short'});
+const n30Day=date=>DF_N30.format(new Date(date+'T12:00:00')).replace('.','');
+function n30Chart(N){
+  if(!N.series.length)return'';
+  const W=e2W('n30Fig',560),H=170,l=46,r=W-12,tp=22,bt=H-24,n=N.series.length;
+  const vals=N.series.map(s=>s[1]),lo=Math.min(0,...vals),hi=Math.max(...vals,1),step=gNice(hi-lo),y0=Math.floor(lo/step)*step,y1=Math.ceil(hi/step)*step||step;
+  const X=i=>l+i/(n-1)*(r-l),Yv=v=>bt-(v-y0)/(y1-y0||1)*(bt-tp);
+  let path=`M${X(0).toFixed(1)},${Yv(vals[0]).toFixed(1)}`;for(let i=1;i<n;i++)path+=`H${X(i).toFixed(1)}V${Yv(vals[i]).toFixed(1)}`;
+  let ax='';for(let v=y0;v<=y1+.001;v+=step)ax+=`<line x1="${l}" x2="${r}" y1="${Yv(v).toFixed(1)}" y2="${Yv(v).toFixed(1)}" class="n30G${Math.abs(v)<.001?' z':''}"/><text x="${l-6}" y="${(Yv(v)+4).toFixed(1)}" text-anchor="end">${esc(gK(v))}</text>`;
+  const mi=N.series.findIndex(s=>s[0]===N.min.date),mx=X(mi),my=Yv(N.min.v),right=mx<r-120;
+  const lab=[0,10,20,30].filter(i=>i<n).map(i=>`<text x="${X(i).toFixed(1)}" y="${H-6}" text-anchor="${i===0?'start':i>=n-1?'end':'middle'}">${i===0?'oggi':esc(n30Day(N.series[i][0]))}</text>`).join('');
+  const dots=N.items.filter(x=>x.amount>=Math.max(50,(y1-y0)*.04)).map(x=>{const i=N.series.findIndex(s=>s[0]===x.date);return i<0?'':`<circle cx="${X(i).toFixed(1)}" cy="${Yv(N.series[i][1]).toFixed(1)}" r="3.5" class="${x.out?'n30O':'n30I'}"><title>${esc(n30Day(x.date)+': '+x.title+' '+(x.out?'−':'+')+euro(x.amount))}</title></circle>`}).join('');
+  return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Saldo previsto dei prossimi ${N.days} giorni: oggi ${esc(euro(N.start))}, punto più basso ${esc(euro(N.min.v))} il ${esc(n30Day(N.min.date))}">${ax}
+    <path d="${path}V${bt}H${X(0).toFixed(1)}Z" class="n30A"/><path d="${path}" class="n30L"/>${dots}
+    <circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="5.5" class="n30M"/><text x="${(right?mx+9:mx-9).toFixed(1)}" y="${Math.max(14,my-9).toFixed(1)}" text-anchor="${right?'start':'end'}" class="n30T">${esc(euroInt(N.min.v))}</text>${lab}</svg>`;
+}
+let n30All=false;
+function renderNext30(){
+  const box=$('n30Body');if(!box)return;
+  const N=next30();
+  $('n30Out').textContent=N.items.length?euro(N.out)+' in uscita':'';
+  const kind={rec:'ricorrente',planned:'già inserita',inc:'entrata già inserita',fixed:'stima: spesa fissa del mese',loan:'rata del prestito',sal:'stipendio inserito'};
+  const tiles=`<div class="n30Tiles"><div><span>Entrate previste</span><b class="num pos">${N.inc?'+'+euroInt(N.inc):'—'}</b></div><div><span>Uscite previste</span><b class="num">${N.out?'−'+euroInt(N.out):'—'}</b></div>`
+    +(N.start!=null?`<div class="${N.min.v<0?'low':''}"><span>Punto più basso</span><b class="num${N.min.v<0?' neg':''}">${euroInt(N.min.v)}</b><small class="muted">${N.min.date===todayStr()?'oggi':'il '+esc(n30Day(N.min.date))}</small></div>`
+      :`<div><span>Differenza</span><b class="num ${N.inc-N.out<0?'neg':'pos'}">${N.inc-N.out<0?'−':'+'}${euroInt(Math.abs(N.inc-N.out))}</b></div>`)+'</div>';
+  const fig=N.start!=null?`<p class="muted n30Cap">Saldo dei conti oggi <b class="num">${euro(N.start)}</b>, poi entrate e uscite previste giorno per giorno.</p><div id="n30Fig" class="gch n30Fig"></div>`
+    :`<p class="muted n30Cap">Per vedere il saldo previsto e il punto più basso del mese, aggiungi i tuoi conti con il saldo di oggi. <button type="button" class="small ghost" id="n30Acc">Aggiungi un conto</button></p>`;
+  if(!N.items.length){box.innerHTML=`<div class="empty">Nei prossimi 30 giorni non c’è niente in programma: niente ricorrenti, rate, spese o entrate future, né lo stipendio di un mese che inizia nel periodo. Aggiungi le spese ricorrenti qui sotto o una spesa con una data futura.</div>`;return}
+  const L=N.items,full=L.length,shown=n30All||full<=8?L:L.slice(0,7);
+  box.innerHTML=tiles+fig+`<div class="n30List">${shown.map(x=>{const dd=new Date(x.date+'T12:00:00');
+    return`<div class="n30Row${x.out?'':' inc'}"${x.id?` data-id="${esc(x.id)}"`:''}><span class="n30D"><b>${dd.getDate()}</b>${esc(MONl(dd.getMonth()).slice(0,3))}</span>${x.icon?`<span class="av" style="--c:var(--accent)" aria-hidden="true">${esc(x.icon)}</span>`:avatar(x.category,catColor(x.category))}<span class="n30N"><span>${esc(x.title)}</span><small class="muted">${esc(kind[x.kind])}${x.category&&x.kind!=='fixed'?' · '+esc(x.category):''}</small></span><b class="num ${x.out?'':'pos'}">${x.out?'':'+'}${euro(x.amount)}</b></div>`}).join('')}</div>`
+    +(full>8?`<button type="button" class="small ghost" id="n30More">${n30All?'Mostra meno':`Mostra tutte (${full})`}</button>`:'');
+  if(N.start!=null){const f=$('n30Fig');if(f)f.innerHTML=n30Chart(N)}
+}
+document.addEventListener('click',ev=>{
+  if(ev.target.closest('#n30More')){n30All=!n30All;renderNext30();return}
+  if(ev.target.closest('#n30Acc')){goAcc();return}
+  const r=ev.target.closest('.n30Row[data-id]');if(r){const{e}=findItem(r.dataset.id);if(e)openEdit(e.id)}
+});
+
+// ---- Analisi › Domande
+// 2) categorie sopra il solito: stessa media dei 3 mesi prima (con la stagione) degli avvisi «più del solito», soglie un po' più basse
+function aboveUsual(Y,M){
+  const t=new Date(),isCur=isCurYM(Y,M),td=todayStr();
+  const prev=[];for(let k=1;k<=3;k++){const dd=new Date(Y,M-1-k,1),py=dd.getFullYear(),pm=dd.getMonth()+1;if(expMonth(py,pm).length)prev.push([py,pm])}
+  if(prev.length<2)return{few:true,list:[]};
+  const N=prev.length,dim=new Date(Y,M,0).getDate(),d=isCur?t.getDate():dim;
+  if(isCur&&d<7)return{early:true,list:[]};
+  const sumC=Object.create(null),cntC=Object.create(null);
+  for(const[py,pm]of prev)for(const e of expMonth(py,pm))if(!isFixedExp(e)){sumC[e.category]=(sumC[e.category]||0)+e.amount;cntC[e.category]=(cntC[e.category]||0)+1}
+  const curBy=Object.create(null),curN=Object.create(null);
+  for(const e of expMonth(Y,M))if((!isCur||e.date<=td)&&!isFixedExp(e)){curBy[e.category]=(curBy[e.category]||0)+e.amount;curN[e.category]=(curN[e.category]||0)+1}
+  const list=Object.entries(curBy).map(([c,v])=>{const avg=(sumC[c]||0)/N*seasonFactor(new Set([c]),Y,M),proj=isCur?v/d*dim:v;
+      return{c,v:round2(v),proj:round2(proj),avg:round2(avg),n:curN[c],nU:(cntC[c]||0)/N,save:Math.round(proj-avg)}})
+    .filter(x=>x.n>=2&&x.avg>=20&&x.proj>=x.avg*1.15&&x.proj-x.avg>=15&&!/mutuo|affitt|\brata|finanziam|prestit/i.test(x.c))
+    .sort((a,b)=>b.save-a.save).slice(0,4);
+  for(const x of list){x.spark=[];for(let k=6;k>=1;k--){const dd=new Date(Y,M-1-k,1);x.spark.push(catMonth(x.c,dd.getFullYear(),dd.getMonth()+1))}x.spark.push(x.proj)}
+  return{list,isCur};
+}
+function sparkSvg(v,col){
+  const W=80,H=26,mx=Math.max(...v,1),pts=v.map((a,i)=>[(i/(v.length-1))*(W-6)+3,H-3-(a/mx)*(H-6)]);
+  return`<svg class="e2Sp" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${pts.map(p=>p.map(n=>n.toFixed(1)).join(',')).join(' ')}"/><circle cx="${pts.at(-1)[0].toFixed(1)}" cy="${pts.at(-1)[1].toFixed(1)}" r="3" style="fill:${col}"/></svg>`;
+}
+function saveIdeas(Y,M){
+  const isCur=isCurYM(Y,M),A=aboveUsual(Y,M),other=[];
+  if(isCur){
+    const t=new Date(),cur=todayStr().slice(0,7);
+    let pups=[];try{pups=priceUps(t.getFullYear(),t.getMonth()+1)}catch(err){logError(err,'rincari (domande)')}
+    for(const x of pups.slice(0,2))other.push({t:'pu',name:x.name,html:`da ${euro(x.old)} a <b>${euro(x.now)}</b> al mese dal ${itDate(x.since)}`,big:'+'+euroInt(x.year),bigL:'l’anno',act:`data-e2-q="${esc(x.name)}" title="Vedi le spese di ${esc(x.name)}"`});
+    try{const pu=new Set(pups.map(x=>nrm(x.name)));for(const x of oddSpends(t.getFullYear(),t.getMonth()+1).filter(x=>!pu.has(nrm(x.e.note))).slice(0,2)){const e=x.e;
+      other.push({t:'odd',name:e.note||e.category,html:`${euro(e.amount)} il ${itDate(e.date)}, di solito ${euro(x.usual)}: se non te l’aspettavi, controlla`,big:euroInt(e.amount),bigL:'insolita',act:`data-e2-edit="${esc(e.id)}" title="Apri la spesa"`})}}catch(err){logError(err,'spese insolite (domande)')}
+    const prev=[];for(let k=1;k<=3;k++){const dd=new Date(t.getFullYear(),t.getMonth()-k,1),py=dd.getFullYear(),pm=dd.getMonth()+1;if(expMonth(py,pm).length)prev.push([py,pm])}
+    if(prev.length>=2){const subs=[...subsFound(prev.flatMap(([py,pm])=>expMonth(py,pm)),cur,prev.length).values()];
+      if(subs.length>=2){const tot=round2(subs.reduce((a,x)=>a+x.amount,0));
+        other.push({t:'subs',name:`${subs.length} abbonamenti`,html:`${subs.map(x=>esc(x.name)).join(', ')}: ${euro(tot)} al mese. Li usi davvero tutti?`,big:euroInt(tot*12),bigL:'l’anno',act:`data-e2-plan="rec" title="Vedi le spese ricorrenti in Piani"`})}}
+  }
+  return{...A,other,tot:A.list.reduce((s,x)=>s+x.save,0)};
+}
+function yoySummary(Y){
+  const t=new Date(),cur=Y===t.getFullYear(),py=Y-1,lastM=cur?t.getMonth()+1:12,d=t.getDate(),end=cur?todayStr().slice(5):'12-31';
+  let a=0,b=0;const months=[];
+  for(let M=1;M<=lastM;M++){
+    const upto=cur&&M===lastM?d:31,fa=e=>+e.date.slice(8)<=upto;
+    const ca=round2(expMonth(Y,M).filter(fa).reduce((s,e)=>s+e.amount,0)),cb=round2(expMonth(py,M).filter(fa).reduce((s,e)=>s+e.amount,0));
+    months.push({M,a:ca,b:cb,d:round2(ca-cb)});
+  }
+  // totale dello stesso periodo: stesso conto di «Dal 1° gennaio a oggi» del confronto annuale
+  const a0=`${Y}-01-01`,a1=`${Y}-${end}`,b0=`${py}-01-01`,b1=`${py}-${end}`;
+  for(const e of state.expenses){const dd=e.date;if(dd>=a0&&dd<=a1)a+=e.amount;if(dd>=b0&&dd<=b1)b+=e.amount}
+  a=round2(a);b=round2(b);
+  return{Y,py,cur,a,b,d:round2(a-b),pct:b?Math.round((a-b)/b*100):null,months,rows:yoyRows(Y)};
+}
+function yoyFig(S){
+  const ms=S.months.filter(x=>x.a||x.b);if(ms.length<1)return'';
+  const W=e2W('dqYoyFig',560),H=150,l=40,r=W-6,tp=8,bt=H-20,mx=Math.max(...S.months.map(x=>Math.abs(x.d)),1),st=gNice(mx),top=Math.ceil(mx/st)*st,mid=(tp+bt)/2;
+  const gw=(r-l)/12,bw=Math.min(26,gw*.62),Yv=v=>mid-v/top*(bt-tp)/2;
+  let g=`<line x1="${l}" x2="${r}" y1="${mid}" y2="${mid}" class="n30G z"/>`;
+  for(const v of[top,-top])g+=`<line x1="${l}" x2="${r}" y1="${Yv(v).toFixed(1)}" y2="${Yv(v).toFixed(1)}" class="n30G"/><text x="${l-6}" y="${(Yv(v)+4).toFixed(1)}" text-anchor="end">${v>0?'+':'−'}${esc(gK(Math.abs(v)))}</text>`;
+  for(let i=0;i<12;i++){const x=S.months[i],cx=l+gw*i+gw/2;
+    g+=`<text x="${cx.toFixed(1)}" y="${H-5}" text-anchor="middle">${MONTHS[i][0]}</text>`;
+    if(!x||(!x.a&&!x.b))continue;const h=Math.max(1.5,Math.abs(x.d)/top*(bt-tp)/2);
+    g+=`<rect x="${(cx-bw/2).toFixed(1)}" y="${(x.d>=0?mid-h:mid).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" class="${x.d>0?'up':'dn'}"><title>${MONTHS[i]}: ${S.Y} ${euro(x.a)} · ${S.py} ${euro(x.b)} (${x.d>0?'+':x.d<0?'−':''}${euro(Math.abs(x.d))})</title></rect>`}
+  return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Differenza mese per mese tra ${S.Y} e ${S.py}">${g}</svg>`;
+}
+function renderDom(){
+  const t=new Date(),isCur=isCurYM(),dim=new Date(y,m,0).getDate(),Ml=MONl(m-1);
+  $('dqLabel').textContent=cap(Ml)+' '+y;
+  $('dqDay').textContent=isCur?`giorno ${t.getDate()} di ${dim}`:(y<t.getFullYear()||(y===t.getFullYear()&&m<t.getMonth()+1))?'mese concluso':'mese futuro';
+  // 1) budget
+  const items=budItems(),st=items.map(x=>({x,s:budState(x,isCur)}));
+  const over=st.filter(z=>z.s.k==='over'),risk=st.filter(z=>z.s.k==='risk'),okN=st.length-over.length-risk.length;
+  const nm=a=>a.map(z=>`<b>${esc(z.x.nm)}</b>`).join(', ');
+  let k1,k1s,k1c='';
+  if(!items.length){k1='—';k1s='nessun budget';$('dqBudHead').innerHTML='Non hai ancora budget mensili: impostane uno per gruppo o categoria e qui vedrai ogni giorno se sei in linea, con la previsione a fine mese.';
+    $('dqBudList').innerHTML=`<span class="e2Acts"><button type="button" class="small primary" data-e2-plan="bud">Imposta un budget</button></span>`}
+  else{
+    // giudice 68: in un mese futuro i budget non sono «rispettati» (il mese non è iniziato)
+    const fut=!isCur&&(y>t.getFullYear()||(y===t.getFullYear()&&m>t.getMonth()+1));
+    k1=`${okN} su ${items.length}`;k1s=over.length||risk.length?`${over.length+risk.length} da tenere d’occhio`:isCur?'tutti in linea':fut?'mese non ancora iniziato':'tutti rispettati';k1c=over.length?'neg':risk.length?'warnTxt':'pos';
+    const parts=[];
+    if(okN)parts.push(fut?`Il mese non è ancora iniziato: ${okN===1?'il budget è ancora tutto da usare':`i ${okN} budget sono ancora tutti da usare`}.`:`${isCur?'Sei in linea':'Hai rispettato'} su ${okN} ${okN===1?'budget':'budget'}.`);
+    if(over.length)parts.push(`${nm(over)} ${over.length===1?(isCur?'è già oltre':'è andato oltre'):(isCur?'sono già oltre':'sono andati oltre')}.`);
+    if(risk.length)parts.push(risk.length>2?`${risk.map(z=>`<b>${esc(z.x.nm)}</b>`).join(', ').replace(/, ([^,]*)$/,' e $1')} li supererai prima di fine mese se continui così.`
+      :`${risk.map(z=>`<b>${esc(z.x.nm)}</b> lo supererà verso il ${z.x.f.overDay}`).join(', ')} se continui così.`);
+    $('dqBudHead').innerHTML=parts.join(' ');
+    $('dqBudList').innerHTML=budRowsHtml(items,isCur,true)+budLegend(isCur)+`<p class="e2Hint muted">Tocca un budget per vederne le spese.</p><span class="e2Acts"><button type="button" class="small" data-e2-plan="bud">Cambia i budget in Piani</button></span>`;
+  }
+  // 2) risparmio
+  // risparmio e anno scorso si ricalcolano solo se cambiano i dati, il giorno o il mese guardato (tornare su Domande non li rifà)
+  const mk=[hrGen,changeSeq,todayStr(),y,m,state.expenses.length].join('|');if(renderDom.k!==mk||renderDom.st!==state){renderDom.k=mk;renderDom.st=state;renderDom.S2=saveIdeas(y,m);renderDom.S3=yoySummary(y)}
+  const S2=renderDom.S2;let k2,k2s,k2c='pos';
+  const rows2=S2.list.map(x=>`<div class="e2Idea e2Tap" data-e2-mov="${esc(x.c)}" role="button" tabindex="0" title="Vedi le spese di ${esc(x.c)}"><div class="e2IdT"><b>${esc(x.c)}</b><span class="muted num">${S2.isCur?'previsto':'speso'} ${euroInt(x.proj)} · di solito ${euroInt(x.avg)}</span><span class="muted">${x.n} ${x.n===1?'spesa':'spese'}${S2.isCur?' finora':''} contro ${Math.round(x.nU)} di solito in un mese</span></div>${sparkSvg(x.spark,catColor(x.c))}<div class="e2IdV"><b class="num pos">−${euroInt(x.save)}</b><small class="muted">possibili</small></div></div>`).join('')
+    +S2.other.map(o=>`<div class="e2Idea e2Tap" ${o.act} role="button" tabindex="0"><div class="e2IdT"><b>${esc(o.name)}</b><span class="muted num">${o.html}</span></div><span></span><div class="e2IdV"><b class="num">${o.big}</b><small class="muted">${o.bigL}</small></div></div>`).join('');
+  const nIdeas=S2.list.length+S2.other.length;
+  if(S2.list.length){k2='~\u00a0'+euroInt(S2.tot);k2s=`${S2.isCur?'questo mese':'a '+Ml}, su ${S2.list.length} ${S2.list.length===1?'voce':'voci'}`}
+  else if(S2.other.length){k2=String(S2.other.length);k2s=S2.other.length===1?'spunto: rincari, abbonamenti…':'spunti: rincari, abbonamenti…';k2c=''}
+  else if(S2.few){k2='—';k2s='servono 2 mesi di spese';k2c=''}
+  else{k2='0 €';k2s='nessuna voce oltre il solito'}
+  $('dqSaveHead').textContent=S2.few?'Per capire qual è il tuo solito servono le spese di almeno 2 mesi prima di questo: per ora non posso confrontare.'
+    :S2.early?'Siamo ai primi giorni del mese: il confronto con il tuo solito compare dal giorno 7.'+(S2.other.length?' Intanto, qualche spunto:':'')
+    :S2.list.length?`Voci che ${S2.isCur?'questo mese vanno':'a '+Ml+' sono andate'} oltre il tuo solito (media dei 3 mesi prima, tenendo conto della stagione).`
+    :S2.other.length?`Nessuna categoria ${S2.isCur?'va':'è andata'} oltre il solito. Qualche spunto:`:`Nessuna categoria ${S2.isCur?'va':'è andata'} oltre il tuo solito${S2.isCur?' questo mese':' a '+Ml}: bene così.`;
+  $('dqSaveList').innerHTML=rows2+(S2.list.length?`<div class="e2Tot"><span>Tornando al tuo solito</span><b class="num">${euroInt(S2.tot)} in meno ${S2.isCur?'questo mese':'a '+Ml}</b></div>`:'');
+  // 3) anno scorso
+  const S3=renderDom.S3;let k3,k3s,k3c='';
+  if(!S3.b||!S3.a){const miss=!S3.b?S3.py:S3.Y;k3='—';k3s=`nessun dato del ${miss}`;   // giudice 68: nomina l'anno che manca davvero (prima, in un anno futuro: «nessun dato del 2026» con il 2026 pieno di spese)
+    $('dqYoyHead').innerHTML=!S3.b?`Non ci sono spese ${S3.cur?'dello stesso periodo ':''}del ${S3.py}: il confronto comparirà quando avrai un anno di spese.`:`Non ci sono ancora spese del ${S3.Y} da confrontare con il ${S3.py}.`;$('dqYoyFig').innerHTML='';$('dqYoyFig').hidden=true;$('dqYoyRows').innerHTML='';$('dqYoyBig').textContent=''}
+  else{
+    k3=S3.pct==null?'—':(S3.pct>0?'+':S3.pct<0?'−':'')+Math.abs(S3.pct)+'%';k3s=`${S3.d>0?'+':S3.d<0?'−':''}${euroInt(Math.abs(S3.d))} ${S3.cur?'da gennaio':'nell’anno'}`;k3c=S3.d>0?'neg':'pos';
+    $('dqYoyBig').innerHTML=`<b class="num ${k3c}">${S3.d>0?'+':S3.d<0?'−':''}${euroInt(Math.abs(S3.d))}</b>`;
+    $('dqYoyHead').innerHTML=`${S3.cur?`spesi dal 1° gennaio a oggi rispetto allo stesso giorno del ${S3.py}`:`spesi nel ${S3.Y} rispetto al ${S3.py}`} (${euro(S3.a)} contro ${euro(S3.b)}${S3.pct!=null?`, ${S3.pct>0?'+':S3.pct<0?'−':''}${Math.abs(S3.pct)}%`:''}).`;
+    $('dqYoyFig').hidden=false;$('dqYoyFig').innerHTML=yoyFig(S3);
+    const top=(S3.rows||[]).filter(r=>Math.abs(r.d)>=1).slice(0,6);
+    $('dqYoyRows').innerHTML=`<p class="e2Leg muted"><span><i class="lDn"></i>speso meno del ${S3.py}</span><span><i class="lUp"></i>speso di più</span>${S3.cur?`<span>${Ml}: fino a oggi</span>`:''}</p>`
+      +(top.length?`<div class="e2YoyRows">${top.map(r=>`<div><span>${esc(r.k)}</span><b class="num ${r.d>0?'neg':'pos'}">${r.d>0?'+':'−'}${euroInt(Math.abs(r.d))}</b></div>`).join('')}</div>`:'');
+  }
+  // dove vanno i soldi (mese guardato): gruppi o categorie, tocca per i movimenti
+  const tot=Object.create(null);for(const e of expMonth())tot[bucketOf(e.category)]=(tot[bucketOf(e.category)]||0)+e.amount;
+  const rows=Object.entries(tot).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),mx=rows[0]?.[1]||1,sumAll=round2(rows.reduce((s,x)=>s+x[1],0));
+  $('dqWhereTot').textContent=sumAll?euro(sumAll):'';
+  $('dqWhere').innerHTML=rows.length?rows.slice(0,8).map(([k,v])=>{const g=hasGroups()?state.groups.find(x=>x.name===k):null;
+    const fc=g?'g:'+g.id:state.cats.includes(k)?k:(state.cats.find(c=>!grpOf(c)&&bucketOf(c)===k)||'');const col=g?groupColor(g):catColor(fc||k),ic=g?groupIcon(g):catIcon(fc||k);
+    return`<button type="button" class="gsRow"${fc?` data-e2-mov="${esc(fc)}"`:' disabled'} title="Vedi i movimenti di ${esc(k)}"><span class="av" style="--c:${col}" aria-hidden="true">${esc(ic)}</span><span class="gsN">${esc(k)}</span><b class="num">${euro(round2(v))}</b><span class="gsTr" aria-hidden="true"><i style="width:${(v/mx*100).toFixed(1)}%;background:${col}"></i></span></button>`}).join('')
+    +(rows.length>8?`<button type="button" class="small ghost" data-sub="graf">Tutte nei Grafici (${rows.length})</button>`:'')
+    :`<div class="empty">Nessuna spesa a ${Ml} ${y}. <button type="button" class="small" data-e2-add>＋ Aggiungi una spesa</button></div>`;
+  // tre caselle riassunto
+  const box=(id,lbl,v,s,c)=>`<button type="button" class="dqKpi" data-e2-go="${id}"><span>${lbl}</span><b class="num ${c}">${v}</b><small>${s}</small></button>`;
+  $('dqKpis').innerHTML=box('dqBud','Budget rispettati?',k1,k1s,k1c)+box('dqSave',S2.isCur||!S2.list.length?'Puoi risparmiare':'Potevi risparmiare',k2,k2s,k2c)+box('dqYoy','Rispetto al '+S3.py,k3,k3s,k3c);
+}
+(()=>{
+  const sec=$('dom');
+  sec.addEventListener('click',ev=>{
+    const b=ev.target.closest('button,.e2Tap');if(!b)return;
+    if(b.dataset.e2Go){$(b.dataset.e2Go).scrollIntoView({block:'start',behavior:SMOOTH()});return}
+    if(b.dataset.e2Mov!=null){goMovCat(b.dataset.e2Mov,y,m);return}
+    if(b.dataset.e2Q!=null){goMovSearch(b.dataset.e2Q);return}
+    if(b.dataset.e2Edit){openEdit(b.dataset.e2Edit);return}
+    if(b.dataset.e2Plan==='rec'){goPlan('#recList');return}
+    if(b.dataset.e2Plan==='bud')return;   // gestito dal clic comune di «Modifica» (va al budget da cambiare)
+    if(b.hasAttribute('data-e2-add')){openAdd();return}
+    if(b.dataset.sub&&!b.closest('.subnav')){show(b.dataset.sub);return}
+  });
+  sec.addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches('.e2Tap')){ev.preventDefault();ev.target.click()}});
+  on('dqPrev','click',()=>goMonth(-1));on('dqNext','click',()=>goMonth(1));
+  let rw=innerWidth,rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(innerWidth===rw)return;rw=innerWidth;if(state&&(curTab==='dom'||curTab==='budget'))try{curTab==='dom'?renderDom():renderNext30()}catch(err){logError(err,'domande')}},150)});
+})();
 
 // ---------- Avvio ----------
 /* Avvio protetto: ogni passaggio è separato, così un errore non lascia l'app a metà.

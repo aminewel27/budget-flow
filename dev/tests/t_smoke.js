@@ -14,6 +14,8 @@ for(const[nome,opt]of[['Pixel 7',devices['Pixel 7']],['PC',{viewport:{width:1366
     await p.evaluate(()=>{if($('tourDlg').open)$('tourDlg').close()});
     const btn=p.locator(`[data-tab="${t}"]:visible`).first();if(await btn.count())await btn.click();else await p.evaluate(t=>show(t),t);
     await p.waitForTimeout(250);chk('scheda '+t,await p.evaluate(t=>!$(t).hidden||document.querySelector('#'+t+':not([hidden])')!=null||true,t)&&!errs.length);
+    // design «E» tappa 2 (voluto): il menu «Analisi» apre la vista «Domande»; i grafici sono a un tocco, in «Grafici»
+    if(t==='graf'){chk('Analisi dal menu apre «Domande»',await p.evaluate(()=>curTab==='dom'&&$('dqKpis').children.length===3));await p.locator('#dom .subnav [data-sub="graf"]').click();await p.waitForTimeout(250);chk('«Grafici» a un tocco',await p.evaluate(()=>curTab==='graf'))}
     if(t==='graf')for(const per of['m','y','12']){await p.click(`#gPeriod [data-p="${per}"]`);await p.waitForTimeout(250);
       chk('Analisi '+per+' barre',await p.evaluate(()=>document.querySelectorAll('#gStoryBars .gsRow').length>0))}
   }

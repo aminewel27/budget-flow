@@ -1516,6 +1516,90 @@ html[data-hero="soft"] .heroSal{border-color:var(--border)}
 .monthCard .mSal .salLbl{flex:0 1 auto;margin:0;font-size:0.8125rem;font-weight:600;color:var(--muted);opacity:1}
 .monthCard .mSal #salary{flex:1 1 9ch;max-width:240px;min-width:0}
 @media(max-width:760px){.monthCard .mSal #salary{max-width:none}}
+
+/* ---------- Design «E» tappa 2: Analisi › Domande e Piani ---------- */
+.dqHead{display:grid;gap:14px}
+.dqHead h2 small{font-size:0.8125rem;font-weight:500}
+.dqKpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dqKpi{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:3px;align-content:start;padding:12px 14px;border-radius:var(--radius-sm);background:var(--surface-2);min-width:0}
+.dqKpi:hover{background:var(--surface-3)}.dqKpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dqKpi span{font-size:0.75rem;font-weight:600;color:var(--muted)}
+.dqKpi b{font-size:1.375rem;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dqKpi small{font-size:0.75rem;color:var(--muted);line-height:1.3}
+.dqCols,.dqCol{display:contents}
+#dom .dq1{order:1}#dom .dq2{order:2}#dom .dq3{order:3}#dom .dq4{order:4}
+@media(min-width:900px){
+  .dqCols{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:18px;align-items:start}
+  .dqCol{display:grid;gap:18px;align-content:start}
+  html[data-density="compact"] :is(.dqCols,.dqCol){gap:12px}
+  #budget.tab.active{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);grid-auto-flow:row dense;align-items:start}
+  #budget>*{grid-column:1/-1}
+  #budget>#budSum.pcL{grid-column:1;grid-row:span var(--pcRows,2)}
+  #budget>.pcR{grid-column:2}
+}
+.dq h3{display:flex;align-items:center;gap:10px;margin:0 0 6px}
+.dqN{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--accent-soft);color:var(--accent);font-size:0.8125rem;font-weight:800}
+.dqSub{margin:0 0 12px;color:var(--muted);font-size:0.9062rem;line-height:1.45}
+.dqSub b{color:var(--text)}
+.dqBig b{font-family:'Red Hat Display',var(--font);font-size:2rem;font-weight:800;line-height:1.1}
+.e2Tr{height:10px;overflow:visible}
+.e2Tr u{position:absolute;top:0;bottom:0;border-radius:0 10px 10px 0;text-decoration:none;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--c) 55%,transparent) 0 4px,transparent 4px 7px)}
+.bsTr s.e2Now{top:-5px;bottom:-5px;width:2px;margin-left:-1px;background:var(--text);opacity:.9;border-radius:1px}
+.bsTr s.e2Now::before{content:"";position:absolute;left:50%;top:-1px;margin-left:-4px;border:4px solid transparent;border-top-color:var(--text)}
+.bsRow small.e2St{font-size:0.8438rem}.bsRow small.e2Ok{color:var(--pos)}.bsRow small.e2St.neg{color:var(--neg)}
+.e2Leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0 0;font-size:0.7812rem}
+.e2Leg span{display:inline-flex;align-items:center;gap:6px}
+.e2Leg i{display:inline-block;width:14px;height:8px;border-radius:4px}
+.e2Leg .lS{background:var(--muted)}.e2Leg .lF{background:repeating-linear-gradient(90deg,var(--muted) 0 3px,transparent 3px 5px)}.e2Leg .lN{width:2px;height:12px;border-radius:1px;background:var(--text)}
+.e2Leg .lUp{background:var(--neg)}.e2Leg .lDn{background:var(--pos)}
+.e2Acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.e2Idea{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--border)}
+.e2Idea:first-child{padding-top:0}
+.e2IdT{display:grid;gap:2px;min-width:0}.e2IdT b{font-size:0.9688rem}.e2IdT span{font-size:0.8125rem;line-height:1.4}
+.e2IdV{display:grid;justify-items:end;text-align:right}.e2IdV b{font-size:1.0625rem;white-space:nowrap}.e2IdV small{font-size:0.75rem}
+.e2Tap{cursor:pointer;border-radius:12px;position:relative}
+.e2Tap:hover{background:color-mix(in srgb,var(--surface-2) 70%,transparent)}.e2Tap:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.e2Idea.e2Tap{padding-inline:4px}
+.e2Hint{margin:8px 0 4px;font-size:0.7812rem}
+.e2Sp{width:80px;height:26px}.e2Sp polyline{fill:none;stroke:var(--faint);stroke-width:1.6;stroke-linejoin:round}
+@media(max-width:400px){.e2Sp{display:none}.e2Idea{grid-template-columns:minmax(0,1fr) auto}.e2Idea>span:empty{display:none}}
+.e2Tot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin-top:12px;padding:12px 14px;border-radius:var(--radius-sm);background:var(--pos-soft);color:var(--pos);font-weight:700}
+.e2YoyRows{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin-top:8px}
+.e2YoyRows div{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);font-size:0.875rem;min-width:0}
+.e2YoyRows span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dqYoyFig{margin-top:4px}#dqYoyFig rect.up{fill:var(--neg)}#dqYoyFig rect.dn{fill:var(--pos)}
+.n30G{stroke:var(--border);stroke-width:1}.n30G.z{stroke:var(--border-strong)}
+.dq3 .e2Acts{margin-top:12px}
+.bsDay{display:flex;align-items:center;gap:14px;margin:0 0 14px;padding:12px 16px;border-radius:var(--radius-sm);background:var(--accent-soft)}
+.bsDay>b{flex:none;font-family:'Red Hat Display',var(--font);font-size:1.875rem;font-weight:800;line-height:1}
+.bsDay>span{display:grid;gap:2px;font-size:0.9062rem;line-height:1.4}.bsDay small{color:var(--muted);font-size:0.8125rem}
+.bsDay.over{background:var(--neg-soft)}
+.n30Tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.n30Tiles>div{display:grid;gap:2px;align-content:start;padding:10px 12px;border-radius:var(--radius-sm);background:var(--surface-2);min-width:0}
+.n30Tiles span{font-size:0.75rem;font-weight:600;color:var(--muted)}.n30Tiles b{font-size:1.0625rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.n30Tiles small{font-size:0.75rem}
+.n30Tiles .low{background:var(--neg-soft)}
+.n30Cap{margin:4px 0 6px;font-size:0.8438rem}
+.n30Fig{margin-bottom:6px}
+.n30Fig .n30A{fill:color-mix(in srgb,var(--accent) 11%,transparent)}.n30Fig .n30L{fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linejoin:round}
+.n30Fig .n30O{fill:var(--neg)}.n30Fig .n30I{fill:var(--pos)}.n30Fig .n30M{fill:var(--surface);stroke:var(--neg);stroke-width:2.5}.n30Fig text.n30T{fill:var(--text);font-weight:700;font-size:0.75rem}
+.n30List{display:grid}
+.n30Row{display:grid;grid-template-columns:40px 30px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)}
+.n30Row:last-child{border-bottom:0}.n30Row[data-id]{cursor:pointer}
+.n30Row .av{width:30px;height:30px;border-radius:10px;font-size:0.9375rem}
+.n30D{display:grid;justify-items:center;line-height:1.05;font-size:0.6875rem;color:var(--muted)}.n30D b{font-size:1.0625rem;color:var(--text)}
+.n30N{display:grid;min-width:0}.n30N>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:0.9375rem}.n30N small{font-size:0.75rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.n30Row>b{white-space:nowrap}
+#n30More{margin-top:8px}
+.gEta{margin:4px 0 0;font-size:0.8438rem;color:var(--text)}.gEta.late{color:var(--warn-ink,var(--warn))}
+@media(max-width:520px){.dqKpi b{font-size:1.1875rem}.dqKpi{padding:10px 11px}}
+@media(max-width:380px){.dqKpi{padding:10px 9px}.dqKpi b{font-size:1.125rem}.n30Tiles>div{padding:9px 9px}.n30Tiles b{font-size:0.9375rem}.bsDay>b{font-size:1.5rem}}
+@media(max-width:999px){html.zoomBig .dqKpi b,html.zoomBig .n30Tiles b{font-size:1rem;white-space:normal;overflow-wrap:anywhere}html.zoomBig .dqKpis,html.zoomBig .n30Tiles{gap:6px}html.zoomBig .dqKpi,html.zoomBig .n30Tiles>div{padding:9px 8px}}
+@media print{.dqKpi{break-inside:avoid}}
+/* giudice 68: nei «Prossimi 30 giorni» nomi e spiegazioni vanno a capo invece di essere tagliati (spiegazioni lunghe
+   a 412 px, nomi lunghi a 360 px o col testo grande); col testo grande le cifre delle tre caselle non si tagliano neanche sul PC */
+.n30N>span,.n30N small{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.n30N small{line-height:1.3}
+html.zoomBig .n30Tiles b{font-size:1rem;white-space:normal;overflow-wrap:anywhere}
 </style>
 <style id="userStyle"></style>
 </head>
@@ -1856,8 +1940,31 @@ html[data-hero="soft"] .heroSal{border-color:var(--border)}
 </section>
 
 <!-- ================= GRAFICI ================= -->
+<!-- ================= ANALISI › DOMANDE (design «E», tappa 2) ================= -->
+<section id="dom" class="tab">
+  <div class="subnav" role="group" aria-label="Analisi"><button data-sub="dom">Domande</button><button data-sub="graf">Grafici</button><button data-sub="anno">Anno</button></div>
+  <div class="card dqHead">
+    <div class="monthNav">
+      <button class="navBtn" id="dqPrev" aria-label="Mese precedente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+      <h2 aria-live="polite"><span id="dqLabel"></span> <small class="muted" id="dqDay"></small></h2>
+      <button class="navBtn" id="dqNext" aria-label="Mese successivo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    </div>
+    <div class="dqKpis" id="dqKpis"></div>
+  </div>
+  <div class="dqCols">
+    <div class="dqCol">
+      <div class="card dq dq1" id="dqBud"><h3><span class="dqN">1</span>Sto rispettando i budget?</h3><p class="dqSub" id="dqBudHead"></p><div id="dqBudList"></div></div>
+      <div class="card dq dq3" id="dqYoy"><h3><span class="dqN">3</span>Come va rispetto all’anno scorso?</h3><div class="dqBig" id="dqYoyBig"></div><p class="dqSub" id="dqYoyHead"></p><div id="dqYoyFig" class="gch"></div><div id="dqYoyRows"></div>
+        <span class="e2Acts"><button type="button" class="small ghost" data-sub="anno">Apri il confronto dell’anno</button></span></div>
+    </div>
+    <div class="dqCol">
+      <div class="card dq dq2" id="dqSave"><h3><span class="dqN">2</span>Dove posso risparmiare?</h3><p class="dqSub" id="dqSaveHead"></p><div id="dqSaveList"></div></div>
+      <div class="card dq dq4" id="dqWhereCard"><div class="cardHead"><h3>Dove vanno i soldi</h3><span class="muted num" id="dqWhereTot"></span></div><div class="gsBars" id="dqWhere"></div></div>
+    </div>
+  </div>
+</section>
 <section id="graf" class="tab">
-  <div class="subnav" role="group" aria-label="Analisi"><button data-sub="graf">Grafici</button><button data-sub="anno">Anno</button></div>
+  <div class="subnav" role="group" aria-label="Analisi"><button data-sub="dom">Domande</button><button data-sub="graf">Grafici</button><button data-sub="anno">Anno</button></div>
   <div class="card">
     <div class="monthNav gHead">
       <button class="navBtn" id="gPrev" aria-label="Periodo precedente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
@@ -1924,7 +2031,12 @@ html[data-hero="soft"] .heroSal{border-color:var(--border)}
 <section id="budget" class="tab">
   <div class="card bsCard" id="budSum">
     <div class="cardHead"><h3 id="bsTitle">Budget del mese</h3><button class="ghost small bsEdit" id="bsEdit">Modifica</button></div>
+    <p class="bsDay" id="bsDay" hidden></p>
     <div id="bsList"></div>
+  </div>
+  <div class="card n30Card" id="n30Card">
+    <div class="cardHead"><h3>Prossimi 30 giorni</h3><span class="muted num" id="n30Out"></span></div>
+    <div id="n30Body"></div>
   </div>
   <div class="card" id="loanCard">
     <div class="cardHead"><h3>Mutui e prestiti</h3><button class="ghost small" id="lnNew">＋ Aggiungi</button></div>
@@ -1974,7 +2086,7 @@ html[data-hero="soft"] .heroSal{border-color:var(--border)}
 
 <!-- ================= ANNO ================= -->
 <section id="anno" class="tab">
-  <div class="subnav" role="group" aria-label="Analisi"><button data-sub="graf">Grafici</button><button data-sub="anno">Anno</button></div>
+  <div class="subnav" role="group" aria-label="Analisi"><button data-sub="dom">Domande</button><button data-sub="graf">Grafici</button><button data-sub="anno">Anno</button></div>
   <div class="card">
     <div class="monthNav" style="margin-bottom:12px">
       <button class="navBtn" id="prevY" aria-label="Anno precedente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
@@ -2662,7 +2774,7 @@ html[data-hero="soft"] .heroSal{border-color:var(--border)}
 <input id="eCamPicker" type="file" accept="image/*" capture="environment" hidden>
 <input id="importFile" type="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=2026.12.68"></script>
+<script src="app.js?v=2026.12.69"></script>
 <script>/* se lo script non è arrivato (aggiornamento a metà senza rete) */if(typeof APP_VERSION==="undefined"){var b=document.getElementById("boot");if(b){b.hidden=false;b.innerHTML='<p style="max-width:22em;text-align:center;line-height:1.5">Aggiornamento non completato: collegati a internet e riapri l’app. I tuoi dati sono al sicuro sul telefono.</p><button type="button" onclick="location.reload()" style="margin-top:12px">Riprova</button>'}addEventListener("online",function(){location.reload()})}</script>
 </body>
 </html>
