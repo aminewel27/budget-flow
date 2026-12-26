@@ -28,7 +28,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.69';
+const APP_VERSION='2026.12.70';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -166,8 +166,8 @@ const catIcon=name=>{
   for(const[re,e]of CAT_EMOJI)if(re.test(name))return e;return catInitial(name);
 };
 const avatar=(name,color,cls='')=>`<span class="av ${cls}" style="--c:${color}" aria-hidden="true">${esc(catIcon(name))}</span>`;
-function catColor(name){const st=state?.catStyle?.[name];if(st?.c)return st.c;const ci=state?.cats?state.cats.indexOf(name):-1;
-  const lt=lightUi();   // tema chiaro: colori più scuri, ben visibili sul bianco (contrasto almeno 3:1)
+function catColor(name,light){const st=state?.catStyle?.[name];if(st?.c)return st.c;const ci=state?.cats?state.cats.indexOf(name):-1;
+  const lt=light??lightUi();   // tema chiaro: colori più scuri, ben visibili sul bianco (contrasto almeno 3:1)
   if(ci>=0){const L=HUES.length,k=ci%(L*3);return `hsl(${HUES[k%L]} ${k<L?62:k<2*L?55:70}% ${lt?(k<L?40:k<2*L?33:47):(k<L?62:k<2*L?48:74)}%)`}   // colori diversi per categorie diverse
   let h=0;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;return `hsl(${HUES[h%HUES.length]} 62% ${lt?40:62}%)`}
 function lightUi(){const t=document.documentElement.dataset.theme;return t?t==='light':!matchMedia('(prefers-color-scheme:dark)').matches}
@@ -1819,97 +1819,126 @@ function exportCsv(){
 // Generato interamente nel browser, senza librerie né servizi esterni.
 // ================================================================
 const XL={
-  esc:s=>String(s??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
+  // testo sicuro per l'XML: via i caratteri di controllo e U+FFFE/U+FFFF (vietati in XML), poi le entità
+  esc:s=>String(s??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
+  // testo dentro un elemento (formule, valori, stringhe): le virgolette non vanno trasformate in &quot; (file più piccolo e più veloce)
+  escT:s=>String(s??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])),
   col(n){let s='';n++;while(n){const r=(n-1)%26;s=String.fromCharCode(65+r)+s;n=Math.floor((n-1)/26)}return s},
   ref:(c,r)=>XL.col(c)+(r+1),
+  num:v=>Number.isInteger(v)?v:+v.toPrecision(12),   // valore salvato senza il rumore della virgola mobile
   abs:(c,r)=>'$'+XL.col(c)+'$'+(r+1),
   serial(iso){const[Y,M,D]=iso.split('-').map(Number);return(Date.UTC(Y,M-1,D)-Date.UTC(1899,11,30))/864e5},
   q:name=>/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)?name:`'${name.replace(/'/g,"''")}'`,
   hex(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));
     return[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('').toUpperCase()},
 };
-const xlCatColor=name=>{const c=catColor(name);if(c.startsWith('#'))return c.slice(1).toUpperCase();const m=c.match(/hsl\((\d+) (\d+)% (\d+)%\)/);return XL.hex(+m[1],+m[2],+m[3])};
+// colori della categoria come nel tema chiaro dell'app (il file si guarda su fondo bianco, anche se l'app è in tema scuro)
+const xlCatColor=name=>{const c=catColor(name,true);if(c.startsWith('#'))return c.slice(1,7).toUpperCase();const m=c.match(/hsl\((\d+) (\d+)% (\d+)%\)/);return m?XL.hex(+m[1],+m[2],+m[3]):'6C63FF'};
+// tavolozza del file, la stessa dell'app: blu notte, indaco, viola, verde acqua (entrate), corallo (spese)
+const XP={ink:'0B1433',indigo:'3B4FD8',violet:'6C63FF',teal:'2BAAB0',coral:'FF7A62',amber:'F2B84B',muted:'566086',grid:'E1E6F3',soft:'C7CEEA'};
+const XL_RANK=['3B4FD8','2BAAB0','FF7A62','F2B84B','6C63FF','2E9E6A','E0559B','8C6D46','A3ADD6'];   // ciambella: 8 categorie principali + «Altre» (grigio)
 
-// Stili (indici in cellXfs)
+// Stili (indici in cellXfs). 0-18 come prima; 19-41 dashboard, indice, stampa; 42-52 celle da compilare (gialle), mesi, tassi, avvisi.
 const WDAY=['dom','lun','mar','mer','gio','ven','sab'];
-const XS={def:0,title:1,head:2,money:3,moneyT:4,date:5,pct:6,pctT:7,input:8,muted:9,labelT:10,int:11,moneyG:12,kpiL:13,kpiV:14,intT:15,sub:16,text:17,link:18};
-const XL_STYLES=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+const XS={def:0,title:1,head:2,money:3,moneyT:4,date:5,pct:6,pctT:7,input:8,muted:9,labelT:10,int:11,moneyG:12,kpiL:13,kpiV:14,intT:15,sub:16,text:17,link:18,
+  back:19,cardL:20,cardV:21,cardP:22,cardS:23,section:24,linkC:25,gridY:26,gridE:27,moneyZ:28,cardSm:29,cardSi:30,cardSp:31,cardSb:32,cardSn:33,headL:34,rank:35,dateK:36,intK:37,helper:38,yearF:39,cardSo:40,moneyK:41,
+  ym:42,inMoney:43,inNum:44,inDate:45,tan:46,inTan:47,inMonth:48,warn:49,headYm:50,inYm:51,monthF:52};
+const XL_STYLES=(()=>{
+  const F=(o)=>`<font>${o.b?'<b/>':''}${o.i?'<i/>':''}${o.u?'<u/>':''}<sz val="${o.sz||11}"/><color rgb="FF${o.c||'1E2541'}"/><name val="Calibri"/><family val="2"/></font>`;
+  const fonts=[F({}),F({b:1,sz:18,c:XP.ink}),F({b:1,c:'FFFFFF'}),F({b:1,c:XP.ink}),F({i:1,sz:10,c:XP.muted}),F({c:'0E7C7B'}),F({b:1,sz:13,c:XP.ink}),F({b:1,sz:12,c:XP.indigo}),
+    F({u:1,c:XP.indigo}),F({b:1,sz:9,c:XP.muted}),F({b:1,sz:20,c:XP.ink}),F({i:1,sz:9,c:XP.muted}),F({u:1,sz:9,c:XP.indigo}),F({b:1,sz:14,c:XP.indigo}),F({b:1,c:XP.indigo}),F({b:1,c:'B42318'})];
+  const solid=h=>`<fill><patternFill patternType="solid"><fgColor rgb="FF${h}"/><bgColor indexed="64"/></patternFill></fill>`;
+  const fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>',solid(XP.indigo),solid('FFF8D6'),solid('E8ECF8'),solid('F4F6FC'),solid('EEF1F9')];
+  const side=(n,st,h)=>st?`<${n} style="${st}"><color rgb="FF${h}"/></${n}>`:`<${n}/>`;
+  const B=(l,r,t,b,st='thin',h='D5DBF0')=>`<border>${side('left',l&&st,h)}${side('right',r&&st,h)}${side('top',t&&st,h)}${side('bottom',b&&st,h)}<diagonal/></border>`;
+  const borders=[B(0,0,0,0),B(1,1,1,1,'medium',XP.violet),B(0,0,1,0,'thin',XP.indigo),B(1,1,1,0),B(1,1,0,0),B(1,1,0,1),B(0,0,0,1,'medium',XP.indigo),B(1,1,1,1)];
+  // numFmt: 164 euro, 165 data, 166 %, 167 euro interi, 168 euro con «–» per lo zero, 169-174 testi delle tessere (il testo sta nel formato: niente TEXT(), che cambia con la lingua)
+  const nf=['#,##0.00\\ "€"','dd/mm/yyyy','0.0%','#,##0\\ "€"','#,##0.00\\ "€";\\-#,##0.00\\ "€";"–"','"media mensile "#,##0\\ "€"','"di cui stipendi "#,##0\\ "€"',
+    '0%" delle entrate";\\-0%" delle entrate";"nessun risparmio"','"restano "#,##0\\ "€";"oltre il budget di "#,##0\\ "€";"budget esaurito"','#,##0" spese registrate"','"nel mese: "#,##0\\ "€"','mm/yyyy','0.0##','mmmm\\ yyyy'];   // 175 mese, 176 tasso, 177 mese per esteso
+  const X=(o)=>{const a=o.al?`<alignment${o.al}/>`:'';return `<xf numFmtId="${o.n||0}" fontId="${o.f||0}" fillId="${o.fi||0}" borderId="${o.b||0}" xfId="0"${o.n?' applyNumberFormat="1"':''}${o.f?' applyFont="1"':''}${o.fi?' applyFill="1"':''}${o.b?' applyBorder="1"':''}${a?' applyAlignment="1"':''}>${a}</xf>`};
+  const C=' horizontal="center" vertical="center"',L1=' horizontal="left" vertical="center" indent="1"';
+  const xfs=[X({}),X({f:1,al:' vertical="center"'}),X({f:2,fi:2,al:C+' wrapText="1"'}),X({n:164}),X({n:164,f:3,fi:4,b:2}),X({n:165,al:' horizontal="center"'}),X({n:166}),X({n:166,f:3,fi:4,b:2}),
+    X({f:6,fi:3,b:1,al:C}),X({f:4}),X({f:3,fi:4,b:2}),X({n:1,al:' horizontal="center"'}),X({n:164,f:5}),X({f:3}),X({n:164,f:6}),X({n:1,f:3,fi:4,b:2,al:' horizontal="center"'}),X({f:7}),X({}),X({f:8}),
+    /*19 back*/X({f:12,al:' horizontal="right"'}),/*20 cardL*/X({f:9,fi:5,b:3,al:' horizontal="left" vertical="bottom" indent="1"'}),/*21 cardV*/X({n:167,f:10,fi:5,b:4,al:L1}),/*22 cardP*/X({n:166,f:10,fi:5,b:4,al:L1}),
+    /*23 cardS*/X({f:11,fi:5,b:5,al:' horizontal="left" vertical="top" indent="1"'}),/*24 section*/X({f:13,b:6,al:' vertical="bottom"'}),/*25 linkC*/X({f:8,fi:6,b:7,al:C}),/*26 gridY*/X({f:3,fi:6,b:7,al:C}),/*27 gridE*/X({f:4,b:7,al:C}),
+    /*28 moneyZ*/X({n:168}),/*29 cardSm*/X({n:169,f:11,fi:5,b:5,al:' horizontal="left" vertical="top" indent="1"'}),/*30 cardSi*/X({n:170,f:11,fi:5,b:5,al:' horizontal="left" vertical="top" indent="1"'}),
+    /*31 cardSp*/X({n:171,f:11,fi:5,b:5,al:' horizontal="left" vertical="top" indent="1"'}),/*32 cardSb*/X({n:172,f:11,fi:5,b:5,al:' horizontal="left" vertical="top" indent="1"'}),/*33 cardSn*/X({n:173,f:11,fi:5,b:5,al:' horizontal="left" vertical="top" indent="1"'}),
+    /*34 headL*/X({f:2,fi:2,al:' horizontal="left" vertical="center" indent="1"'}),/*35 rank*/X({f:4,al:' horizontal="center"'}),/*36 dateK*/X({n:165,f:6,al:' horizontal="left"'}),/*37 intK*/X({n:3,f:6,al:' horizontal="left"'}),
+    /*38 helper*/X({f:4}),/*39 yearF*/X({f:6,fi:6,b:7,al:C}),/*40 cardSo*/X({n:174,f:11,fi:5,b:5,al:' horizontal="left" vertical="top" indent="1"'}),/*41 moneyK*/X({n:164,f:6,al:' horizontal="left"'}),
+    /*42 ym*/X({n:175,al:' horizontal="left"'}),/*43 inMoney*/X({n:164,fi:3}),/*44 inNum*/X({fi:3,al:' horizontal="left"'}),/*45 inDate*/X({n:165,fi:3,al:' horizontal="left"'}),
+    /*46 tan*/X({n:176}),/*47 inTan*/X({n:176,fi:3}),/*48 inMonth*/X({n:177,f:6,fi:3,b:1,al:C}),/*49 warn*/X({f:15}),/*50 headYm*/X({n:175,f:2,fi:2,al:C}),
+    /*51 inYm*/X({n:175,fi:3,al:' horizontal="left"'}),/*52 monthF*/X({n:177,f:6,fi:6,b:7,al:C})];
+  const dx=(font,fill)=>`<dxf>${font?`<font><b/><color rgb="FF${font}"/></font>`:''}${fill?`<fill><patternFill patternType="solid"><bgColor rgb="FF${fill}"/></patternFill></fill>`:''}</dxf>`;
+  // dxf: 0 negativo (rosso), 1 oltre il budget (rosso su rosa), 2 righe alternate, 3 OK (verde), 4 attenzione (ambra)
+  const dxfs=[dx('C62828'),dx('B42318','FDE7E4'),'<dxf><fill><patternFill patternType="solid"><bgColor rgb="FFF6F8FD"/></patternFill></fill></dxf>',dx('0E7C66','E3F5EF'),dx('8A5A00','FFF2CC')];
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="4"><numFmt numFmtId="164" formatCode="#,##0.00\\ &quot;€&quot;"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/><numFmt numFmtId="166" formatCode="0.0%"/><numFmt numFmtId="167" formatCode="#,##0\\ &quot;€&quot;"/></numFmts>
-<fonts count="9">
-<font><sz val="11"/><color rgb="FF111827"/><name val="Calibri"/><family val="2"/></font>
-<font><b/><sz val="18"/><color rgb="FFB7871F"/><name val="Calibri"/><family val="2"/></font>
-<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>
-<font><b/><sz val="11"/><color rgb="FF111827"/><name val="Calibri"/><family val="2"/></font>
-<font><i/><sz val="10"/><color rgb="FF6B7280"/><name val="Calibri"/><family val="2"/></font>
-<font><sz val="11"/><color rgb="FF15803D"/><name val="Calibri"/><family val="2"/></font>
-<font><b/><sz val="13"/><color rgb="FF111827"/><name val="Calibri"/><family val="2"/></font>
-<font><b/><sz val="12"/><color rgb="FF374151"/><name val="Calibri"/><family val="2"/></font>
-<font><u/><sz val="11"/><color rgb="FF2563EB"/><name val="Calibri"/><family val="2"/></font>
-</fonts>
-<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
-<fill><patternFill patternType="solid"><fgColor rgb="FF1F2937"/><bgColor indexed="64"/></patternFill></fill>
-<fill><patternFill patternType="solid"><fgColor rgb="FFFFF3D6"/><bgColor indexed="64"/></patternFill></fill>
-<fill><patternFill patternType="solid"><fgColor rgb="FFF3F4F6"/><bgColor indexed="64"/></patternFill></fill></fills>
-<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border>
-<border><left style="medium"><color rgb="FFC79A2E"/></left><right style="medium"><color rgb="FFC79A2E"/></right><top style="medium"><color rgb="FFC79A2E"/></top><bottom style="medium"><color rgb="FFC79A2E"/></bottom><diagonal/></border>
-<border><left/><right/><top style="thin"><color rgb="FF9CA3AF"/></top><bottom/><diagonal/></border></borders>
+<numFmts count="${nf.length}">${nf.map((f,i)=>`<numFmt numFmtId="${164+i}" formatCode="${XL.esc(f)}"/>`).join('')}</numFmts>
+<fonts count="${fonts.length}">${fonts.join('')}</fonts>
+<fills count="${fills.length}">${fills.join('')}</fills>
+<borders count="${borders.length}">${borders.join('')}</borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="19">
-<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-<xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
-<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-<xf numFmtId="164" fontId="3" fillId="4" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
-<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="left"/></xf>
-<xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-<xf numFmtId="166" fontId="3" fillId="4" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
-<xf numFmtId="0" fontId="6" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
-<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-<xf numFmtId="0" fontId="3" fillId="4" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
-<xf numFmtId="1" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center"/></xf>
-<xf numFmtId="164" fontId="5" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>
-<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-<xf numFmtId="164" fontId="6" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>
-<xf numFmtId="1" fontId="3" fillId="4" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
-<xf numFmtId="0" fontId="7" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-<xf numFmtId="0" fontId="8" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-</cellXfs>
+<cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
-<dxfs count="2"><dxf><font><b/><color rgb="FFB91C1C"/></font></dxf><dxf><font><b/><color rgb="FFB91C1C"/></font><fill><patternFill patternType="solid"><bgColor rgb="FFFEE2E2"/></patternFill></fill></dxf></dxfs>
+<dxfs count="${dxfs.length}">${dxfs.join('')}</dxfs>
 <tableStyles count="0" defaultTableStyle="TableStyleMedium2" defaultPivotStyle="PivotStyleLight16"/>
-</styleSheet>`;
+</styleSheet>`})();
+// regole di formattazione condizionale pronte (PRIO = priorità, assegnata dal foglio)
+const XCF={
+  neg:'<cfRule type="cellIs" dxfId="0" priority="PRIO" operator="lessThan"><formula>0</formula></cfRule>',
+  over:'<cfRule type="cellIs" dxfId="1" priority="PRIO" operator="greaterThan"><formula>1</formula></cfRule>',
+  zebra:'<cfRule type="expression" dxfId="2" priority="PRIO"><formula>MOD(ROW(),2)=0</formula></cfRule>',
+  // righe alternate solo dove c'è qualcosa (per le tabelle che crescono: anche le righe aggiunte dopo si colorano)
+  zebraIf:(c0)=>`<cfRule type="expression" dxfId="2" priority="PRIO"><formula>AND(MOD(ROW(),2)=0,${c0}&lt;&gt;"")</formula></cfRule>`,
+  bar:(h=XP.violet,a='<cfvo type="min"/><cfvo type="max"/>')=>`<cfRule type="dataBar" priority="PRIO"><dataBar>${a}<color rgb="FF${h}"/></dataBar></cfRule>`,
+  text:(t,dxf)=>`<cfRule type="cellIs" dxfId="${dxf}" priority="PRIO" operator="equal"><formula>"${t}"</formula></cfRule>`,
+};
 
 class XSheet{
-  constructor(name,tab){this.name=name;this.tab=tab;this.links=[];this.rows=[];this.colW=[];this.merges=[];this.cf=[];this.dv=[];this.charts=[];this.tables=[];this.freeze=null;this.autoFilter=null;this.prio=1}
+  constructor(name,tab){this.name=name;this.tab=tab;this.links=[];this.rows=[];this.colW=[];this.merges=[];this.cf=[];this.dv=[];this.charts=[];this.tables=[];this.freeze=null;this.autoFilter=null;this.prio=1;
+    this.rowH=[];this.hidden=new Set();this.zoom=100;this.print={orient:'landscape',titles:null};this.active=null}
   set(c,r,v,s=0,f){(this.rows[r]??=[])[c]={v,s,f};return this}
   width(c,w){this.colW[c]=w;return this}
   cfRule(sqref,rule){this.cf.push(`<conditionalFormatting sqref="${sqref}">${rule.replace('PRIO',this.prio++)}</conditionalFormatting>`)}
+  link(c,r,text,loc,s=XS.link){this.set(c,r,text,s);this.links.push({ref:XL.ref(c,r),loc,text});return this}
+  height(r,h){this.rowH[r]=h;return this}
 }
 
 // Grafici (DrawingML). series: [{name, ref, cache:[], color}], cat:{ref, cache:[]}
+// Testi in Calibri grigio-blu, griglia leggera, niente bordi pesanti: si leggono bene anche stampati.
 const XC={
   strRef:(ref,arr)=>`<c:strRef><c:f>${XL.esc(ref)}</c:f><c:strCache><c:ptCount val="${arr.length}"/>${arr.map((v,i)=>`<c:pt idx="${i}"><c:v>${XL.esc(v)}</c:v></c:pt>`).join('')}</c:strCache></c:strRef>`,
-  numRef:(ref,arr)=>`<c:numRef><c:f>${XL.esc(ref)}</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="${arr.length}"/>${arr.map((v,i)=>Number.isFinite(v)?`<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>`:'').join('')}</c:numCache></c:numRef>`,
+  numRef:(ref,arr)=>`<c:numRef><c:f>${XL.esc(ref)}</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="${arr.length}"/>${arr.map((v,i)=>Number.isFinite(v)?`<c:pt idx="${i}"><c:v>${XL.num(v)}</c:v></c:pt>`:'').join('')}</c:numCache></c:numRef>`,
   fill:hex=>`<c:spPr><a:solidFill><a:srgbClr val="${hex}"/></a:solidFill></c:spPr>`,
-  title:t=>`<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1300" b="1"/></a:pPr><a:r><a:rPr lang="it-IT" sz="1300" b="1"/><a:t>${XL.esc(t)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/>`,
-  axes:(fmt='#,##0 "€"')=>`<c:catAx><c:axId val="500"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/><c:crossAx val="600"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx><c:valAx><c:axId val="600"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="${XL.esc(fmt)}" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="500"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>`,
+  noLine:'<c:spPr><a:ln><a:noFill/></a:ln></c:spPr>',
+  txPr:(sz=900,c=XP.muted,b=0)=>`<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${sz}" b="${b}"><a:solidFill><a:srgbClr val="${c}"/></a:solidFill><a:latin typeface="Calibri"/></a:defRPr></a:pPr><a:endParaRPr lang="it-IT"/></a:p></c:txPr>`,
+  title:t=>`<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1200" b="1"/></a:pPr><a:r><a:rPr lang="it-IT" sz="1200" b="1"><a:solidFill><a:srgbClr val="${XP.ink}"/></a:solidFill><a:latin typeface="Calibri"/></a:rPr><a:t>${XL.esc(t)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/>`,
+  // etichette dei dati (pos: outEnd per colonne/barre affiancate; vuoto per ciambella e serie impilate)
+  lbls:({fmt='#,##0 "€"',pos='',val=1,pct=0,sz=800,color=XP.ink}={})=>`<c:dLbls><c:numFmt formatCode="${XL.esc(fmt)}" sourceLinked="0"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>${XC.txPr(sz,color)}${pos?`<c:dLblPos val="${pos}"/>`:''}<c:showLegendKey val="0"/><c:showVal val="${val}"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="${pct}"/><c:showBubbleSize val="0"/></c:dLbls>`,
+  catAx:({pos='b',reverse=false,rot=0}={})=>`<c:catAx><c:axId val="500"/><c:scaling><c:orientation val="${reverse?'maxMin':'minMax'}"/></c:scaling><c:delete val="0"/><c:axPos val="${pos}"/><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/><c:spPr><a:ln w="9525"><a:solidFill><a:srgbClr val="${XP.soft}"/></a:solidFill></a:ln></c:spPr>${rot?`<c:txPr><a:bodyPr rot="${rot}" vert="horz"/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="900"><a:solidFill><a:srgbClr val="${XP.muted}"/></a:solidFill></a:defRPr></a:pPr><a:endParaRPr lang="it-IT"/></a:p></c:txPr>`:XC.txPr()}<c:crossAx val="600"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>`,
+  valAx:({pos='l',fmt='#,##0 "€"',crossMax=false,del=false}={})=>`<c:valAx><c:axId val="600"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="${del?1:0}"/><c:axPos val="${pos}"/><c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="${XP.grid}"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="${XL.esc(fmt)}" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/>${XC.noLine}${XC.txPr()}<c:crossAx val="500"/><c:crosses val="${crossMax?'max':'autoZero'}"/><c:crossBetween val="between"/></c:valAx>`,
+  axes:(o={})=>XC.catAx(o.cat)+XC.valAx(o.val),
   wrap:(title,plot,legend=true)=>`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:roundedCorners val="0"/><c:chart>${XC.title(title)}<c:plotArea><c:layout/>${plot}</c:plotArea>${legend?'<c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend>':''}<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart><c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln w="9525"><a:solidFill><a:srgbClr val="D1D5DB"/></a:solidFill></a:ln></c:spPr></c:chartSpace>`,
-  bar(title,cat,series,{stacked=false}={}){
-    const ser=series.map((s,i)=>`<c:ser><c:idx val="${i}"/><c:order val="${i}"/><c:tx><c:v>${XL.esc(s.name)}</c:v></c:tx>${XC.fill(s.color)}<c:invertIfNegative val="0"/><c:cat>${XC.strRef(cat.ref,cat.cache)}</c:cat><c:val>${XC.numRef(s.ref,s.cache)}</c:val></c:ser>`).join('');
-    return XC.wrap(title,`<c:barChart><c:barDir val="col"/><c:grouping val="${stacked?'stacked':'clustered'}"/><c:varyColors val="0"/>${ser}<c:gapWidth val="${stacked?60:80}"/>${stacked?'<c:overlap val="100"/>':''}<c:axId val="500"/><c:axId val="600"/></c:barChart>${XC.axes()}`);
+<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:date1904 val="0"/><c:lang val="it-IT"/><c:roundedCorners val="0"/><c:chart>${XC.title(title)}<c:plotArea><c:layout/>${plot}<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr></c:plotArea>${legend?`<c:legend><c:legendPos val="${legend===true?'b':legend}"/><c:overlay val="0"/>${XC.txPr(900)}</c:legend>`:''}<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart><c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln w="9525"><a:solidFill><a:srgbClr val="${XP.grid}"/></a:solidFill></a:ln></c:spPr>${XC.txPr()}</c:chartSpace>`,
+  barSer:(series,cat,{labels,pts,lblPos}={})=>series.map((s,i)=>`<c:ser><c:idx val="${i}"/><c:order val="${i}"/><c:tx><c:v>${XL.esc(s.name)}</c:v></c:tx>${XC.fill(s.color)}<c:invertIfNegative val="0"/>${pts&&i===0?pts.map((c,k)=>`<c:dPt><c:idx val="${k}"/><c:invertIfNegative val="0"/><c:bubble3D val="0"/>${XC.fill(c)}</c:dPt>`).join(''):''}${labels?XC.lbls({pos:lblPos}):''}<c:cat>${XC.strRef(cat.ref,cat.cache)}</c:cat><c:val>${XC.numRef(s.ref,s.cache)}</c:val></c:ser>`).join(''),
+  lineSer:(series,cat,off=0)=>series.map((s,i)=>`<c:ser><c:idx val="${i+off}"/><c:order val="${i+off}"/><c:tx><c:v>${XL.esc(s.name)}</c:v></c:tx><c:spPr><a:ln w="28575" cap="rnd"><a:solidFill><a:srgbClr val="${s.color}"/></a:solidFill><a:round/></a:ln></c:spPr><c:marker><c:symbol val="circle"/><c:size val="6"/><c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln w="19050"><a:solidFill><a:srgbClr val="${s.color}"/></a:solidFill></a:ln></c:spPr></c:marker><c:cat>${XC.strRef(cat.ref,cat.cache)}</c:cat><c:val>${XC.numRef(s.ref,s.cache)}</c:val><c:smooth val="0"/></c:ser>`).join(''),
+  // colonne (dir col) o barre orizzontali (dir bar, la prima voce in alto); pts = un colore per ogni voce (una sola serie)
+  bar(title,cat,series,{stacked=false,dir='col',labels=false,pts=null,legend}={}){
+    const hz=dir==='bar',lblPos=labels&&!stacked?'outEnd':'';
+    return XC.wrap(title,`<c:barChart><c:barDir val="${dir}"/><c:grouping val="${stacked?'stacked':'clustered'}"/><c:varyColors val="0"/>${XC.barSer(series,cat,{labels,pts,lblPos})}<c:gapWidth val="${stacked?50:hz?40:70}"/>${stacked?'<c:overlap val="100"/>':series.length>1?'<c:overlap val="-10"/>':''}<c:axId val="500"/><c:axId val="600"/></c:barChart>${XC.axes(hz?{cat:{pos:'l',reverse:true},val:{pos:'b',crossMax:true,del:labels}}:{cat:{rot:cat.cache.length>6&&cat.cache.some(v=>String(v).length>4)?-2700000:0}})}`,legend??(series.length>1));
   },
   line(title,cat,series){
-    const ser=series.map((s,i)=>`<c:ser><c:idx val="${i}"/><c:order val="${i}"/><c:tx><c:v>${XL.esc(s.name)}</c:v></c:tx><c:spPr><a:ln w="31750" cap="rnd"><a:solidFill><a:srgbClr val="${s.color}"/></a:solidFill><a:round/></a:ln></c:spPr><c:marker><c:symbol val="circle"/><c:size val="6"/><c:spPr><a:solidFill><a:srgbClr val="${s.color}"/></a:solidFill></c:spPr></c:marker><c:cat>${XC.strRef(cat.ref,cat.cache)}</c:cat><c:val>${XC.numRef(s.ref,s.cache)}</c:val><c:smooth val="0"/></c:ser>`).join('');
-    return XC.wrap(title,`<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${ser}<c:marker val="1"/><c:axId val="500"/><c:axId val="600"/></c:lineChart>${XC.axes()}`);
+    return XC.wrap(title,`<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${XC.lineSer(series,cat)}<c:marker val="1"/><c:axId val="500"/><c:axId val="600"/></c:lineChart>${XC.axes({cat:{rot:-2700000}})}`,series.length>1);
   },
-  pie(title,cat,s,colors){
-    const pts=colors.map((c,i)=>`<c:dPt><c:idx val="${i}"/><c:bubble3D val="0"/>${XC.fill(c)}</c:dPt>`).join('');
-    const lbl='<c:dLbls><c:numFmt formatCode="0%" sourceLinked="0"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr><c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="1"/><c:showBubbleSize val="0"/><c:showLeaderLines val="1"/></c:dLbls>';
-    return XC.wrap(title,`<c:pieChart><c:varyColors val="1"/><c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:v>${XL.esc(s.name)}</c:v></c:tx>${pts}${lbl}<c:cat>${XC.strRef(cat.ref,cat.cache)}</c:cat><c:val>${XC.numRef(s.ref,s.cache)}</c:val></c:ser><c:firstSliceAng val="0"/></c:pieChart>`);
+  // colonne + linea sugli stessi assi (es. entrate e spese in colonna, saldo come linea)
+  combo(title,cat,bars,lines){
+    return XC.wrap(title,`<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>${XC.barSer(bars,cat)}<c:gapWidth val="60"/><c:overlap val="-10"/><c:axId val="500"/><c:axId val="600"/></c:barChart><c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${XC.lineSer(lines,cat,bars.length)}<c:marker val="1"/><c:axId val="500"/><c:axId val="600"/></c:lineChart>${XC.axes({cat:{rot:-2700000}})}`);
   },
+  doughnut(title,cat,s,colors){
+    const pts=colors.map((c,i)=>`<c:dPt><c:idx val="${i}"/><c:bubble3D val="0"/><c:spPr><a:solidFill><a:srgbClr val="${c}"/></a:solidFill><a:ln w="12700"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln></c:spPr></c:dPt>`).join('');
+    return XC.wrap(title,`<c:doughnutChart><c:varyColors val="1"/><c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:v>${XL.esc(s.name)}</c:v></c:tx>${pts}${XC.lbls({fmt:'0%',val:0,pct:1,color:'FFFFFF',sz:800})}<c:cat>${XC.strRef(cat.ref,cat.cache)}</c:cat><c:val>${XC.numRef(s.ref,s.cache)}</c:val></c:ser><c:firstSliceAng val="0"/><c:holeSize val="55"/></c:doughnutChart>`,'r');
+  },
+  pie(title,cat,s,colors){return XC.doughnut(title,cat,s,colors)},
 };
 
 // --- ZIP (con compressione nativa del browser se disponibile) ---
@@ -1921,8 +1950,10 @@ async function deflate(u){
 }
 async function zip(files){
   const enc=new TextEncoder(), parts=[], central=[];let off=0;
-  for(const[name,text]of files){
-    const nm=enc.encode(name), raw=enc.encode(text), crc=crc32(raw), comp=await deflate(raw), data=comp||raw, method=comp?8:0;
+  // compressione di tutte le parti insieme (il browser lavora in parallelo): molto più veloce che una alla volta
+  const raws=files.map(([,text])=>enc.encode(text)), comps=await Promise.all(raws.map(deflate));
+  for(let fi=0;fi<files.length;fi++){
+    const name=files[fi][0], nm=enc.encode(name), raw=raws[fi], crc=crc32(raw), comp=comps[fi], data=comp||raw, method=comp?8:0;
     const h=new DataView(new ArrayBuffer(30));
     h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,method,true);h.setUint16(10,0,true);h.setUint16(12,0x21,true);
     h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,raw.length,true);h.setUint16(26,nm.length,true);h.setUint16(28,0,true);
@@ -1939,35 +1970,44 @@ async function zip(files){
 }
 
 // --- Cartella di lavoro ---
-async function buildXlsx(sheets){
+// Ordine degli elementi come vuole lo schema OOXML (Excel apre in «riparazione» se l'ordine è sbagliato):
+// worksheet: sheetPr, dimension, sheetViews, sheetFormatPr, cols, sheetData, autoFilter, mergeCells, conditionalFormatting,
+// dataValidations, hyperlinks, printOptions, pageMargins, pageSetup, headerFooter, drawing, tableParts. Controllo: dev/tests/xlsx_check.js
+// names: [{name, ref}] nomi definiti della cartella (elenchi dei menu a tendina); qui si aggiungono titoli di stampa e filtri.
+async function buildXlsx(sheets,userNames=[]){
   const MAIN='http://schemas.openxmlformats.org/spreadsheetml/2006/main', R='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-  const files=[], ct=[], sst=[], sstIdx=new Map();
-  const si=t=>{t=String(t);if(!sstIdx.has(t)){sstIdx.set(t,sst.length);sst.push(t)}return sstIdx.get(t)};
+  const files=[], ct=[], sst=[], sstIdx=new Map(), names=userNames.map(d=>`<definedName name="${d.name}">${XL.esc(d.ref)}</definedName>`);let sstRefs=0;
+  const si=t=>{t=String(t);if(t.length>32767)t=t.slice(0,32767);sstRefs++;if(!sstIdx.has(t)){sstIdx.set(t,sst.length);sst.push(t)}return sstIdx.get(t)};   // Excel: massimo 32.767 caratteri per cella
   let chartN=0,drawN=0,tableN=0;
-  const sheetXml=[];
+  const sheetXml=[], act=Math.max(0,sheets.findIndex(s=>s.first));
   sheets.forEach((sh,i)=>{
-    const rels=[];
-    let rowsXml='';
-    sh.rows.forEach((row,r)=>{
-      if(!row)return;
+    const rels=[], q=XL.q(sh.name);
+    let rowsXml='',maxC=0,maxR=0;
+    const nR=Math.max(sh.rows.length,sh.rowH.length);
+    for(let r=0;r<nR;r++){
+      const row=sh.rows[r]||[];
       let cells='';
       row.forEach((cell,c)=>{
         if(!cell)return;
-        const{v,s,f}=cell, at=`r="${XL.ref(c,r)}"${s?` s="${s}"`:''}`;
+        const{v,s,f}=cell, at=`r="${XL.ref(c,r)}"${s?` s="${s}"`:''}`, n=cells.length;
         if(f!=null){
-          const fx=`<f>${XL.esc(f)}</f>`;
-          if(typeof v==='number'&&Number.isFinite(v))cells+=`<c ${at}>${fx}<v>${v}</v></c>`;
-          else if(typeof v==='string')cells+=`<c ${at} t="str">${fx}<v>${XL.esc(v)}</v></c>`;
+          const fx=`<f>${XL.escT(f)}</f>`;
+          if(typeof v==='number'&&Number.isFinite(v))cells+=`<c ${at}>${fx}<v>${XL.num(v)}</v></c>`;
+          else if(typeof v==='string')cells+=`<c ${at} t="str">${fx}<v>${XL.escT(v)}</v></c>`;
           else cells+=`<c ${at}>${fx}</c>`;
-        }else if(typeof v==='number'&&Number.isFinite(v))cells+=`<c ${at}><v>${v}</v></c>`;
+        }else if(typeof v==='number'&&Number.isFinite(v))cells+=`<c ${at}><v>${XL.num(v)}</v></c>`;
         else if(v!=null&&v!=='')cells+=`<c ${at} t="s"><v>${si(v)}</v></c>`;
         else if(s)cells+=`<c ${at}/>`;
+        if(cells.length>n){if(c>maxC)maxC=c;if(r>maxR)maxR=r}
       });
-      if(cells)rowsXml+=`<row r="${r+1}">${cells}</row>`;
-    });
-    const cols=sh.colW.map((w,c)=>w?`<col min="${c+1}" max="${c+1}" width="${w}" customWidth="1"/>`:'').join('');
-    let pane='';
-    if(sh.freeze){const{c=0,r=0}=sh.freeze;pane=`<pane${c?` xSplit="${c}"`:''}${r?` ySplit="${r}"`:''} topLeftCell="${XL.ref(c,r)}" activePane="${c&&r?'bottomRight':r?'bottomLeft':'topRight'}" state="frozen"/>`}
+      const h=sh.rowH[r];
+      if(cells||h)rowsXml+=`<row r="${r+1}"${h?` ht="${h}" customHeight="1"`:''}>${cells}</row>`;
+    }
+    const cols=sh.colW.map((w,c)=>w?`<col min="${c+1}" max="${c+1}" width="${w}" customWidth="1"${sh.hidden.has(c)?' hidden="1"':''}/>`:'').join('');
+    let pane='',sel=sh.active?`<selection activeCell="${sh.active}" sqref="${sh.active}"/>`:'';
+    if(sh.freeze){const{c=0,r=0}=sh.freeze,ap=c&&r?'bottomRight':r?'bottomLeft':'topRight';
+      pane=`<pane${c?` xSplit="${c}"`:''}${r?` ySplit="${r}"`:''} topLeftCell="${XL.ref(c,r)}" activePane="${ap}" state="frozen"/>`;
+      sel=`<selection pane="${ap}"${sh.active?` activeCell="${sh.active}" sqref="${sh.active}"`:''}/>`}
     let drawing='',tableParts='';
     if(sh.charts.length){
       drawN++;const dRels=[];
@@ -1985,15 +2025,21 @@ async function buildXlsx(sheets){
     if(sh.tables.length){
       const ids=sh.tables.map(t=>{
         tableN++;
-        files.push([`xl/tables/table${tableN}.xml`,`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<table xmlns="${MAIN}" id="${tableN}" name="${t.name}" displayName="${t.name}" ref="${t.ref}" totalsRowShown="0"><autoFilter ref="${t.ref}"/><tableColumns count="${t.columns.length}">${t.columns.map((n,k)=>`<tableColumn id="${k+1}" name="${XL.esc(n)}"/>`).join('')}</tableColumns><tableStyleInfo name="TableStyleMedium2" showFirstColumn="0" showLastColumn="0" showRowStripes="1" showColumnStripes="0"/></table>`]);
+        files.push([`xl/tables/table${tableN}.xml`,`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<table xmlns="${MAIN}" id="${tableN}" name="${t.name}" displayName="${t.name}" ref="${t.ref}" totalsRowShown="0"><autoFilter ref="${t.ref}"/><tableColumns count="${t.columns.length}">${t.columns.map((n,k)=>`<tableColumn id="${k+1}" name="${XL.esc(n)}"/>`).join('')}</tableColumns><tableStyleInfo name="${t.style||'TableStyleMedium2'}" showFirstColumn="0" showLastColumn="0" showRowStripes="1" showColumnStripes="0"/></table>`]);
         ct.push([`/xl/tables/table${tableN}.xml`,'application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml']);
         rels.push(`<Relationship Id="rId${rels.length+1}" Type="${R}/table" Target="../tables/table${tableN}.xml"/>`);
         return rels.length;
       });
       tableParts=`<tableParts count="${ids.length}">${ids.map(id=>`<tablePart r:id="rId${id}"/>`).join('')}</tableParts>`;
     }
+    // stampa: una pagina di larghezza, intestazioni ripetute in ogni pagina, piè di pagina con nome del foglio e numero di pagina
+    const P=sh.print;
+    if(P.area)names.push(`<definedName name="_xlnm.Print_Area" localSheetId="${i}">${XL.escT(q+'!'+P.area)}</definedName>`);   // stampa solo la parte principale
+    if(P.titles)names.push(`<definedName name="_xlnm.Print_Titles" localSheetId="${i}">${XL.escT(P.titles.split(',').map(t=>q+'!'+t).join(','))}</definedName>`);
+    if(sh.autoFilter){const[a,b]=sh.autoFilter.split(':');names.push(`<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">${XL.escT(q)}!$${a.match(/[A-Z]+/)[0]}$${a.match(/\d+/)[0]}:$${b.match(/[A-Z]+/)[0]}$${b.match(/\d+/)[0]}</definedName>`)}
+    const sheetPr=`<sheetPr>${sh.tab?`<tabColor rgb="FF${sh.tab}"/>`:''}<pageSetUpPr fitToPage="1"/></sheetPr>`;
     const xml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="${MAIN}" xmlns:r="${R}">${sh.tab?`<sheetPr><tabColor rgb="FF${sh.tab}"/></sheetPr>`:''}<sheetViews><sheetView${i===0?' tabSelected="1"':''} showGridLines="0" workbookViewId="0">${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${cols?`<cols>${cols}</cols>`:''}<sheetData>${rowsXml}</sheetData>${sh.autoFilter?`<autoFilter ref="${sh.autoFilter}"/>`:''}${sh.merges.length?`<mergeCells count="${sh.merges.length}">${sh.merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:''}${sh.cf.join('')}${sh.dv.length?`<dataValidations count="${sh.dv.length}">${sh.dv.join('')}</dataValidations>`:''}${sh.links.length?`<hyperlinks>${sh.links.map(l=>`<hyperlink ref="${l.ref}" location="${XL.esc(l.loc)}" display="${XL.esc(l.text)}"/>`).join('')}</hyperlinks>`:''}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/>${drawing}${tableParts}</worksheet>`;
+<worksheet xmlns="${MAIN}" xmlns:r="${R}">${sheetPr}<dimension ref="A1:${XL.ref(maxC,maxR)}"/><sheetViews><sheetView${i===act?' tabSelected="1"':''} showGridLines="0"${sh.zoom!==100?` zoomScale="${sh.zoom}" zoomScaleNormal="${sh.zoom}"`:''} workbookViewId="0">${pane}${sel}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${cols?`<cols>${cols}</cols>`:''}<sheetData>${rowsXml}</sheetData>${sh.autoFilter?`<autoFilter ref="${sh.autoFilter}"/>`:''}${sh.merges.length?`<mergeCells count="${sh.merges.length}">${sh.merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:''}${sh.cf.join('')}${sh.dv.length?`<dataValidations count="${sh.dv.length}">${sh.dv.join('')}</dataValidations>`:''}${sh.links.length?`<hyperlinks>${sh.links.map(l=>`<hyperlink ref="${l.ref}" location="${XL.esc(l.loc)}" display="${XL.esc(l.text)}"/>`).join('')}</hyperlinks>`:''}<printOptions horizontalCentered="1"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.25" footer="0.3"/><pageSetup paperSize="9" orientation="${P.orient}" fitToWidth="1" fitToHeight="${P.fitH||0}"/><headerFooter><oddFooter>${XL.esc(`&L&8Budget Flow · &A&R&8Pagina &P di &N`)}</oddFooter></headerFooter>${drawing}${tableParts}</worksheet>`;
     files.push([`xl/worksheets/sheet${i+1}.xml`,xml]);
     ct.push([`/xl/worksheets/sheet${i+1}.xml`,'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml']);
     if(rels.length)files.push([`xl/worksheets/_rels/sheet${i+1}.xml.rels`,`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`]);
@@ -2001,362 +2047,813 @@ async function buildXlsx(sheets){
   });
   const n=sheets.length;
   const head=[
-    ['[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>${ct.map(([p,t])=>`<Override PartName="${p}" ContentType="${t}"/>`).join('')}</Types>`],
-    ['_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`],
-    ['docProps/core.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Budget Flow</dc:title><dc:creator>Budget Flow</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0,19)}Z</dcterms:created></cp:coreProperties>`],
-    ['xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="${MAIN}" xmlns:r="${R}"><bookViews><workbookView activeTab="0"/></bookViews><sheets>${sheetXml.join('')}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
+    ['[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>${ct.map(([p,t])=>`<Override PartName="${p}" ContentType="${t}"/>`).join('')}</Types>`],
+    ['_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="${R}/extended-properties" Target="docProps/app.xml"/></Relationships>`],
+    ['docProps/core.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Budget Flow</dc:title><dc:creator>Budget Flow</dc:creator><dc:language>it-IT</dc:language><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0,19)}Z</dcterms:created></cp:coreProperties>`],
+    ['docProps/app.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Budget Flow</Application></Properties>`],
+    ['xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="${MAIN}" xmlns:r="${R}"><workbookPr date1904="0"/><bookViews><workbookView activeTab="${act}" firstSheet="0"/></bookViews><sheets>${sheetXml.join('')}</sheets>${names.length?`<definedNames>${names.join('')}</definedNames>`:''}<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
     ['xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${n+1}" Type="${R}/styles" Target="styles.xml"/><Relationship Id="rId${n+2}" Type="${R}/sharedStrings" Target="sharedStrings.xml"/></Relationships>`],
     ['xl/styles.xml',XL_STYLES],
   ];
-  files.push(['xl/sharedStrings.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<sst xmlns="${MAIN}" count="${sst.length}" uniqueCount="${sst.length}">${sst.map(t=>`<si><t xml:space="preserve">${XL.esc(t)}</t></si>`).join('')}</sst>`]);
+  files.push(['xl/sharedStrings.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<sst xmlns="${MAIN}" count="${sstRefs}" uniqueCount="${sst.length}">${sst.map(t=>`<si><t xml:space="preserve">${XL.escT(t)}</t></si>`).join('')}</sst>`]);
   return zip([...head,...files]);
 }
 
 // --- Contenuto del file ---
+// Un file «vivo»: i dati stanno in poche tabelle da compilare (Movimenti, Stipendi, Budget, Ricorrenti, Conti, Spostamenti,
+// Debiti, Versamenti obiettivi, parametri dei mutui) e tutto il resto è calcolato con formule SUMIFS/COUNTIFS/INDEX,
+// che funzionano uguali in Excel, LibreOffice e Google Fogli e coprono anche le righe aggiunte in fondo (colonne intere).
+// Ogni formula porta anche il valore calcolato qui: le anteprime che non ricalcolano (iPhone, Mail, pandas) mostrano i numeri veri.
 let xlsBusy=false;
+function xlSheetName(base,taken){
+  const n=String(base).replace(/[\[\]:*?\/\\']/g,' ').replace(/\s+/g,' ').trim().slice(0,31).trim()||'Foglio';
+  let c=n,k=2;while(taken.has(c.toLowerCase())){const suf=' '+k++;c=n.slice(0,31-suf.length).trim()+suf}
+  taken.add(c.toLowerCase());return c;
+}
+// Piano di un mutuo con le STESSE regole delle formule del foglio «Piano …» (valori salvati nel file).
+// Colonne: C tasso, M rate totali, N rata di base, E interessi, F capitale, G versamento, H modo, I debito della banca, L residuo.
+const xlPmt=(i,n,pv)=>i?pv*i/(1-Math.pow(1+i,-n)):pv/n;
+const xlNper=(i,R,pv)=>i?-Math.log(1-pv*i/R)/Math.log(1+i):pv/R;
+function xlLoanRows(L,N){
+  const ev=L.ev||[],rows=[];
+  let pL=+L.P,pC=null,pM=+L.n,pR=null,pG=0,pH='',pI='';
+  for(let k=1;k<=N;k++){
+    const tx=ev.filter(e=>e.t==='tasso'&&e.k===k).pop(),xs=ev.filter(e=>e.t==='extra'&&e.k===k),sd=ev.filter(e=>e.t==='saldo'&&e.k===k).pop();
+    const C=tx?+tx.tan:k===1?+L.tan:pC;
+    let M=pM;
+    if(k>1&&pG>0&&pH==='durata'&&pL>0){const x=xlNper(pC/1200,pR,pL);if(Number.isFinite(x))M=k-1+Math.ceil(x-1e-9)}
+    const G=xs.length?round2(xs.reduce((t,e)=>t+e.amount,0)):'',H=xs.length?(xs[xs.length-1].mode==='durata'?'durata':'rata'):'',I=sd?+sd.res:'';
+    const row={k,C,M,G,H,I,act:pL>0.005};
+    if(row.act){
+      const R=(k===1||C!==pC||(pG>0&&pH!=='durata')||pI!=='')?round2(xlPmt(C/1200,Math.max(1,M-k+1),pL)):pR;
+      const E=round2(pL*C/1200),F=(R-E>=pL||k>=M)?pL:R-E,ex=Math.min(+G||0,pL-F);
+      Object.assign(row,{R,E,F,D:E+F,J:+L.fee||0,K:E+F+(+L.fee||0),L:I!==''?I:Math.max(0,round2(pL-F-ex)),date:isoDate(loanDate(L,k))});
+      pR=R;pL=row.L;
+    }else{pR='';pL=0}
+    pC=C;pM=M;pG=+G||0;pH=H;pI=I;rows.push(row);
+  }
+  return rows;
+}
+async function xlBook(onProgress){
+  const MS=MONTHS.map(n=>n.slice(0,3));
+  const keyOf=d=>d.slice(0,7), today=todayStr(), tSer=XL.serial(today), cmK=today.slice(0,7);
+  const yearsSet=new Set([...state.expenses,...state.incomes].map(e=>+e.date.slice(0,4)));
+  Object.keys(state.salary).forEach(k=>yearsSet.add(+k.slice(0,4)));
+  if(!yearsSet.size)yearsSet.add(new Date().getFullYear());
+  const years=[...yearsSet].sort((a,b)=>a-b), Y=years.includes(year)?year:years[years.length-1];
+  const accName=id=>accOf(id)?.name||'';
+  const moves=[...state.expenses.map(e=>({...e,t:'Spesa'})),...state.incomes.map(e=>({...e,category:'Entrata',t:'Entrata'}))].sort((a,b)=>a.date.localeCompare(b.date)||a.t.localeCompare(b.t));
+  const LV=moves.length+5001;                                   // righe coperte da controlli e menu a tendina di Movimenti
+  // riferimenti a colonne intere: le formule vedono anche le righe che aggiungi in fondo, in qualsiasi programma
+  const MVc=c=>`Movimenti!$${c}:$${c}`, STc=c=>`Stipendi!$${c}:$${c}`;
+  const inMonth=(y2,m2)=>`${MVc('A')},">="&DATE(${y2},${m2},1),${MVc('A')},"<"&DATE(${y2},${m2}+1,1)`;
+  const inYear=y2=>`${MVc('A')},">="&DATE(${y2},1,1),${MVc('A')},"<"&DATE(${y2}+1,1,1)`;
+  const SP=`${MVc('D')},"Spesa"`, EN=`${MVc('D')},"Entrata"`, sumMv=(...c)=>`SUMIFS(${MVc('H')},${c.join(',')})`;
+  // somme dell'app (valori salvati) calcolate una volta sola
+  const eM=new Map(),nM=new Map(),iM=new Map(),cM=new Map();
+  for(const e of state.expenses){const k=keyOf(e.date);eM.set(k,(eM.get(k)||0)+e.amount);nM.set(k,(nM.get(k)||0)+1);
+    let m=cM.get(e.category);if(!m)cM.set(e.category,m=new Map());m.set(k,(m.get(k)||0)+e.amount)}
+  for(const e of state.incomes){const k=keyOf(e.date);iM.set(k,(iM.get(k)||0)+e.amount)}
+  const g0=(m,k)=>m.get(k)||0, cv=(c,k)=>cM.get(c)?.get(k)||0;
+  const sal=k=>+state.salary[k]||0;
+  const sum=a=>a.reduce((s,v)=>s+(+v||0),0);
+  const dvList=(sh,sqref,f,{warn=false,title='',msg=''}={})=>sh.dv.push(`<dataValidation type="list" allowBlank="1" showInputMessage="${msg?1:0}" showErrorMessage="1"${warn?' errorStyle="warning"':''} errorTitle="Valore non in elenco" error="${XL.esc(warn?'Questo valore non è nell’elenco. Vuoi tenerlo lo stesso?':'Scegli un valore dal menu a tendina.')}"${title?` promptTitle="${XL.esc(title)}" prompt="${XL.esc(msg)}"`:''} sqref="${sqref}"><formula1>${XL.esc(f)}</formula1></dataValidation>`);
+  const dvNum=(sh,sqref,type,a,b,err)=>sh.dv.push(`<dataValidation type="${type}" operator="between" allowBlank="1" showErrorMessage="1" errorTitle="Valore non valido" error="${XL.esc(err)}" sqref="${sqref}"><formula1>${a}</formula1><formula2>${b}</formula2></dataValidation>`);
+  const DMIN=XL.serial('1990-01-01'),DMAX=XL.serial('2100-12-31');
+  const sheets=[],names=[],taken=new Set();
+  const add=(name,tab,at)=>{const sh=new XSheet(xlSheetName(name,taken),tab);if(at==null)sheets.push(sh);else sheets.splice(at,0,sh);return sh};
+  // Dashboard (primo foglio, quello che si apre) e Indice: compilati alla fine, quando tutti i fogli esistono.
+  // Anno e mese si scelgono SOLO nella Dashboard (celle gialle C4 e G4): Riepilogo, Categorie, Gruppi e Budget la seguono.
+  const DSH=add('Dashboard',XP.violet);DSH.first=true;
+  const IX=add('Indice',XP.ink);
+  const nowY=+today.slice(0,4), withData=[...new Set([...moves.map(e=>keyOf(e.date)),...Object.keys(state.salary)])].filter(k=>k.startsWith(Y+'-')).sort();
+  const m0=Y===nowY?+today.slice(5,7):withData.length?+withData[withData.length-1].slice(5):12;   // mese proposto: quello in corso, o l'ultimo con dati
+  const bK=`${Y}-${pad(m0)}`;                                     // mese mostrato da Budget e Dashboard
+  const hasAcc=state.accounts.length>0, hasDebts=state.debts.length>0||hasAcc, grp=hasGroups();
+
+  // ---------- 1. Riepilogo (interattivo: scegli l'anno) ----------
+  const R=add('Riepilogo',XP.indigo);
+  [6,13,13,14,14,13,13,12,16,10].forEach((w,c)=>R.width(c,w));
+  R.set(0,0,'Budget Flow — Riepilogo annuale',XS.title);
+  R.set(0,1,'Anno',XS.kpiL).set(1,1,Y,XS.yearF,'Dashboard!$C$4').link(2,1,'cambia l’anno nella Dashboard ›','Dashboard!C4');
+  const yList=[...years];if(!yList.includes(+cmK.slice(0,4)+1))yList.push(+cmK.slice(0,4)+1);   // anche l'anno che sta per cominciare
+  ['N.','Mese','Stipendio','Altre entrate','Entrate totali','Spese','Saldo','% risparmio','Risparmio cumulato','N. spese'].forEach((h,c)=>R.set(c,3,h,XS.head));
+  const cache={E:[],F:[],G:[],I:[]};let cum=0;
+  for(let M=1;M<=12;M++){
+    const r=3+M, rr=r+1, k=`${Y}-${pad(M)}`;
+    const s1=sal(k), inc=g0(iM,k), sp=g0(eM,k), tot=s1+inc, bal=tot-sp;cum+=bal;
+    R.set(0,r,M,XS.int).set(1,r,MONTHS[M-1]);
+    R.set(2,r,s1,XS.money,`SUMIFS(${STc('D')},${STc('A')},$B$2,${STc('B')},$A${rr})`);
+    R.set(3,r,inc,XS.money,sumMv(EN,inMonth('$B$2',`$A${rr}`)));
+    R.set(4,r,tot,XS.money,`C${rr}+D${rr}`);
+    R.set(5,r,sp,XS.money,sumMv(SP,inMonth('$B$2',`$A${rr}`)));
+    R.set(6,r,bal,XS.money,`E${rr}-F${rr}`);
+    R.set(7,r,tot>0?bal/tot:'',XS.pct,`IF(E${rr}>0,G${rr}/E${rr},"")`);
+    R.set(8,r,cum,XS.money,`SUM($G$5:G${rr})`);
+    R.set(9,r,g0(nM,k),XS.int,`COUNTIFS(${SP},${inMonth('$B$2',`$A${rr}`)})`);
+    cache.E.push(tot);cache.F.push(sp);cache.G.push(bal);cache.I.push(cum);
+  }
+  const tE=sum(cache.E),tG=sum(cache.G);
+  R.set(0,16,'',XS.labelT).set(1,16,'Totale',XS.labelT);
+  ['C','D','E','F','G'].forEach((L2,i)=>R.set(2+i,16,sum(R.rows.slice(4,16).map(r=>r[2+i].v)),XS.moneyT,`SUM(${L2}5:${L2}16)`));
+  R.set(7,16,tE>0?tG/tE:'',XS.pctT,'IF(E17>0,G17/E17,"")').set(8,16,'',XS.labelT).set(9,16,sum(R.rows.slice(4,16).map(r=>r[9].v)),XS.intT,'SUM(J5:J16)');
+  const spMonths=cache.F.filter(v=>v>0);
+  R.set(1,18,'Media spese mensile',XS.kpiL).set(4,18,spMonths.length?sum(spMonths)/spMonths.length:0,XS.kpiV,'IFERROR(AVERAGEIF(F5:F16,">0"),0)');
+  const maxF=Math.max(...cache.F);
+  R.set(1,19,'Mese più costoso',XS.kpiL).set(4,19,maxF>0?MONTHS[cache.F.indexOf(maxF)]:'—',XS.sub,'IF(MAX(F5:F16)>0,INDEX(B5:B16,MATCH(MAX(F5:F16),F5:F16,0)),"—")');
+  R.set(1,20,'Risparmio dell’anno',XS.kpiL).set(4,20,tG,XS.kpiV,'G17');
+  R.set(1,22,`Creato con Budget Flow il ${new Date().toLocaleDateString('it-IT')}. Tutti gli importi sono formule: se cambi o aggiungi righe in "Movimenti" o "Stipendi" si ricalcolano.`,XS.muted);
+  R.freeze={r:4};R.height(3,30);R.print.titles='$4:$4';
+  R.cfRule('A5:J16',XCF.zebra);
+  R.cfRule('G5:G17',XCF.neg);R.cfRule('H5:H17',XCF.neg);R.cfRule('I5:I16',XCF.neg);
+  R.cfRule('F5:F16',XCF.bar(XP.coral));
+  const mcat={ref:'Riepilogo!$B$5:$B$16',cache:MONTHS};
+  // entrate e spese in colonna con il saldo come linea; sotto il risparmio cumulato e il saldo di ogni mese
+  R.charts.push({from:[11,3],to:[21,21],xml:XC.combo('Entrate, spese e saldo per mese',mcat,[
+    {name:'Entrate totali',ref:'Riepilogo!$E$5:$E$16',cache:cache.E,color:XP.teal},
+    {name:'Spese',ref:'Riepilogo!$F$5:$F$16',cache:cache.F,color:XP.coral}],[{name:'Saldo',ref:'Riepilogo!$G$5:$G$16',cache:cache.G,color:XP.indigo}])});
+  R.charts.push({from:[11,22],to:[21,39],xml:XC.line('Risparmio cumulato nell’anno',mcat,[{name:'Risparmio cumulato',ref:'Riepilogo!$I$5:$I$16',cache:cache.I,color:XP.violet}])});
+  R.charts.push({from:[0,24],to:[10,41],xml:XC.bar('Saldo di ogni mese',mcat,[{name:'Saldo',ref:'Riepilogo!$G$5:$G$16',cache:cache.G,color:XP.indigo}])});
+
+  // ---------- Budget: elenco delle categorie (fonte dei menu a tendina), budget, gruppi ----------
+  // (creato qui perché Categorie e Gruppi leggono da lui; nel file viene dopo Categorie)
+  const bcats=[...state.cats].sort((a,b2)=>(state.budgets[a]?0:1)-(state.budgets[b2]?0:1)||a.localeCompare(b2,'it'));
+  const BSP=15, bFirst=5, bLast=4+bcats.length+BSP;              // righe Excel delle categorie (con 15 righe libere per categorie nuove)
+  const groupsAll=grp?sortedGroups():[], gHead=bLast+3, gFirst=gHead+1, gLast=gHead+groupsAll.length;
+  const gRange=c=>`Budget!$${c}$${gFirst}:$${c}$${Math.max(gFirst,gLast)}`;
+  const isSub=c=>grp&&state.budgets[c]>0&&isSubLimit(c);
+
+  // ---------- 2. Categorie (interattivo, segue l'anno del Riepilogo) ----------
+  const C=add('Categorie',XP.teal);
+  const used=new Set([...state.expenses.map(e=>e.category),...Object.keys(state.budgets)]);
+  const totY=c=>{let t=0;for(let M=1;M<=12;M++)t+=cv(c,`${Y}-${pad(M)}`);return t};
+  const cats=state.cats.filter(c=>used.has(c)).sort((a,b)=>totY(b)-totY(a)||a.localeCompare(b,'it'));
+  C.width(0,26);for(let c=1;c<=12;c++)C.width(c,10.5);C.width(13,13);C.width(14,13);C.width(15,13);C.width(16,12);C.width(17,13);C.width(18,18);
+  C.set(0,0,'Spese per categoria e per mese',XS.title);
+  C.set(0,1,'Anno',XS.kpiL).set(1,1,Y,XS.yearF,'Riepilogo!B2').link(2,1,'cambia l’anno nella Dashboard ›','Dashboard!C4');
+  ['Categoria',...MS,'Totale anno','Media mensile','Budget mensile','% budget','Tipo',...(grp?['Gruppo']:[])].forEach((h,c)=>C.set(c,3,h,XS.head));
+  const activeMonths=Math.max(1,spMonths.length);
+  const catTotals=[],monthByCat=[];
+  const budOf=c=>`IF(SUMIFS(Budget!$B$${bFirst}:$B$${bLast},Budget!$A$${bFirst}:$A$${bLast},$A$R)>0,SUMIFS(Budget!$B$${bFirst}:$B$${bLast},Budget!$A$${bFirst}:$A$${bLast},$A$R),"")`;
+  const lk=(col,rr)=>`INDEX(Budget!$${col}$${bFirst}:$${col}$${bLast},MATCH($A${rr},Budget!$A$${bFirst}:$A$${bLast},0))`;
+  const catRow=(name,r,vals,isOther)=>{
+    const rr=r+1;C.set(0,r,name,isOther?XS.muted:XS.text);
+    for(let M=1;M<=12;M++){const L2=XL.col(M);
+      C.set(M,r,vals[M-1],XS.moneyZ,isOther?`ROUND(Riepilogo!$F$${M+4}${r>=5?`-SUM(${L2}5:${L2}${r})`:''},2)`:sumMv(SP,`${MVc('E')},$A${rr}`,inMonth('$B$2',M)))}
+    const t=sum(vals);C.set(13,r,t,XS.money,`SUM(B${rr}:M${rr})`);
+    C.set(14,r,t/activeMonths,XS.money,`IFERROR(N${rr}/COUNTIF(Riepilogo!$F$5:$F$16,">0"),0)`);
+    if(isOther){C.set(15,r,'',0);C.set(16,r,'',XS.pct);if(grp)C.set(18,r,'Altre categorie',XS.muted);return t}
+    const b=state.budgets[name]||0;
+    C.set(15,r,b||'',XS.money,budOf().replace(/\$A\$R/g,'$A'+rr));
+    C.set(16,r,b?t/activeMonths/b:'',XS.pct,`IF(N(P${rr})>0,O${rr}/P${rr},"")`);
+    C.set(17,r,isSub(name)?'Sotto-limite':'',XS.muted,`IFERROR(IF(LEFT(${lk('G',rr)},5)="Sotto","Sotto-limite",""),"")`);
+    if(grp){const gn=grpOf(name)?.name||'';C.set(18,r,gn||'Altre categorie',XS.muted,`IF(IFERROR(${lk('H',rr)}&"","")="","Altre categorie",${lk('H',rr)}&"")`)}
+    return t;
+  };
+  cats.forEach((cat,i)=>{const vals=[];for(let M=1;M<=12;M++)vals.push(cv(cat,`${Y}-${pad(M)}`));catTotals.push(catRow(cat,4+i,vals));monthByCat.push(vals)});
+  // «Altre categorie»: spese con una categoria scritta dopo (non in questo elenco). Così il totale è sempre quello del Riepilogo.
+  const oR=4+cats.length, tr=oR+1;
+  catRow('Altre categorie (non in elenco)',oR,cache.F.map((v,i)=>v-sum(monthByCat.map(m=>m[i]))),true);
+  C.set(0,tr,'Totale',XS.labelT);
+  for(let c=1;c<=14;c++){const L2=XL.col(c);C.set(c,tr,sum(C.rows.slice(4,tr).map(r=>r[c].v)),XS.moneyT,`SUM(${L2}5:${L2}${tr})`)}
+  // i sotto-limiti (colonna Tipo) non entrano nel totale, come nel foglio Budget e nell'app
+  C.set(15,tr,sum(cats.map(c=>state.budgets[c]&&!isSub(c)?state.budgets[c]:0)),XS.moneyT,`SUMIFS(P5:P${tr},R5:R${tr},"<>Sotto-limite")`).set(16,tr,'',XS.labelT).set(17,tr,'',XS.labelT);
+  if(grp)C.set(18,tr,'',XS.labelT);
+  if(cats.length){
+    C.cfRule(`B5:M${oR}`,'<cfRule type="colorScale" priority="PRIO"><colorScale><cfvo type="min"/><cfvo type="max"/><color rgb="FFFFFFFF"/><color rgb="FFFFB3A3"/></colorScale></cfRule>');
+    C.cfRule(`A5:A${oR+1}`,XCF.zebra);C.cfRule(`N5:S${oR+1}`,XCF.zebra);C.cfRule(`N5:N${oR}`,XCF.bar(XP.teal));
+  }
+  C.cfRule(`Q5:Q${tr}`,XCF.over);
+  C.height(3,30);C.print.titles='$A:$A,$4:$4';
+  C.set(0,tr+2,'Le celle più scure indicano i mesi in cui hai speso di più in quella categoria. "% budget" confronta la media mensile con il budget (dal foglio Budget): oltre 100% è evidenziato in rosso. I sotto-limiti non entrano nel totale dei budget. "Altre categorie" raccoglie le spese con una categoria che non è in questo elenco.',XS.muted);
+  C.freeze={c:1,r:4};
+  const colors=cats.map(xlCatColor), chartTop=tr+4;
+  if(cats.length){
+    const cRange=c=>`Categorie!$${c}$5:$${c}$${oR}`;
+    // barre orizzontali, una per categoria col suo colore (con 30 categorie una torta non si legge); il grafico impilato solo con poche categorie
+    const hBar=Math.max(16,Math.round(cats.length*1.3)+4);
+    C.charts.push({from:[0,chartTop],to:[7,chartTop+hBar],xml:XC.bar('Totale dell’anno per categoria',{ref:cRange('A'),cache:cats},[{name:'Totale anno',ref:cRange('N'),cache:catTotals,color:XP.teal}],{dir:'bar',labels:true,pts:colors,legend:false})});
+    if(cats.length<=10)C.charts.push({from:[8,chartTop],to:[17,chartTop+20],xml:XC.bar('Spese per mese e categoria',{ref:'Categorie!$B$4:$M$4',cache:MS},
+      cats.map((cat,i)=>({name:cat,ref:`Categorie!$B$${5+i}:$M$${5+i}`,cache:monthByCat[i],color:colors[i]})),{stacked:true})});
+  }
+
+  // ---------- 2b. Anni ----------
+  const AN=add('Anni',XP.indigo,sheets.indexOf(R)+1);
+  [8,15,15,15,15,15,12,12,17].forEach((w,c)=>AN.width(c,w));
+  AN.set(0,0,'Confronto anno per anno',XS.title);
+  AN.set(0,1,'Tutti gli importi sono formule calcolate dai fogli Movimenti e Stipendi.',XS.muted);
+  ['Anno','Stipendi','Altre entrate','Entrate totali','Spese','Risparmio','% risparmio','N. spese','Media spese mensile'].forEach((h,c)=>AN.set(c,3,h,XS.head));
+  const ac={E:[],F:[],G:[]}, M12=[1,2,3,4,5,6,7,8,9,10,11,12];
+  years.forEach((yy,i)=>{
+    const r=4+i, rr=r+1, ks=M12.map(M=>`${yy}-${pad(M)}`);
+    const s1=sum(ks.map(sal)), inc=sum(ks.map(k=>g0(iM,k))), sp=sum(ks.map(k=>g0(eM,k))), tot=s1+inc, bal=tot-sp, n=sum(ks.map(k=>g0(nM,k))), months=ks.filter(k=>g0(nM,k)>0).length;
+    AN.set(0,r,yy,XS.int);
+    AN.set(1,r,s1,XS.money,`SUMIFS(${STc('D')},${STc('A')},$A${rr})`);
+    AN.set(2,r,inc,XS.money,sumMv(EN,inYear('$A'+rr)));
+    AN.set(3,r,tot,XS.money,`B${rr}+C${rr}`);
+    AN.set(4,r,sp,XS.money,sumMv(SP,inYear('$A'+rr)));
+    AN.set(5,r,bal,XS.money,`D${rr}-E${rr}`);
+    AN.set(6,r,tot>0?bal/tot:'',XS.pct,`IF(D${rr}>0,F${rr}/D${rr},"")`);
+    AN.set(7,r,n,XS.int,`COUNTIFS(${SP},${inYear('$A'+rr)})`);
+    // mesi con almeno una spesa (come l'app): COUNTIFS sui 12 mesi in una volta sola
+    AN.set(8,r,months?sp/months:0,XS.money,`IFERROR(E${rr}/SUMPRODUCT(--(COUNTIFS(${SP},${MVc('A')},">="&DATE($A${rr},{${M12}},1),${MVc('A')},"<"&DATE($A${rr},{${M12.map(x=>x+1)}},1))>0)),0)`);
+    ac.E.push(tot);ac.F.push(sp);ac.G.push(bal);
+  });
+  const at=4+years.length;
+  AN.set(0,at,'Totale',XS.labelT);
+  ['B','C','D','E','F'].forEach((L2,i)=>AN.set(1+i,at,sum(AN.rows.slice(4,at).map(r=>r[1+i].v)),XS.moneyT,`SUM(${L2}5:${L2}${at})`));
+  {const tD=sum(ac.E),tF=sum(ac.G);AN.set(6,at,tD>0?tF/tD:'',XS.pctT,`IF(D${at+1}>0,F${at+1}/D${at+1},"")`)}
+  AN.set(7,at,state.expenses.length,XS.intT,`SUM(H5:H${at})`).set(8,at,'',XS.labelT);
+  AN.cfRule(`F5:F${at+1}`,XCF.neg);AN.cfRule(`G5:G${at+1}`,XCF.neg);AN.cfRule(`A5:I${at}`,XCF.zebra);
+  AN.freeze={r:4};AN.height(3,30);AN.print.titles='$4:$4';
+  if(years.length){
+    const ycat={ref:`Anni!$A$5:$A$${4+years.length}`,cache:years.map(String)};
+    AN.charts.push({from:[0,at+3],to:[9,at+22],xml:XC.bar('Entrate, spese e risparmio per anno',ycat,[
+      {name:'Entrate totali',ref:`Anni!$D$5:$D$${4+years.length}`,cache:ac.E,color:XP.teal},
+      {name:'Spese',ref:`Anni!$E$5:$E$${4+years.length}`,cache:ac.F,color:XP.coral},
+      {name:'Risparmio',ref:`Anni!$F$5:$F$${4+years.length}`,cache:ac.G,color:XP.indigo}],{labels:years.length<=6})});
+  }
+
+  // ---------- 2c. Budget ----------
+  const BU=add('Budget',XP.amber);
+  const msD=new Date(+bK.slice(0,4),+bK.slice(5)-1,1), last12=[...Array(12)].map((_,i)=>isoDate(new Date(msD.getFullYear(),msD.getMonth()-12+i,1)).slice(0,7));  // 12 mesi completi prima del mese scelto
+  [28,15,17,12,19,16,34,18,3].forEach((w,c)=>BU.width(c,w));for(let c=9;c<=20;c++)BU.width(c,10.5);
+  BU.set(0,0,'Budget mensili per categoria',XS.title);
+  BU.set(0,1,'Mese',XS.kpiL).set(1,1,XL.serial(bK+'-01'),XS.monthF,'DATE(Dashboard!$C$4,Dashboard!$R$4,1)').set(2,1,'',XS.monthF).link(3,1,'cambia il mese nella Dashboard ›','Dashboard!G4');
+  BU.set(3,2,'«Media» e «Mesi oltre budget» guardano i 12 mesi completi prima. Scrivi i budget nella colonna B e il gruppo nella colonna H.',XS.muted);
+  BU.merges.push('B2:C2');
+  const MS0='($B$2-DAY($B$2)+1)';
+  ['Categoria','Budget mensile','Speso nel mese','% usato','Media ultimi 12 mesi','Mesi oltre budget','Tipo','Gruppo'].forEach((h,c)=>BU.set(c,3,h,XS.head));
+  last12.forEach((k,j)=>BU.set(9+j,3,XL.serial(k+'-01'),XS.headYm,`EDATE(${MS0},${j-12})`));
+  BU.set(9,2,'Speso negli ultimi 12 mesi (dettaglio usato per media e mesi oltre budget)',XS.muted);
+  const spentBud=(L2,rr)=>`IF($A${rr}="","",SUMIFS(${MVc('H')},${MVc('E')},$A${rr},${SP},${MVc('A')},">="&${L2},${MVc('A')},"<"&EDATE(${L2},1)))`;
+  let curT=0,avgT=0,curB=0;const curBy=new Map();
+  for(let i=0;i<bcats.length+BSP;i++){
+    const r=4+i, rr=r+1, c=bcats[i]||'', b=c?state.budgets[c]||0:0, sub=c&&isSub(c);
+    const cur=c?cv(c,bK):'', per=last12.map(k=>c?cv(c,k):''), avg=c?sum(per)/12:'';
+    if(c){curT+=cur;avgT+=avg;if(b&&!sub)curB+=cur;curBy.set(c,{cur,per,avg})}
+    if(c)BU.set(0,r,c,XS.text);if(b)BU.set(1,r,b,XS.money);
+    BU.set(2,r,cur,XS.money,spentBud(MS0,rr));
+    BU.set(3,r,b?cur/b:'',XS.pct,`IF(N($B${rr})>0,N($C${rr})/$B${rr},"")`);
+    BU.set(4,r,avg,XS.money,`IF($A${rr}="","",SUM(J${rr}:U${rr})/12)`);
+    BU.set(5,r,c&&b?per.filter(v=>v>b).length:'',XS.int,`IF(AND($A${rr}<>"",N($B${rr})>0),COUNTIF(J${rr}:U${rr},">"&$B${rr}),"")`);
+    if(grp){BU.set(6,r,sub?`Sotto-limite dentro «${grpOf(c).name}» (non si somma)`:'',XS.muted,
+      `IF(AND(N($B${rr})>0,$H${rr}<>""),IF(SUMIFS(${gRange('B')},${gRange('A')},$H${rr})>0,"Sotto-limite dentro «"&$H${rr}&"» (non si somma)",""),"")`);
+      const gn=c?grpOf(c)?.name||'':'';if(gn)BU.set(7,r,gn,XS.text)}
+    per.forEach((v,j)=>BU.set(9+j,r,v,XS.money,spentBud(`${XL.col(9+j)}$4`,rr)));
+  }
+  const bt=bLast, BR=c=>`${c}${bFirst}:${c}${bLast}`;
+  const bTot=sum(bcats.map(c=>state.budgets[c]&&!isSub(c)?state.budgets[c]:0));
+  BU.set(0,bt,'Totale',XS.labelT).set(1,bt,bTot,XS.moneyT,`SUMIFS(${BR('B')},${BR('G')},"<>Sotto*")`).set(2,bt,curT,XS.moneyT,`SUM(${BR('C')})`)
+    .set(3,bt,bTot>0?curB/bTot:'',XS.pctT,`IF(B${bt+1}>0,SUMIFS(${BR('C')},${BR('B')},">0",${BR('G')},"<>Sotto*")/B${bt+1},"")`).set(4,bt,avgT,XS.moneyT,`SUM(${BR('E')})`)
+    .set(5,bt,'',XS.labelT).set(6,bt,'',XS.labelT).set(7,bt,'',XS.labelT);
+  BU.tables.push({name:'TabBudget',ref:`A4:H${bLast}`,columns:['Categoria','Budget mensile','Speso nel mese','% usato','Media ultimi 12 mesi','Mesi oltre budget','Tipo','Gruppo']});
+  names.push({name:'ElencoCategorie',ref:`Budget!$A$${bFirst}:$A$${bLast}`});
+  dvNum(BU,`B${bFirst}:B${bLast}`,'decimal',0,1e9,'Il budget è un importo maggiore o uguale a zero.');
+  if(grp){
+    // gruppi: budget del gruppo (colonna B) e speso = somma delle sue sottocategorie (colonna H del foglio)
+    ['Gruppo','Budget mensile','Speso nel mese','% usato','Media ultimi 12 mesi','Mesi oltre budget','Sottocategorie (all’esportazione)'].forEach((h,c)=>BU.set(c,gHead-1,h,XS.head));
+    last12.forEach((k,j)=>BU.set(9+j,gHead-1,XL.serial(k+'-01'),XS.headYm,`${XL.col(9+j)}4`));
+    let gBt=0,gCt=0;
+    groupsAll.forEach((g,i)=>{
+      const r=gFirst-1+i,rr=r+1,cs=groupCats(g.id);
+      const cur=sum(cs.map(c=>curBy.get(c)?.cur||0)),per=last12.map((_,j)=>sum(cs.map(c=>curBy.get(c)?.per[j]||0)));
+      if(g.budget>0){gBt+=g.budget;gCt+=cur}
+      BU.set(0,r,g.name,XS.text);if(g.budget>0)BU.set(1,r,g.budget,XS.money);
+      BU.set(2,r,cur,XS.money,`SUMIFS(${BR('C')},${BR('H')},$A${rr})`).set(3,r,g.budget>0?cur/g.budget:'',XS.pct,`IF(N($B${rr})>0,C${rr}/$B${rr},"")`)
+        .set(4,r,sum(cs.map(c=>curBy.get(c)?.avg||0)),XS.money,`SUMIFS(${BR('E')},${BR('H')},$A${rr})`)
+        .set(5,r,g.budget>0?per.filter(v=>v>g.budget+.005).length:'',XS.int,`IF(N($B${rr})>0,COUNTIF(J${rr}:U${rr},">"&($B${rr}+0.005)),"")`).set(6,r,cs.join(', '),XS.muted);
+      per.forEach((v,j)=>{const L2=XL.col(9+j);BU.set(9+j,r,v,XS.money,`SUMIFS(${L2}$${bFirst}:${L2}$${bLast},$H$${bFirst}:$H$${bLast},$A${rr})`)});
+    });
+    const ft=gLast, tB=bTot+gBt, tC=curB+gCt, GR=c=>`${c}${gFirst}:${c}${gLast}`;
+    BU.set(0,ft,'Totale complessivo dei budget',XS.labelT).set(1,ft,tB,XS.moneyT,`B${bt+1}+SUM(${GR('B')})`)
+      .set(2,ft,tC,XS.moneyT,`SUMIFS(${BR('C')},${BR('B')},">0",${BR('G')},"<>Sotto*")+SUMIFS(${GR('C')},${GR('B')},">0")`).set(3,ft,tB>0?tC/tB:'',XS.pctT,`IF(B${ft+1}>0,C${ft+1}/B${ft+1},"")`)
+      .set(4,ft,'',XS.labelT).set(5,ft,'',XS.labelT).set(6,ft,'',XS.labelT);
+    BU.set(0,ft+1,'Il totale complessivo è quello che usa l’app (quota del giorno): budget dei gruppi più i budget delle categorie fuori dai gruppi con budget. Speso: solo le spese coperte da un budget. I sotto-limiti non si sommano. Per spostare una categoria in un altro gruppo cambia la colonna H.',XS.muted);
+    BU.cfRule(`D${gFirst}:D${ft+1}`,XCF.over);BU.cfRule(`D${gFirst}:D${gLast}`,XCF.bar(XP.violet,'<cfvo type="num" val="0"/><cfvo type="num" val="1"/>'));BU.cfRule(`A${gFirst}:G${gLast}`,XCF.zebra);BU.height(gHead-1,30);
+    names.push({name:'ElencoGruppi',ref:`Budget!$A$${gFirst}:$A$${gLast}`});
+    dvList(BU,`H${bFirst}:H${bLast}`,'ElencoGruppi',{title:'Gruppo',msg:'Scegli il gruppo della categoria (vuoto = nessun gruppo)'});
+  }
+  BU.cfRule(`D5:D${bt+1}`,XCF.over);
+  BU.cfRule(`D5:D${bt}`,XCF.bar(XP.violet,'<cfvo type="num" val="0"/><cfvo type="num" val="1"/>'));
+  BU.freeze={r:4};BU.height(3,30);BU.print.titles='$4:$4';BU.print.area=`$A$1:$H$${(grp?gLast+2:bLast+1)}`;   // il dettaglio dei 12 mesi (J:U) resta nel foglio ma non si stampa
+
+  // ---------- 3. Movimenti (la fonte di quasi tutto: tabella filtrabile) ----------
+  const MV=add('Movimenti','2E9E6A');
+  const mh=['Data','Anno','Mese','Tipo','Categoria','Nota','Ricorrente','Importo','Foto scontrino','Etichetta','Conto','Diviso con'];
+  [12,7,7,10,26,34,11,13,14,18,16,14,3,30,46].forEach((w,c)=>MV.width(c,w));
+  mh.forEach((h,c)=>MV.set(c,0,h,XS.head));
+  moves.forEach((e,i)=>{
+    const r=i+1, rr=r+1, [yy,mm]=e.date.split('-').map(Number);
+    MV.set(0,r,XL.serial(e.date),XS.date).set(1,r,yy,XS.int,`YEAR(A${rr})`).set(2,r,mm,XS.int,`MONTH(A${rr})`)
+      .set(3,r,e.t).set(4,r,e.category).set(5,r,e.note).set(6,r,e.rec?'Sì':'').set(7,r,e.amount,e.t==='Entrata'?XS.moneyG:XS.money).set(8,r,e.receipt?'Sì':'')
+      .set(9,r,e.tag||'').set(10,r,accName(e.acc)).set(11,r,e.split?.person||'');
+  });
+  MV.tables.push({name:'TabMovimenti',ref:`A1:L${Math.max(2,moves.length+1)}`,columns:mh});
+  MV.freeze={r:1};MV.height(0,22);MV.print.titles='$1:$1';MV.active='A2';MV.print.area=`$A$1:$L$${Math.max(2,moves.length+1)}`;
+  MV.cfRule(`A2:L${LV}`,XCF.zebraIf('$A2'));   // righe alternate, anche nelle righe aggiunte dopo
+  // controllo dell'ordine per data: i fogli dei mesi leggono le righe di seguito (veloce anche con 11.000 movimenti)
+  MV.set(13,0,'Controlli',XS.head).set(14,0,'',XS.head);
+  MV.set(13,1,'Righe fuori ordine di data',XS.kpiL).set(14,1,0,XS.int,`SUMPRODUCT((A3:A${LV}<>"")*(A3:A${LV}<A2:A${LV-1}))`);
+  MV.set(13,2,'Stato',XS.kpiL).set(14,2,'OK: in ordine di data',0,`IF(O2=0,"OK: in ordine di data","⚠ Ordina la tabella per Data (dal più vecchio): servono in ordine per gli elenchi dei fogli mensili")`);
+  ['Come aggiungere un movimento: scrivi nella prima riga vuota sotto la tabella.','Data: giorno della spesa · Tipo: Spesa o Entrata (menu) · Categoria: dal menu (elenco nel foglio Budget).',
+   'Importo sempre positivo; un rimborso è una Spesa con importo negativo.','Conto: nome del conto (foglio Conti) se vuoi il saldo del conto.',
+   'Riepilogo, Anni, Categorie, Budget, Gruppi, Conti e fogli dei mesi si aggiornano da soli.'].forEach((t,i)=>MV.set(13,4+i,t,XS.muted));
+  MV.cfRule('O2:O3','<cfRule type="expression" dxfId="1" priority="PRIO"><formula>$O$2&gt;0</formula></cfRule>');   // rosso solo se fuori ordine
+  dvNum(MV,`A2:A${LV}`,'date',DMIN,DMAX,'Scrivi una data valida, per esempio 15/03/2026.');
+  dvList(MV,`D2:D${LV}`,'"Spesa,Entrata"');
+  dvList(MV,`E2:E${LV}`,'ElencoCategorie',{warn:true});
+  dvNum(MV,`H2:H${LV}`,'decimal',-1e9,1e9,'L’importo deve essere un numero.');
+
+  // ---------- 3b. Ricorrenti ----------
+  const RC=add('Ricorrenti',XP.violet);
+  const rh=['Descrizione','Categoria','Importo','Giorno','Dal mese','Fino al mese','Stato','Costo annuo'];
+  [28,26,13,8,11,13,18,14,3,34,14].forEach((w,c)=>RC.width(c,w));
+  rh.forEach((h,c)=>RC.set(c,0,h,XS.head));
+  const recs=[...state.recurring].sort((a,b2)=>a.day-b2.day),act=r=>r.start<=cmK&&(!r.end||r.end>=cmK), RSP=5;
+  const MST='(TODAY()-DAY(TODAY())+1)';
+  for(let i=0;i<recs.length+RSP;i++){const r=recs[i],rr=i+2;
+    if(r)RC.set(0,i+1,r.note||r.category).set(1,i+1,r.category).set(2,i+1,r.amount,XS.money).set(3,i+1,r.day,XS.int).set(4,i+1,XL.serial(r.start+'-01'),XS.ym);
+    if(r&&r.end)RC.set(5,i+1,XL.serial(r.end+'-01'),XS.ym);
+    RC.set(6,i+1,r?(act(r)?'Attiva':r.start>cmK?'Non ancora iniziata':'Terminata'):'',0,`IF(OR(A${rr}="",E${rr}=""),"",IF(E${rr}>${MST},"Non ancora iniziata",IF(AND(F${rr}<>"",N(F${rr})<${MST}),"Terminata","Attiva")))`);
+    RC.set(7,i+1,r&&act(r)?r.amount*12:r?0:'',XS.money,`IF(G${rr}="Attiva",C${rr}*12,IF(A${rr}="","",0))`);
+  }
+  RC.tables.push({name:'TabRicorrenti',ref:`A1:H${recs.length+RSP+1}`,columns:rh});
+  RC.freeze={r:1};RC.height(0,22);RC.print.titles='$1:$1';RC.cfRule(`A2:H${recs.length+RSP+200}`,XCF.zebraIf('$A2'));
+  RC.set(9,0,'Totale al mese delle ricorrenti attive',XS.kpiL).set(10,0,sum(recs.filter(act).map(r=>r.amount)),XS.kpiV,`SUMIFS(C:C,G:G,"Attiva")`);
+  RC.set(9,1,'Costo annuo',XS.kpiL).set(10,1,sum(recs.filter(act).map(r=>r.amount*12)),XS.kpiV,'SUM(H:H)');
+  RC.set(9,3,'«Dal mese» e «Fino al mese»: scrivi il primo giorno del mese (es. 01/03/2026). Fino al mese vuoto = senza fine.',XS.muted);
+  RC.set(9,4,'Lo stato si aggiorna da solo in base alla data di oggi.',XS.muted);
+  dvList(RC,`B2:B${recs.length+RSP+200}`,'ElencoCategorie',{warn:true});
+  dvNum(RC,`D2:D${recs.length+RSP+200}`,'whole',1,31,'Il giorno va da 1 a 31.');
+  dvNum(RC,`E2:F${recs.length+RSP+200}`,'date',DMIN,DMAX,'Scrivi una data, per esempio 01/03/2026.');
+
+  // ---------- 3b2. Gruppi (segue l'anno del Riepilogo; legge da Categorie) ----------
+  if(grp){
+    const MC=add('Gruppi',XP.teal);
+    MC.width(0,24);MC.width(1,30);for(let c=2;c<=13;c++)MC.width(c,10.5);MC.width(14,13);MC.width(15,14);
+    MC.set(0,0,'Gruppi: spese mese per mese',XS.title);
+    MC.set(0,1,'Anno',XS.kpiL).set(1,1,Y,XS.yearF,'Riepilogo!B2').link(2,1,'cambia l’anno nella Dashboard ›','Dashboard!C4').set(5,1,'Il gruppo di ogni categoria si cambia nel foglio Budget, colonna H.',XS.muted);
+    ['Gruppo','Sottocategorie (all’esportazione)',...MS,'Totale anno','Budget mensile'].forEach((h,c)=>MC.set(c,3,h,XS.head));
+    const ung=ungrouped();
+    const rowsG=[...groupsAll.map(g=>({name:g.name,cs:groupCats(g.id),b:g.budget})),{name:'Altre categorie',cs:ung,b:0,other:true}];
+    rowsG.forEach((g,i)=>{const r=4+i,rr=r+1,set=new Set(g.cs);MC.set(0,r,g.name).set(1,r,g.cs.join(', '),XS.muted);
+      let t=0;for(let M=1;M<=12;M++){const L2=XL.col(M);
+        // le spese in categorie fuori elenco finiscono in «Altre categorie», come in Categorie
+        const v=sum(cats.filter(c=>set.has(c)).map(c=>cv(c,`${Y}-${pad(M)}`)))+(g.other?C.rows[oR][M].v:0);t+=v;
+        MC.set(1+M,r,v,XS.moneyZ,`SUMIFS(Categorie!${L2}$5:${L2}$${oR+1},Categorie!$S$5:$S$${oR+1},$A${rr})`)}
+      MC.set(14,r,t,XS.moneyT,`SUM(C${rr}:N${rr})`);
+      if(!g.other)MC.set(15,r,g.b||'',XS.money,`IFERROR(IF(INDEX(${gRange('B')},MATCH($A${rr},${gRange('A')},0))>0,INDEX(${gRange('B')},MATCH($A${rr},${gRange('A')},0)),""),"")`)});
+    const gt=4+rowsG.length;MC.set(0,gt,'Totale',XS.labelT).set(1,gt,'',XS.labelT);
+    for(let c=2;c<=14;c++){const L2=XL.col(c);MC.set(c,gt,sum(MC.rows.slice(4,gt).map(r=>r[c].v)),XS.moneyT,`SUM(${L2}5:${L2}${gt})`)}
+    MC.set(15,gt,'',XS.labelT);
+    MC.freeze={r:4,c:1};MC.height(3,30);MC.print.titles='$4:$4';MC.cfRule(`A5:P${gt}`,XCF.zebra);
+    // spese di ogni mese divise per gruppo (colonne impilate, colori dei gruppi dell'app)
+    const gcol=rowsG.map((g,i)=>{const gg=state.groups.find(x=>x.name===g.name);return gg&&/^#[0-9a-f]{6}/i.test(gg.color||'')?gg.color.slice(1,7).toUpperCase():g.other?XL_RANK[8]:XL_RANK[i%8]});
+    MC.charts.push({from:[0,gt+2],to:[14,gt+24],xml:XC.bar('Spese di ogni mese per gruppo (anno scelto)',{ref:'Gruppi!$C$4:$N$4',cache:MS},
+      rowsG.map((g,i)=>({name:g.name,ref:`Gruppi!$C$${5+i}:$N$${5+i}`,cache:MC.rows[4+i].slice(2,14).map(x=>x.v),color:gcol[i]})),{stacked:true})});
+  }
+
+  // ---------- 3c. Obiettivi + versamenti ----------
+  if(state.goals.length){
+    const OB=add('Obiettivi','2E9E6A');
+    const oh=['Obiettivo','Traguardo','Messo da parte','Mancano','Completato','Entro'];
+    [28,13,15,13,12,14].forEach((w,c)=>OB.width(c,w));
+    oh.forEach((h,c)=>OB.set(c,0,h,XS.head));
+    const OSP=3;
+    for(let i=0;i<state.goals.length+OSP;i++){const g=state.goals[i],r=i+2,sv=g?goalSaved(g.id):'';
+      if(g)OB.set(0,i+1,g.name).set(1,i+1,g.target,XS.money).set(5,i+1,g.deadline?XL.serial(g.deadline+'-01'):'—',g.deadline?XS.ym:0);
+      OB.set(2,i+1,sv,XS.money,`IF(A${r}="","",SUMIFS('Versamenti obiettivi'!$C:$C,'Versamenti obiettivi'!$B:$B,$A${r}))`)
+        .set(3,i+1,g?Math.max(0,g.target-sv):'',XS.money,`IF(A${r}="","",MAX(0,B${r}-C${r}))`).set(4,i+1,g?(g.target?sv/g.target:0):'',XS.pct,`IF(A${r}="","",IF(N(B${r})=0,0,C${r}/B${r}))`)}
+    OB.tables.push({name:'TabObiettivi',ref:`A1:F${state.goals.length+OSP+1}`,columns:oh});
+    OB.freeze={r:1};OB.height(0,22);OB.print.titles='$1:$1';OB.cfRule(`E2:E${state.goals.length+OSP+1}`,XCF.bar(XP.teal,'<cfvo type="num" val="0"/><cfvo type="num" val="1"/>'));
+    OB.set(7,0,'«Messo da parte» somma il foglio «Versamenti obiettivi»: aggiungi lì un versamento (o un prelievo con il meno).',XS.muted);
+    names.push({name:'ElencoObiettivi',ref:`Obiettivi!$A$2:$A$${state.goals.length+OSP+1}`});
+    const VO=add('Versamenti obiettivi','2E9E6A');VO.height(0,22);VO.print={orient:'portrait',titles:'$1:$1'};
+    const vh=['Data','Obiettivo','Importo','Nota'];[12,28,13,34].forEach((w,c)=>VO.width(c,w));vh.forEach((h,c)=>VO.set(c,0,h,XS.head));
+    const gm=[...state.goalMoves].sort((a,b2)=>a.date.localeCompare(b2.date));
+    gm.forEach((mv,i)=>VO.set(0,i+1,XL.serial(mv.date),XS.date).set(1,i+1,state.goals.find(g=>g.id===mv.goal)?.name||'').set(2,i+1,mv.amount,XS.money).set(3,i+1,mv.note||''));
+    VO.tables.push({name:'TabVersamenti',ref:`A1:D${Math.max(2,gm.length+1)}`,columns:vh});VO.freeze={r:1};
+    dvNum(VO,`A2:A${gm.length+500}`,'date',DMIN,DMAX,'Scrivi una data valida.');dvList(VO,`B2:B${gm.length+500}`,'ElencoObiettivi');
+  }
+
+  // ---------- 4. Stipendi ----------
+  const ST=add('Stipendi',XP.violet);
+  const sh2=['Anno','Mese','Nome mese','Stipendio'];
+  [8,7,14,14].forEach((w,c)=>ST.width(c,w));
+  sh2.forEach((h,c)=>ST.set(c,0,h,XS.head));
+  const salRows=Object.entries(state.salary).sort(([a],[b])=>a.localeCompare(b));
+  const MCH=`CHOOSE(B$R,${MONTHS.map(m=>`"${m}"`).join(',')})`;
+  salRows.forEach(([k,v],i)=>{const[yy,mm]=k.split('-').map(Number);ST.set(0,i+1,yy,XS.int).set(1,i+1,mm,XS.int).set(2,i+1,MONTHS[mm-1],0,`IFERROR(${MCH.replace('$R',i+2)},"")`).set(3,i+1,v,XS.money)});
+  ST.tables.push({name:'TabStipendi',ref:`A1:D${Math.max(2,salRows.length+1)}`,columns:sh2});
+  ST.freeze={r:1};ST.height(0,22);ST.print={orient:'portrait',titles:'$1:$1'};ST.cfRule(`A2:D${salRows.length+600}`,XCF.zebraIf('$A2'));
+  ST.set(5,0,'Puoi aggiungere qui gli stipendi mancanti (Anno, Mese da 1 a 12, Stipendio): Riepilogo, Anni e fogli dei mesi li sommano da soli.',XS.muted);
+  dvNum(ST,`A2:A${salRows.length+600}`,'whole',1990,2100,'Scrivi l’anno con 4 cifre.');dvNum(ST,`B2:B${salRows.length+600}`,'whole',1,12,'Il mese va da 1 a 12.');
+
+  // ---------- 4b. Cedolini ----------
+  const CE=add('Cedolini','94A3B8');CE.height(0,22);CE.print={orient:'portrait',titles:'$1:$1'};
+  const ch=['Anno','Mese','File','Dimensione (KB)','Aggiunto il'];
+  [8,12,36,15,14].forEach((w,c)=>CE.width(c,w));
+  ch.forEach((h,c)=>CE.set(c,0,h,XS.head));
+  const pays=Object.entries(state.payslips).sort(([a],[b2])=>a.localeCompare(b2));
+  pays.forEach(([k,pp],i)=>{const[yy,mm]=k.split('-').map(Number);CE.set(0,i+1,yy,XS.int).set(1,i+1,MONTHS[mm-1]).set(2,i+1,pp.name)
+    .set(3,i+1,Math.max(1,Math.round((pp.size||0)/1024)),XS.int).set(4,i+1,pp.addedAt?new Date(pp.addedAt).toLocaleDateString('it-IT'):'')});
+  CE.tables.push({name:'TabCedolini',ref:`A1:E${Math.max(2,pays.length+1)}`,columns:ch});
+  CE.set(6,0,'I PDF dei cedolini sono nell\u2019app (Analisi → Anno) e nel backup completo.',XS.muted);
+
+  // ---------- 4c. Conti, spostamenti, chi deve a chi ----------
+  const DIR={they:'Mi deve',me:'Devo'};
+  let contiTot=null;   // cella con il totale sui conti (per Indice e Prossimi 30 giorni)
+  if(hasAcc){
+    const CO=add('Conti',XP.teal);CO.height(0,30);CO.print.titles='$1:$1';
+    const coh=['Conto','Icona','Saldo iniziale','Aperto il','Entrate','Spese','Spostamenti ricevuti','Spostamenti inviati','Prestiti e rimborsi','Saldo oggi'];
+    [22,7,14,12,14,14,15,15,15,15,3,30,16].forEach((w,c)=>CO.width(c,w));coh.forEach((h,c)=>CO.set(c,0,h,XS.head));
+    const accs=sortedAccs(),CSP=3,okD=(a,d)=>d>=a.since&&d<=today;
+    const DBc=c=>`Debiti!$${c}:$${c}`, SPc=c=>`Spostamenti!$${c}:$${c}`, upTo=(col,rr)=>`${col},">="&$D${rr},${col},"<="&TODAY()`;
+    accs.concat(Array(CSP).fill(null)).forEach((a,i)=>{const r=i+1,rr=r+1;
+      let inc='',exp='',tin='',tout='',dbt='',bal='';
+      if(a){inc=sum(state.incomes.filter(e=>e.acc===a.id&&okD(a,e.date)).map(e=>e.amount));exp=sum(state.expenses.filter(e=>e.acc===a.id&&okD(a,e.date)).map(e=>e.amount));
+        tin=sum(state.transfers.filter(t=>t.to===a.id&&okD(a,t.date)).map(t=>t.amount));tout=sum(state.transfers.filter(t=>t.from===a.id&&okD(a,t.date)).map(t=>t.amount));
+        dbt=sum(state.debts.map(d=>(d.acc===a.id&&okD(a,d.date)?(d.dir==='me'?d.amount:-d.amount):0)+(d.settled&&d.settleAcc===a.id&&okD(a,d.settled)?(d.dir==='me'?-d.amount:d.amount):0)));
+        bal=today<a.since?0:a.initial+inc-exp+tin-tout+dbt;
+        CO.set(0,r,a.name).set(1,r,a.icon||'').set(2,r,a.initial,XS.money).set(3,r,XL.serial(a.since),XS.date)}
+      const g=f=>`IF($A${rr}="","",${f})`;
+      CO.set(4,r,inc,XS.money,g(`SUMIFS(${MVc('H')},${MVc('K')},$A${rr},${EN},${upTo(MVc('A'),rr)})`));
+      CO.set(5,r,exp,XS.money,g(`SUMIFS(${MVc('H')},${MVc('K')},$A${rr},${SP},${upTo(MVc('A'),rr)})`));
+      CO.set(6,r,tin,XS.money,g(`SUMIFS(${SPc('D')},${SPc('C')},$A${rr},${upTo(SPc('A'),rr)})`));
+      CO.set(7,r,tout,XS.money,g(`SUMIFS(${SPc('D')},${SPc('B')},$A${rr},${upTo(SPc('A'),rr)})`));
+      CO.set(8,r,dbt,XS.money,g(`SUMIFS(${DBc('D')},${DBc('F')},$A${rr},${DBc('C')},"Devo",${upTo(DBc('A'),rr)})-SUMIFS(${DBc('D')},${DBc('F')},$A${rr},${DBc('C')},"Mi deve",${upTo(DBc('A'),rr)})`
+        +`-SUMIFS(${DBc('D')},${DBc('H')},$A${rr},${DBc('C')},"Devo",${upTo(DBc('G'),rr)})+SUMIFS(${DBc('D')},${DBc('H')},$A${rr},${DBc('C')},"Mi deve",${upTo(DBc('G'),rr)})`));
+      CO.set(9,r,bal,XS.moneyT,g(`IF(TODAY()<$D${rr},0,N(C${rr})+E${rr}-F${rr}+G${rr}-H${rr}+I${rr})`));
+    });
+    const cEnd=accs.length+CSP+1;
+    CO.tables.push({name:'TabConti',ref:`A1:J${cEnd}`,columns:coh});CO.freeze={r:1};
+    const tot=sum(accs.map(a=>today<a.since?0:accBalance(a)));
+    CO.set(11,0,'Totale sui conti oggi',XS.kpiL).set(12,0,tot,XS.kpiV,`SUM(J2:J${cEnd})`);contiTot={ref:'Conti!$M$1',v:tot};
+    ['Il saldo di ogni conto = saldo iniziale + entrate − spese (foglio Movimenti, colonna Conto)','+ spostamenti ricevuti − inviati (foglio Spostamenti) ± prestiti e rimborsi (foglio Debiti),',
+     'contando solo i movimenti dalla data di apertura fino a oggi. Il nome del conto deve essere scritto uguale negli altri fogli.'].forEach((t,i)=>CO.set(11,2+i,t,XS.muted));
+    names.push({name:'ElencoConti',ref:`Conti!$A$2:$A$${cEnd}`});
+    dvList(MV,`K2:K${LV}`,'ElencoConti',{warn:true});
+    dvNum(CO,`D2:D${cEnd+50}`,'date',DMIN,DMAX,'Scrivi una data valida.');
+    if(accs.length>1)CO.charts.push({from:[11,7],to:[19,24],xml:XC.bar('Saldo di ogni conto oggi',{ref:`Conti!$A$2:$A$${accs.length+1}`,cache:accs.map(a=>a.name)},
+      [{name:'Saldo oggi',ref:`Conti!$J$2:$J$${accs.length+1}`,cache:accs.map(a=>today<a.since?0:accBalance(a)),color:XP.teal}],{labels:true,legend:false})});
+    const SPO=add('Spostamenti',XP.teal);SPO.height(0,22);SPO.print.titles='$1:$1';
+    const sph=['Data','Da conto','A conto','Importo','Nota'];[12,22,22,13,34].forEach((w,c)=>SPO.width(c,w));sph.forEach((h,c)=>SPO.set(c,0,h,XS.head));
+    const trs=[...state.transfers].sort((a,b2)=>a.date.localeCompare(b2.date));
+    trs.forEach((t,i)=>SPO.set(0,i+1,XL.serial(t.date),XS.date).set(1,i+1,accName(t.from)).set(2,i+1,accName(t.to)).set(3,i+1,t.amount,XS.money).set(4,i+1,t.note||''));
+    SPO.tables.push({name:'TabSpostamenti',ref:`A1:E${Math.max(2,trs.length+1)}`,columns:sph});SPO.freeze={r:1};
+    SPO.set(6,0,'Soldi spostati da un tuo conto a un altro (es. prelievo dal conto ai contanti): non sono spese né entrate.',XS.muted);
+    dvNum(SPO,`A2:A${trs.length+500}`,'date',DMIN,DMAX,'Scrivi una data valida.');dvList(SPO,`B2:C${trs.length+500}`,'ElencoConti');
+    dvNum(SPO,`D2:D${trs.length+500}`,'decimal',0,1e9,'L’importo spostato è maggiore di zero.');
+  }
+  if(hasDebts){
+    const DB=add('Debiti',XP.coral);DB.height(0,22);DB.print.titles='$1:$1';
+    const dh=['Data','Persona','Chi deve','Importo','Nota','Conto','Saldato il','Conto del rimborso','Ancora aperto'];
+    [12,18,10,13,30,18,12,18,13,3,18,13,13,15].forEach((w,c)=>DB.width(c,w));dh.forEach((h,c)=>DB.set(c,0,h,XS.head));
+    const ds=[...state.debts].sort((a,b2)=>a.date.localeCompare(b2.date));
+    ds.forEach((d,i)=>{const r=i+1,rr=r+1;DB.set(0,r,XL.serial(d.date),XS.date).set(1,r,d.person).set(2,r,DIR[d.dir]).set(3,r,d.amount,XS.money).set(4,r,d.note||'').set(5,r,accName(d.acc));
+      if(d.settled)DB.set(6,r,XL.serial(d.settled),XS.date);DB.set(7,r,accName(d.settleAcc)).set(8,r,d.settled?'No':'Sì',0,`IF(B${rr}="","",IF(G${rr}="","Sì","No"))`)});
+    DB.tables.push({name:'TabDebiti',ref:`A1:I${Math.max(2,ds.length+1)}`,columns:dh});DB.freeze={r:1};
+    // riepilogo per persona (solo le voci ancora aperte), come «Chi deve a chi» nell'app
+    ['Persona','Ti deve','Devi','Saldo (+ ti deve)'].forEach((h,c)=>DB.set(10+c,0,h,XS.head));
+    const people=[...new Map(ds.map(d=>[d.person.toLowerCase(),d.person])).values()].sort((a,b2)=>a.localeCompare(b2,'it')),PSP=3;
+    people.concat(Array(PSP).fill('')).forEach((p,i)=>{const r=i+1,rr=r+1,op=ds.filter(d=>!d.settled&&d.person.toLowerCase()===p.toLowerCase());
+      const they=p?sum(op.filter(d=>d.dir==='they').map(d=>d.amount)):'',me=p?sum(op.filter(d=>d.dir==='me').map(d=>d.amount)):'';
+      if(p)DB.set(10,r,p);
+      DB.set(11,r,they,XS.money,`IF($K${rr}="","",SUMIFS($D:$D,$B:$B,$K${rr},$C:$C,"Mi deve",$G:$G,""))`).set(12,r,me,XS.money,`IF($K${rr}="","",SUMIFS($D:$D,$B:$B,$K${rr},$C:$C,"Devo",$G:$G,""))`)
+        .set(13,r,p?they-me:'',XS.moneyT,`IF($K${rr}="","",L${rr}-M${rr})`)});
+    const pe=people.length+PSP+1;
+    DB.set(10,pe,'Totale',XS.labelT);['L','M','N'].forEach((L2,i)=>DB.set(11+i,pe,sum(DB.rows.slice(1,pe).map(r=>r?.[11+i]?.v)),XS.moneyT,`SUM(${L2}2:${L2}${pe})`));
+    DB.set(10,pe+2,'«Mi deve»: hai prestato tu (o hai pagato anche la sua parte). «Devo»: ti hanno prestato. Quando vi saldate scrivi la data in «Saldato il».',XS.muted);
+    DB.set(10,pe+3,'Per una persona nuova scrivi il nome in una riga vuota di questo riepilogo.',XS.muted);
+    dvNum(DB,`A2:A${ds.length+500}`,'date',DMIN,DMAX,'Scrivi una data valida.');dvNum(DB,`G2:G${ds.length+500}`,'date',DMIN,DMAX,'Scrivi una data valida.');
+    dvList(DB,`C2:C${ds.length+500}`,'"Mi deve,Devo"');
+    if(hasAcc)dvList(DB,`F2:F${ds.length+500} H2:H${ds.length+500}`,'ElencoConti',{warn:true});
+  }
+
+  // ---------- 4d. Mutui e prestiti: riepilogo + un piano rata per rata calcolato con formule dai parametri ----------
+  const loanTot={res:0,cells:[]};
+  if(state.loans.length){
+    const LS=add('Mutui e prestiti',XP.violet);LS.height(3,30);LS.print.titles='$4:$4';
+    const lh=['Nome','Capitale','TAN iniziale %','Rate','Prima rata','Rata attuale','Rate pagate','Debito residuo oggi','Interessi totali','Interessi pagati','Ultima rata','Piano'];
+    [24,14,12,8,12,14,12,17,15,15,12,22].forEach((w,c)=>LS.width(c,w));
+    LS.set(0,0,'Mutui e prestiti',XS.title);
+    LS.set(0,1,'Ogni mutuo ha un foglio «Piano …» con i parametri (celle gialle) e il piano rata per rata calcolato con formule: cambia capitale, tasso, durata o un versamento e tutto si aggiorna.',XS.muted);
+    lh.forEach((h,c)=>LS.set(c,3,h,XS.head));
+    state.loans.forEach((L,li)=>{
+      const I=loanInfo(L), N=Math.min(720,Math.max(L.n,I.rows.length)+120), rows=xlLoanRows(L,N);
+      const PL=add('Piano '+L.name,XP.violet), q=XL.q(PL.name), F0=11, FL=10+N;   // righe Excel del piano
+      [15,12,10,24,13,15,14,10,16,10,14,15,10,13].forEach((w,c)=>PL.width(c,w));
+      PL.set(0,0,`Piano · ${L.name}`,XS.title);
+      PL.set(0,1,'Celle gialle = dati del contratto: se le cambi, il piano si ricalcola.',XS.muted);
+      PL.set(0,7,'Colonne G-I: versamenti extra',XS.muted).set(0,8,'e debito della banca · C: nuovo tasso',XS.muted);
+      [['Capitale',+L.P,XS.inMoney],['TAN %',+L.tan,XS.inTan],['Numero di rate',+L.n,XS.inNum],['Prima rata',XL.serial(L.start),XS.inDate],['Spese per rata',+L.fee||0,XS.inMoney]]
+        .forEach(([l,v,s],i)=>PL.set(0,2+i,l,XS.kpiL).set(1,2+i,v,s));
+      dvNum(PL,'B3','decimal',0.01,1e9,'Il capitale è maggiore di zero.');dvNum(PL,'B4','decimal',0,30,'Il TAN va da 0 a 30 (per cento).');dvNum(PL,'B5','whole',1,600,'Da 1 a 600 rate.');
+      dvNum(PL,'B6','date',DMIN,DMAX,'Scrivi la data della prima rata.');dvNum(PL,'B7','decimal',0,1000,'Spese tra 0 e 1000 €.');
+      const act=rows.filter(r=>r.act), paid=act.filter(r=>r.date<=today).length, sumF=(arr,f)=>sum(arr.map(r=>r[f]));
+      const kpi=[['Rata iniziale',act[0]?.D??0,XS.kpiV,`N(D${F0})`],['Rate pagate (fino a oggi)',paid,XS.intT,`COUNTIF(B${F0}:B${FL},"<="&TODAY())`],
+        ['Debito residuo oggi',paid?act[paid-1].L:+L.P,XS.kpiV,`IF(E4=0,B3,INDEX(L${F0}:L${FL},E4))`],['Interessi totali',sumF(act,'E'),XS.kpiV,`SUM(E${F0}:E${FL})`],
+        ['Interessi pagati',sumF(act.slice(0,paid),'E'),XS.kpiV,`SUMIFS(E${F0}:E${FL},B${F0}:B${FL},"<="&TODAY())`],['Ultima rata',act.length?XL.serial(act[act.length-1].date):'',XS.date,`MAX(B${F0}:B${FL})`],
+        ['Totale da pagare',sumF(act,'K')+sum(rows.map(r=>+r.G||0)),XS.kpiV,`SUM(K${F0}:K${FL})+SUM(G${F0}:G${FL})`]];
+      kpi.forEach(([l,v,s,f],i)=>PL.set(3,2+i,l,XS.kpiL).set(4,2+i,v,s,f));
+      const hd=['N.','Data','TAN %','Rata','Interessi','Quota capitale','Versamento extra','Modo','Debito secondo la banca','Spese','Totale pagato','Debito residuo','Rate totali','Rata di base'];
+      hd.forEach((h,c)=>PL.set(c,9,h,XS.head));
+      rows.forEach((x,j)=>{const k=j+1,r=9+k,rr=r+1,p=rr-1,first=k===1;
+        const Lp=first?'$B$3':`L${p}`, act=first?'$B$3>0.005':`N(L${p})>0.005`, g=f=>`IF(${act},${f},"")`;
+        PL.set(0,r,x.act?k:'',XS.int,g(k));
+        PL.set(1,r,x.act?XL.serial(x.date):'',XS.date,g(`EDATE($B$6,${k-1})`));
+        const tasEv=(L.ev||[]).some(e=>e.t==='tasso'&&e.k===k);
+        PL.set(2,r,x.C,tasEv?XS.inTan:XS.tan,tasEv?undefined:first?'$B$4':`C${p}`);
+        PL.set(12,r,x.M,XS.int,first?'$B$5':`IF(AND(N(G${p})>0,H${p}="durata",N(L${p})>0),IFERROR(${k-1}+ROUNDUP(NPER(C${p}/1200,-N${p},L${p})-1E-9,0),M${p}),M${p})`);
+        PL.set(13,r,x.act?x.R:'',XS.money,g(first?`ROUND(PMT(C${rr}/1200,MAX(1,M${rr}),-$B$3),2)`
+          :`IF(OR(C${rr}<>C${p},AND(N(G${p})>0,H${p}<>"durata"),I${p}<>""),ROUND(PMT(C${rr}/1200,MAX(1,M${rr}-${k}+1),-L${p}),2),N${p})`));
+        PL.set(4,r,x.act?x.E:'',XS.money,g(`ROUND(${Lp}*C${rr}/1200,2)`));
+        PL.set(5,r,x.act?x.F:'',XS.money,g(`IF(OR(N${rr}-E${rr}>=${Lp},${k}>=M${rr}),${Lp},N${rr}-E${rr})`));
+        PL.set(3,r,x.act?x.D:'',XS.money,g(`E${rr}+F${rr}`));
+        if(x.G!=='')PL.set(6,r,x.G,XS.inMoney);if(x.H)PL.set(7,r,x.H,XS.inNum);if(x.I!=='')PL.set(8,r,x.I,XS.inMoney);
+        PL.set(9,r,x.act?x.J:'',XS.money,g('$B$7'));
+        PL.set(10,r,x.act?x.K:'',XS.money,g(`D${rr}+J${rr}`));
+        PL.set(11,r,x.act?x.L:'',XS.moneyT,g(`IF(I${rr}<>"",I${rr},MAX(0,ROUND(${Lp}-F${rr}-MIN(N(G${rr}),${Lp}-F${rr}),2)))`));
+      });
+      PL.set(0,FL,!rows[N-1].act?'':'⚠ Il piano continua oltre le righe preparate: copia l’ultima riga più in basso.',XS.warn,`IF(N(L${FL})>0.005,"⚠ Il piano continua oltre le righe preparate: copia l’ultima riga più in basso.","")`);
+      dvList(PL,`H${F0}:H${FL}`,'"rata,durata"',{title:'Dopo il versamento',msg:'rata = stessa fine, rata più bassa · durata = stessa rata, finisci prima'});
+      dvNum(PL,`G${F0}:G${FL}`,'decimal',0,1e9,'Il versamento è un importo positivo.');
+      PL.cfRule(`L${F0}:L${FL}`,XCF.bar('B8A9FF','<cfvo type="num" val="0"/><cfvo type="max"/>'));
+      PL.cfRule(`A${F0}:N${FL}`,XCF.zebraIf('$A'+F0));
+      PL.freeze={r:10};PL.height(9,30);PL.print.titles='$10:$10';
+      // il grafico copre le rate del piano (se allunghi la durata, allarga l'intervallo del grafico)
+      const CL=Math.min(FL,10+Math.max(+L.n,act.length)), cRows=rows.slice(0,CL-10);
+      PL.charts.push({from:[6,2],to:[14,9],xml:XC.line('Debito residuo',{ref:`${q}!$A$${F0}:$A$${CL}`,cache:cRows.map(x=>x.act?String(x.k):'')},[{name:'Debito residuo',ref:`${q}!$L$${F0}:$L$${CL}`,cache:cRows.map(x=>x.act?x.L:NaN),color:XP.violet}])});
+      const r=4+li,rr=r+1;
+      LS.set(0,r,L.name,XS.link).set(1,r,+L.P,XS.money,`${q}!B3`).set(2,r,+L.tan,XS.tan,`${q}!B4`).set(3,r,+L.n,XS.int,`${q}!B5`).set(4,r,XL.serial(L.start),XS.date,`${q}!B6`)
+        .set(5,r,(act.find(x=>x.date>today)||act[act.length-1]||{D:0}).D,XS.money,`IFERROR(INDEX(${q}!D${F0}:D${FL},MIN(${q}!E4+1,COUNT(${q}!D${F0}:D${FL}))),0)`)
+        .set(6,r,paid,XS.int,`${q}!E4`).set(7,r,PL.rows[4][4].v,XS.moneyT,`${q}!E5`).set(8,r,PL.rows[5][4].v,XS.money,`${q}!E6`).set(9,r,PL.rows[6][4].v,XS.money,`${q}!E7`)
+        .set(10,r,PL.rows[7][4].v,XS.date,`${q}!E8`).set(11,r,PL.name,XS.link);
+      LS.links.push({ref:XL.ref(0,r),loc:`${q}!A1`,text:L.name},{ref:XL.ref(11,r),loc:`${q}!A1`,text:PL.name});
+      loanTot.res+=PL.rows[4][4].v;
+    });
+    const lt=4+state.loans.length;
+    LS.set(0,lt,'Totale',XS.labelT).set(7,lt,loanTot.res,XS.moneyT,`SUM(H5:H${lt})`);
+    for(const c of[1,2,3,4,5,6,8,9,10,11])LS.set(c,lt,'',XS.labelT);
+    loanTot.ref=`'Mutui e prestiti'!$H$${lt+1}`;
+    LS.freeze={r:4};
+  }
+
+  // ---------- 4e. Prossimi 30 giorni (fotografia del giorno dell'esportazione) ----------
+  let N30=null;try{N30=next30(30)}catch(err){logError(err,'excel prossimi 30')}
+  if(N30){
+    const P3=add('Prossimi 30 giorni',XP.indigo);P3.height(3,22);P3.print.titles='$4:$4';
+    [12,34,10,16,13,16,3,26,15].forEach((w,c)=>P3.width(c,w));
+    P3.set(0,0,'Prossimi 30 giorni',XS.title);
+    P3.set(0,1,`Previsione fatta dall’app il ${itDate(today)}: ricorrenti, spese e entrate in programma, spese fisse, rate e stipendi già inseriti. Puoi cambiare gli importi o aggiungere righe.${contiTot?' Il saldo parte dal totale di oggi nel foglio Conti.':''}`,XS.muted);
+    const KIND={rec:'Ricorrente',planned:'In programma',inc:'Entrata in programma',fixed:'Spesa fissa',loan:'Rata',sal:'Stipendio'};
+    const ph=['Data','Descrizione','Tipo','Voce','Importo',...(contiTot?['Saldo previsto']:[])];
+    ph.forEach((h,c)=>P3.set(c,3,h,XS.head));
+    let bal=contiTot?contiTot.v:0;
+    N30.items.forEach((x,i)=>{const r=4+i,rr=r+1;bal+=x.out?-x.amount:x.amount;
+      P3.set(0,r,XL.serial(x.date),XS.date).set(1,r,x.title).set(2,r,x.out?'Uscita':'Entrata').set(3,r,KIND[x.kind]||'').set(4,r,x.amount,x.out?XS.money:XS.moneyG);
+      if(contiTot)P3.set(5,r,bal,XS.money,`${i?`F${rr-1}`:contiTot.ref}+IF(C${rr}="Entrata",E${rr},-E${rr})`)});
+    const pEnd=Math.max(5,4+N30.items.length);
+    P3.tables.push({name:'TabProssimi',ref:`A4:${contiTot?'F':'E'}${pEnd}`,columns:ph});
+    P3.set(7,3,'Riepilogo',XS.head).set(8,3,'',XS.head);
+    P3.set(7,4,'Uscite previste',XS.kpiL).set(8,4,N30.out,XS.kpiV,`SUMIFS(E5:E${pEnd+200},C5:C${pEnd+200},"Uscita")`);
+    P3.set(7,5,'Entrate previste',XS.kpiL).set(8,5,N30.inc,XS.kpiV,`SUMIFS(E5:E${pEnd+200},C5:C${pEnd+200},"Entrata")`);
+    if(contiTot){P3.set(7,6,'Saldo di partenza',XS.kpiL).set(8,6,contiTot.v,XS.kpiV,contiTot.ref);
+      P3.set(7,7,'Punto più basso',XS.kpiL).set(8,7,N30.items.length?Math.min(contiTot.v,...P3.rows.slice(4,4+N30.items.length).map(r=>r[5].v)):contiTot.v,XS.kpiV,`MIN(I7,F5:F${pEnd})`)}
+    if(!N30.items.length)P3.set(0,4,'Nessuna voce prevista nei prossimi 30 giorni.',XS.muted);
+    dvList(P3,`C5:C${pEnd+200}`,'"Uscita,Entrata"');
+    P3.freeze={r:4};
+  }
+
+  // ---------- 5. Un foglio per ogni mese: totali e categorie da Movimenti, elenco letto da Movimenti ----------
+  const monthKeys=[...new Set([...moves.map(e=>keyOf(e.date)),...Object.keys(state.salary)])].sort().reverse();
+  const firstRow=new Map();moves.forEach((e,i)=>{const k=keyOf(e.date);if(!firstRow.has(k))firstRow.set(k,i+2)});
+  let mDone=0;const XSP=10;   // righe libere per i movimenti che aggiungerai in quel mese
+  for(const k of monthKeys){
+    if(++mDone%8===0){onProgress?.(mDone/monthKeys.length);await new Promise(r=>setTimeout(r,0))}
+    const[yy,mm]=k.split('-').map(Number);
+    const S=add(`${MS[mm-1]} ${yy}`,yy%2?'A3ADD6':'C7CEEA');   // schede dei mesi: un tono per anno, così gli anni si distinguono
+    const mi=monthKeys.indexOf(k),prevK=monthKeys[mi+1],nextK=monthKeys[mi-1],mName=kk=>`${MS[+kk.slice(5)-1]} ${kk.slice(0,4)}`;
+    if(prevK)S.link(0,1,'‹ '+mName(prevK),`${XL.q(mName(prevK))}!A1`);
+    if(nextK)S.link(3,1,mName(nextK)+' ›',`${XL.q(mName(nextK))}!A1`);
+    [12,8,10,26,34,13,3,26,13,11,13,12,13].forEach((w,c)=>S.width(c,w));
+    const list=moves.filter(e=>keyOf(e.date)===k), n=list.length, first=11, rowsN=n+XSP, lastR=first+rowsN-1;
+    const s1=sal(k), inc=sum(list.filter(e=>e.t==='Entrata').map(e=>e.amount)), sp=sum(list.filter(e=>e.t==='Spesa').map(e=>e.amount));
+    S.set(0,0,`${MONTHS[mm-1]} ${yy}`,XS.title);
+    const kp=[['Stipendio',s1,`SUMIFS(${STc('D')},${STc('A')},${yy},${STc('B')},${mm})`,XS.kpiV],['Altre entrate',inc,sumMv(EN,inMonth(yy,mm)),XS.kpiV],
+      ['Spese',sp,sumMv(SP,inMonth(yy,mm)),XS.kpiV],['Saldo',s1+inc-sp,'B3+B4-B5',XS.kpiV],
+      ['% risparmio',s1+inc>0?(s1+inc-sp)/(s1+inc):'','IF(B3+B4>0,B6/(B3+B4),"")',XS.pct]];
+    kp.forEach(([l,v,f,s],i)=>S.set(0,2+i,l,XS.kpiL).set(1,2+i,v,s,f));
+    S.merges.push('B3:C3','B4:C4','B5:C5','B6:C6','B7:C7');
+    S.cfRule('B6',XCF.neg);
+    // dove sono le righe del mese in Movimenti (che è in ordine di data): prima riga e quante sono
+    S.set(4,2,'Movimenti del mese',XS.kpiL).set(5,2,n,XS.int,`COUNTIFS(${inMonth(yy,mm)})`);
+    S.set(4,3,'Da riga di Movimenti',XS.kpiL).set(5,3,firstRow.get(k)||(moves.filter(e=>keyOf(e.date)<k).length+2),XS.int,`COUNTIF(${MVc('A')},"<"&DATE(${yy},${mm},1))+2`);
+    S.set(4,4,'Elenco',XS.kpiL).set(5,4,'OK',0,`IF(Movimenti!$O$2=0,"OK","⚠ Ordina Movimenti per Data")`);
+    S.cfRule('F5','<cfRule type="cellIs" dxfId="1" priority="PRIO" operator="notEqual"><formula>"OK"</formula></cfRule>');
+    S.set(4,5,'L’elenco qui sotto è letto dal foglio Movimenti: cambia o aggiungi lì.',XS.muted);
+    ['Data','Giorno','Tipo','Categoria','Nota','Importo'].forEach((h,c)=>S.set(c,9,h,XS.head));
+    const ix=(col,i)=>`INDEX(${MVc(col)},$F$4+${i})`, gate=i=>`OR($F$5<>"OK",${i+1}>$F$3)`;
+    const WD=`CHOOSE(WEEKDAY(A$R),${WDAY.map(w=>`"${w}"`).join(',')})`;
+    for(let i=0;i<rowsN;i++){
+      const r=first-1+i, rr=r+1, e=list[i];
+      S.set(0,r,e?XL.serial(e.date):'',XS.date,`IF(${gate(i)},"",${ix('A',i)})`)
+       .set(1,r,e?WDAY[new Date(e.date+'T12:00:00').getDay()]:'',0,`IF(A${rr}="","",${WD.replace('$R',rr)})`)
+       .set(2,r,e?e.t:'',0,`IF(A${rr}="","",${ix('D',i)}&"")`).set(3,r,e?e.category:'',0,`IF(A${rr}="","",${ix('E',i)}&"")`)
+       .set(4,r,e?(e.rec?'↻ ':'')+(e.receipt?'📎 ':'')+e.note:'',0,`IF(A${rr}="","",IF(${ix('G',i)}="Sì","↻ ","")&IF(${ix('I',i)}="Sì","📎 ","")&${ix('F',i)})`)
+       .set(5,r,e?e.amount:'',e&&e.t==='Entrata'?XS.moneyG:XS.money,`IF(A${rr}="","",${ix('H',i)})`);
+    }
+    S.set(0,lastR,'',XS.muted,`IF(F3>${rowsN},"… altri "&(F3-${rowsN})&" movimenti: vedi il foglio Movimenti","")`);
+    S.autoFilter=`A10:F${lastR}`;S.cfRule(`A11:F${lastR}`,XCF.zebraIf('$A11'));
+    if(!n)S.set(4,6,'Nessun movimento registrato in questo mese.',XS.muted);
+    // riepilogo per categoria (da Movimenti) + grafico
+    const cm=Object.create(null);list.filter(e=>e.t==='Spesa').forEach(e=>cm[e.category]=(cm[e.category]||0)+e.amount);
+    const ce=Object.entries(cm).sort((a,b)=>b[1]-a[1]);
+    ['Categoria','Speso','% del mese','Budget','Stato'].forEach((h,c)=>S.set(7+c,9,h,XS.head));
+    const bS=`SUMIFS(Budget!$B$${bFirst}:$B$${bLast},Budget!$A$${bFirst}:$A$${bLast},H$R)`;
+    ce.forEach(([cat,v],i)=>{
+      const r=10+i, rr=r+1, b=state.budgets[cat];
+      S.set(7,r,cat).set(8,r,v,XS.money,sumMv(SP,`${MVc('E')},H${rr}`,inMonth(yy,mm)))
+       .set(9,r,sp>0?v/sp:'',XS.pct,`IF($B$5>0,I${rr}/$B$5,"")`);
+      S.set(10,r,b||'',XS.money,`IF(${bS.replace('$R',rr)}>0,${bS.replace('$R',rr)},"")`);
+      S.set(11,r,b?(v>b?'Superato':v>=.8*b?'Attenzione':'OK'):'',0,`IF(N(K${rr})=0,"",IF(I${rr}>K${rr},"Superato",IF(I${rr}>=0.8*K${rr},"Attenzione","OK")))`);
+      S.set(12,r,isSub(cat)?'sotto-limite':'',XS.muted,`IFERROR(IF(LEFT(INDEX(Budget!$G$${bFirst}:$G$${bLast},MATCH(H${rr},Budget!$A$${bFirst}:$A$${bLast},0)),5)="Sotto","sotto-limite",""),"")`);
+    });
+    const oc=10+ce.length;
+    S.set(7,oc,'Altre categorie',XS.muted).set(8,oc,0,XS.money,`ROUND($B$5-SUM(I11:I${oc}),2)`).set(9,oc,sp>0?0:'',XS.pct,`IF($B$5>0,I${oc+1}/$B$5,"")`);
+    if(ce.length){
+      S.cfRule(`L11:L${oc}`,XCF.text('Superato',1));S.cfRule(`L11:L${oc}`,XCF.text('Attenzione',4));S.cfRule(`L11:L${oc}`,XCF.text('OK',3));
+      S.cfRule(`J11:J${oc}`,XCF.bar(XP.coral));
+      const q=XL.q(S.name);
+      // barre orizzontali dalla categoria più cara, ognuna col colore della categoria nell'app
+      S.charts.push({from:[7,13+ce.length],to:[13,17+ce.length+Math.max(12,Math.round(ce.length*1.25))],xml:XC.bar(`Spese di ${MONTHS[mm-1].toLowerCase()} per categoria`,
+        {ref:`${q}!$H$11:$H$${10+ce.length}`,cache:ce.map(x=>x[0])},[{name:'Speso',ref:`${q}!$I$11:$I$${10+ce.length}`,cache:ce.map(x=>x[1]),color:XP.coral}],{dir:'bar',labels:true,pts:ce.map(x=>xlCatColor(x[0])),legend:false})});
+    }
+    S.freeze={r:10};S.height(9,22);S.print.titles='$10:$10';
+  }
+
+  // ---------- Indice: totali calcolati, come si usa, elenco dei fogli e griglia dei mesi ----------
+  // celle unite con lo stesso stile su tutte le celle (così bordi e sfondo si vedono su tutta la larghezza)
+  const box=(sh,c1,c2,r,v,s,f)=>{sh.set(c1,r,v,s,f);for(let c=c1+1;c<=c2;c++)sh.set(c,r,'',s);if(c2>c1)sh.merges.push(`${XL.ref(c1,r)}:${XL.ref(c2,r)}`);return sh};
+  const band=(sh,c1,c2,r,text,f)=>{sh.set(c1,r,text,XS.section,f);for(let c=c1+1;c<=c2;c++)sh.set(c,r,'',XS.section);sh.height(r,24)};
+  IX.width(0,34);for(let c=1;c<=12;c++)IX.width(c,8.5);
+  IX.set(0,0,'Budget Flow — i tuoi dati',XS.title);IX.height(0,30);
+  IX.set(0,1,`Creato il ${new Date().toLocaleDateString('it-IT')} con Budget Flow ${APP_VERSION}. Clicca il nome di un foglio per aprirlo; in ogni foglio «← Indice» riporta qui.`,XS.muted);
+  band(IX,0,12,3,'In breve');
+  const dates=moves.map(e=>e.date), allE=sum(state.expenses.map(e=>e.amount)), allI=sum(state.incomes.map(e=>e.amount))+sum(Object.values(state.salary));
+  const kpis=[['Primo movimento',dates.length?XL.serial(dates[0]):'',XS.dateK,`IF(COUNT(${MVc('A')})=0,"",MIN(${MVc('A')}))`],
+    ['Ultimo movimento',dates.length?XL.serial(dates[dates.length-1]):'',XS.dateK,`IF(COUNT(${MVc('A')})=0,"",MAX(${MVc('A')}))`],
+    ['Spese registrate',state.expenses.length,XS.intK,`COUNTIF(${MVc('D')},"Spesa")`],['Entrate registrate',state.incomes.length,XS.intK,`COUNTIF(${MVc('D')},"Entrata")`],
+    ['Totale spese',allE,XS.moneyK,`SUMIFS(${MVc('H')},${SP})`],['Totale entrate (stipendi compresi)',allI,XS.moneyK,`SUMIFS(${MVc('H')},${EN})+SUM(${STc('D')})`],
+    ['Risparmio complessivo',allI-allE,XS.moneyK,'B10-B9']];
+  if(contiTot)kpis.push(['Totale sui conti oggi',contiTot.v,XS.moneyK,contiTot.ref]);
+  if(loanTot.ref)kpis.push(['Debito residuo di mutui e prestiti',loanTot.res,XS.moneyK,loanTot.ref]);
+  kpis.forEach(([l,v,s,f],i)=>{IX.set(0,4+i,l,XS.kpiL);box(IX,1,3,4+i,v,s,f)});
+  IX.cfRule('B11',XCF.neg);
+  let ir=5+kpis.length;
+  band(IX,0,12,ir,'Come si usa');ir++;
+  [['Anno e mese','si scelgono nelle celle gialle della Dashboard (primo foglio): Riepilogo, Categorie, Gruppi e Budget seguono'],
+   ['Dove scrivi','Movimenti, Stipendi, Budget (colonne B e H), Ricorrenti, Conti, Spostamenti, Debiti, Versamenti obiettivi, celle gialle dei Piani'],
+   ['Tutto il resto','è calcolato con formule: se cambi o aggiungi un dato, totali, fogli dei mesi e grafici si aggiornano'],
+   ['Menu a tendina','Tipo, Categoria, Conto, Gruppo: l’elenco delle categorie è nel foglio Budget']].forEach(([a,b2])=>{IX.set(0,ir,a,XS.kpiL);box(IX,1,12,ir,b2,XS.muted);ir++});
+  ir++;band(IX,0,12,ir,'Fogli');ir++;
+  IX.set(0,ir,'Foglio',XS.headL);box(IX,1,12,ir,'Cosa contiene',XS.headL);IX.height(ir,22);ir++;
+  const DESC={Dashboard:'Il quadro a colpo d’occhio: scegli anno e mese; tessere del mese e dell’anno, categorie principali, budget del mese e 4 grafici',
+    Riepilogo:'I 12 mesi dell\u2019anno scelto con entrate, spese, saldo e 3 grafici',
+    Anni:'Confronto anno per anno con grafico',Categorie:'Spese di ogni categoria mese per mese, mappa di colore e grafico',
+    Budget:'Elenco delle categorie, budget mensili, gruppi, speso nel mese scelto e negli ultimi 12 mesi',Movimenti:'Tutte le spese ed entrate (la fonte dei riepiloghi), con filtri e menu a tendina',
+    Ricorrenti:'Mutuo, affitto, abbonamenti e altre spese automatiche, con stato e costo annuo',Gruppi:'Spese dei gruppi mese per mese, con grafico',Obiettivi:'Traguardi e quanto hai messo da parte',
+    'Versamenti obiettivi':'Soldi messi da parte (o ripresi) per ogni obiettivo',Stipendi:'Lo stipendio di ogni mese',Cedolini:'Elenco dei cedolini PDF allegati',
+    Conti:'Saldo di ogni conto calcolato da movimenti, spostamenti e prestiti',Spostamenti:'Soldi spostati tra i tuoi conti',Debiti:'Chi deve a chi: prestiti e spese divise',
+    'Mutui e prestiti':'Riepilogo dei mutui: rata, debito residuo, interessi','Prossimi 30 giorni':'Uscite ed entrate previste e saldo giorno per giorno'};
+  const monthSheets=new Set(monthKeys.map(k=>`${MS[+k.slice(5)-1]} ${k.slice(0,4)}`)), ix0=ir;
+  sheets.filter(sh=>sh!==IX&&!monthSheets.has(sh.name)).forEach(sh=>{
+    IX.link(0,ir,sh.name,`${XL.q(sh.name)}!A1`);box(IX,1,12,ir,DESC[sh.name]||(sh.name.startsWith('Piano ')?'Piano rata per rata calcolato dai parametri (celle gialle)':''),XS.text);ir++;
+  });
+  IX.cfRule(`A${ix0+1}:M${ir}`,XCF.zebra);
+  // i fogli dei mesi: una griglia anno × mese, ogni casella porta al suo foglio
+  if(monthKeys.length){
+    ir++;band(IX,0,12,ir,'Fogli dei mesi (movimenti, totali, budget e grafico del mese)');ir++;
+    IX.set(0,ir,'Anno',XS.head);MS.forEach((m,i)=>IX.set(1+i,ir,m,XS.head));IX.height(ir,22);ir++;
+    [...new Set(monthKeys.map(k=>+k.slice(0,4)))].sort((a,b2)=>b2-a).forEach(yy=>{
+      IX.set(0,ir,yy,XS.gridY);
+      for(let M=1;M<=12;M++){const nm=`${MS[M-1]} ${yy}`;if(monthSheets.has(nm))IX.link(M,ir,MS[M-1],`${XL.q(nm)}!A1`,XS.linkC);else IX.set(M,ir,'',XS.gridE)}
+      ir++;
+    });
+  }
+  IX.print={orient:'portrait',titles:null};
+
+  // ---------- Dashboard (primo foglio) ----------
+  // Tutto è formula. Anno (C4) e mese (G4) si scelgono qui; legge Riepilogo, Categorie e Budget, che a loro volta leggono Movimenti.
+  {
+    const D=DSH, CC=[1,5,9,13];                       // colonne di partenza delle 4 tessere (B, F, J, N)
+    [2,11,11,11,2.5,11,11,11,2.5,11,11,11,2.5,11,11,11,2,12,12].forEach((w,c)=>D.width(c,w));D.hidden.add(17);D.hidden.add(18);   // R, S: colonne di appoggio nascoste
+    D.zoom=90;D.print={orient:'portrait',titles:null,fitH:1};   // stampata sta in una pagina
+    D.set(1,0,'Budget Flow · Dashboard',XS.title);D.height(0,32);D.link(15,0,'← Indice','Indice!A1',XS.back);
+    D.set(1,1,`Dati al ${new Date().toLocaleDateString('it-IT')}. Ogni numero è una formula: se cambi Movimenti, Stipendi o Budget, la dashboard si aggiorna.`,XS.muted);
+    D.set(1,3,'Anno',XS.kpiL).set(2,3,Y,XS.input);
+    D.dv.push(`<dataValidation type="list" allowBlank="0" showInputMessage="1" showErrorMessage="1" errorStyle="warning" promptTitle="Anno" prompt="Scegli l'anno: tutto il file si aggiorna" sqref="C4"><formula1>"${yList.join(',')}"</formula1></dataValidation>`);
+    D.set(5,3,'Mese',XS.kpiL);box(D,6,7,3,MONTHS[m0-1],XS.input);D.height(3,24);
+    D.set(9,3,'‹ scegli anno e mese dai menu: tessere, budget e tutti i fogli dell’anno si aggiornano',XS.muted);
+    D.dv.push(`<dataValidation type="list" allowBlank="0" showInputMessage="1" showErrorMessage="1" promptTitle="Mese" prompt="Scegli il mese da guardare" sqref="G4:H4"><formula1>"${MONTHS.join(',')}"</formula1></dataValidation>`);
+    D.set(17,3,m0,XS.helper,'IFERROR(MATCH(G4,Riepilogo!$B$5:$B$16,0),12)');   // R4 = numero del mese scelto (lo usa anche il foglio Budget)
+    const card=(r,k,label,v,vs,f,sv,ss,sf)=>{const c=CC[k];box(D,c,c+2,r,label,XS.cardL);box(D,c,c+2,r+1,v,vs,f);box(D,c,c+2,r+2,sv,ss,sf)};
+    const sizeCards=r=>D.height(r,20).height(r+1,36).height(r+2,20);
+    const mI=m0-1, mSp=cache.F[mI], mIn=cache.E[mI], mBal=cache.G[mI], mSal=R.rows[4+mI][2].v, tF=sum(cache.F);
+    band(D,1,15,5,`Il mese: ${MONTHS[mI]} ${Y}`,'"Il mese: "&G4&" "&C4');
+    sizeCards(6);
+    const avgM=spMonths.length?sum(spMonths)/spMonths.length:0;
+    card(6,0,'SPESO NEL MESE',mSp,XS.cardV,'INDEX(Riepilogo!$F$5:$F$16,$R$4)',avgM,XS.cardSm,'Riepilogo!$E$19');
+    card(6,1,'ENTRATE DEL MESE',mIn,XS.cardV,'INDEX(Riepilogo!$E$5:$E$16,$R$4)',mSal,XS.cardSi,'INDEX(Riepilogo!$C$5:$C$16,$R$4)');
+    card(6,2,'RISPARMIO DEL MESE',mBal,XS.cardV,'INDEX(Riepilogo!$G$5:$G$16,$R$4)',mIn>0?mBal/mIn:'',XS.cardSp,'IF(F8>0,J8/F8,"")');
+    // budget del mese: le voci con budget del foglio Budget (gruppi + categorie fuori dai gruppi con budget, come la quota del giorno dell'app).
+    // Il foglio Budget mostra il mese scelto qui (Budget!B2), quindi budget e speso si leggono da lì: cambi un budget o il gruppo di una categoria e la dashboard segue.
+    const bl=[];
+    bcats.forEach((c,i)=>{if(state.budgets[c]>0&&!isSub(c))bl.push({row:bFirst+i})});
+    groupsAll.forEach((g,i)=>{if(g.budget>0)bl.push({row:gFirst+i})});
+    bl.forEach(x=>{const rw=BU.rows[x.row-1];x.name=rw[0].v;x.b=rw[1].v;x.sp=rw[2].v});
+    const b0=37, bEnd=b0+Math.max(bl.length,1)-1, bTotR=bEnd+1;   // righe 0-based della tabella dei budget
+    const BB=c=>`Budget!$${c}$${bFirst}:$${c}$${bLast}`;
+    const bTotF=grp?[`Budget!$B$${gLast+1}`,`Budget!$C$${gLast+1}`]:[`Budget!$B$${bLast+1}`,`SUMIFS(${BB('C')},${BB('B')},">0",${BB('G')},"<>Sotto*")`];
+    const bTotB=grp?BU.rows[gLast][1].v:BU.rows[bLast][1].v, bTotS=grp?BU.rows[gLast][2].v:curB;
+    if(bl.length)card(6,3,'BUDGET USATO',bTotB>0?bTotS/bTotB:'',XS.cardP,`IF(M${bTotR+1}>0,O${bTotR+1}/M${bTotR+1},"")`,bTotB-bTotS,XS.cardSb,`M${bTotR+1}-O${bTotR+1}`);
+    else card(6,3,'BUDGET USATO','—',XS.cardV,null,'nessun budget impostato',XS.cardS);
+    D.cfRule('J8',XCF.neg);D.cfRule('N8',XCF.over);
+    // tessere dell'anno
+    band(D,1,15,10,`L’anno ${Y}`,'"L’anno "&C4');
+    sizeCards(11);
+    const maxF=Math.max(0,...cache.F),nY=R.rows[16][9].v;
+    card(11,0,'SPESE DELL’ANNO',tF,XS.cardV,'Riepilogo!$F$17',nY,XS.cardSn,'Riepilogo!$J$17');
+    card(11,1,'ENTRATE DELL’ANNO',tE,XS.cardV,'Riepilogo!$E$17',R.rows[16][2].v,XS.cardSi,'Riepilogo!$C$17');
+    card(11,2,'RISPARMIO DELL’ANNO',tG,XS.cardV,'Riepilogo!$G$17',tE>0?tG/tE:'',XS.cardSp,'Riepilogo!$H$17');
+    card(11,3,'MESE PIÙ CARO',maxF>0?MONTHS[cache.F.indexOf(maxF)]:'—',XS.cardV,'Riepilogo!$E$20',maxF,XS.cardSo,'MAX(Riepilogo!$F$5:$F$16)');
+    D.cfRule('J13',XCF.neg);
+    // grafici principali
+    band(D,1,7,15,'Entrate e spese mese per mese');band(D,9,15,15,'Dove vanno i soldi nell’anno');
+    D.charts.push({from:[1,16],to:[8,34],xml:XC.combo('Entrate, spese e saldo',mcat,[
+      {name:'Entrate',ref:'Riepilogo!$E$5:$E$16',cache:cache.E,color:XP.teal},{name:'Spese',ref:'Riepilogo!$F$5:$F$16',cache:cache.F,color:XP.coral}],
+      [{name:'Saldo',ref:'Riepilogo!$G$5:$G$16',cache:cache.G,color:XP.indigo}])});
+    // categorie principali dell'anno: le 8 più care (formule LARGE/INDEX, pareggi risolti con il numero di riga) + «Altre categorie»
+    const t0=37, top=8, cR=c=>`Categorie!$${c}$5:$${c}$${Math.max(5,oR)}`, CN=cR('N'), CA=cR('A'), cTot=`Categorie!$N$${tr+1}`, first='ROW(Categorie!$N$5)';
+    band(D,1,7,35,'Categorie principali dell’anno');
+    D.set(1,36,'#',XS.head);box(D,2,4,36,'Categoria',XS.headL);D.set(5,36,'Speso',XS.head).set(6,36,'% del totale',XS.head).set(7,36,'Media al mese',XS.head);D.height(36,30);
+    const allOrd=cats.map((c,i)=>({c,i,v:catTotals[i],h:catTotals[i]+(5+i)/1e7})).sort((a,b2)=>b2.h-a.h), topC=allOrd.filter(x=>x.h>=0.005).slice(0,top);
+    const yTot=C.rows[tr][13].v, nAct=Math.max(1,spMonths.length);
+    for(let k=0;k<top;k++){
+      const r=t0+k, rr=r+1, x=topC[k];
+      D.set(17,r,allOrd[k]?allOrd[k].h:0,XS.helper,cats.length?`IFERROR(SUMPRODUCT(LARGE(${CN}+ROW(${CN})/1E7,${k+1})),0)`:'0');
+      D.set(18,r,x?x.i+1:0,XS.helper,cats.length?`IF($R${rr}<0.005,0,SUMPRODUCT((${CN}+ROW(${CN})/1E7=$R${rr})*ROW(${CN}))-${first}+1)`:'0');
+      D.set(1,r,k+1,XS.rank);
+      box(D,2,4,r,x?x.c:'',XS.text,`IF($S${rr}=0,"",INDEX(${CA},$S${rr}))`);
+      D.set(5,r,x?x.v:'',XS.money,`IF($S${rr}=0,"",INDEX(${CN},$S${rr}))`);
+      D.set(6,r,x&&yTot>0?x.v/yTot:'',XS.pct,`IF(OR(F${rr}="",${cTot}=0),"",F${rr}/${cTot})`);
+      D.set(7,r,x?x.v/nAct:'',XS.money,`IF(F${rr}="","",F${rr}/MAX(1,COUNTIF(Riepilogo!$F$5:$F$16,">0")))`);
+    }
+    const oRd=t0+top, oRest=Math.max(0,yTot-sum(topC.map(x=>x.v)));
+    D.set(1,oRd,'',XS.rank);box(D,2,4,oRd,'Altre categorie',XS.text);
+    D.set(5,oRd,oRest,XS.money,`MAX(0,${cTot}-SUM(F${t0+1}:F${oRd}))`).set(6,oRd,yTot>0?oRest/yTot:'',XS.pct,`IF(${cTot}=0,"",F${oRd+1}/${cTot})`).set(7,oRd,oRest/nAct,XS.money,`F${oRd+1}/MAX(1,COUNTIF(Riepilogo!$F$5:$F$16,">0"))`);
+    D.set(1,oRd+1,'',XS.labelT);box(D,2,4,oRd+1,'Totale dell’anno',XS.labelT);D.set(5,oRd+1,yTot,XS.moneyT,cTot).set(6,oRd+1,yTot>0?1:'',XS.pctT,`IF(${cTot}=0,"",1)`).set(7,oRd+1,yTot/nAct,XS.moneyT,`F${oRd+2}/MAX(1,COUNTIF(Riepilogo!$F$5:$F$16,">0"))`);
+    D.cfRule(`F${t0+1}:F${oRd}`,XCF.bar(XP.coral));D.cfRule(`B${t0+1}:H${oRd+1}`,XCF.zebra);
+    const dCat=[...topC.map(x=>x.c),...Array(top-topC.length).fill(''),'Altre categorie'], dVal=[...topC.map(x=>x.v),...Array(top-topC.length).fill(NaN),oRest];
+    D.charts.push({from:[9,16],to:[16,34],xml:XC.doughnut('Spese dell’anno per categoria',{ref:`Dashboard!$C$${t0+1}:$C$${oRd+1}`,cache:dCat},{name:'Speso',ref:`Dashboard!$F$${t0+1}:$F$${oRd+1}`,cache:dVal},XL_RANK)});
+    // budget del mese scelto
+    band(D,9,15,35,`Budget di ${MONTHS[mI].toLowerCase()}`,'"Budget di "&LOWER(G4)');
+    box(D,9,11,36,'Voce',XS.headL);box(D,12,13,36,'Budget',XS.head);D.set(14,36,'Speso',XS.head).set(15,36,'% usato',XS.head);
+    if(bl.length){
+      bl.forEach((x,i)=>{
+        const r=b0+i, rr=r+1;
+        box(D,9,11,r,x.name,XS.text,`Budget!$A$${x.row}&""`);box(D,12,13,r,x.b,XS.money,`N(Budget!$B$${x.row})`);
+        D.set(14,r,x.sp,XS.money,`N(Budget!$C$${x.row})`).set(15,r,x.b>0?x.sp/x.b:'',XS.pct,`IF(M${rr}>0,O${rr}/M${rr},"")`);
+      });
+      box(D,9,11,bTotR,'Totale',XS.labelT);box(D,12,13,bTotR,bTotB,XS.moneyT,bTotF[0]);
+      D.set(14,bTotR,bTotS,XS.moneyT,bTotF[1]).set(15,bTotR,bTotB>0?bTotS/bTotB:'',XS.pctT,`IF(M${bTotR+1}>0,O${bTotR+1}/M${bTotR+1},"")`);
+      D.cfRule(`P${b0+1}:P${bTotR+1}`,XCF.over);D.cfRule(`P${b0+1}:P${bEnd+1}`,XCF.bar(XP.violet,'<cfvo type="num" val="0"/><cfvo type="num" val="1"/>'));D.cfRule(`J${b0+1}:O${bEnd+1}`,XCF.zebra);
+    }else box(D,9,15,b0,'Nessun budget impostato: scrivili nell’app (Piani) o nel foglio Budget.',XS.muted);
+    // in fondo: confronto tra gli anni e budget contro speso
+    const gR=Math.max(oRd+1,bTotR)+2;
+    band(D,1,7,gR,'Confronto tra gli anni');
+    if(years.length)D.charts.push({from:[1,gR+1],to:[8,gR+19],xml:XC.bar('Entrate, spese e risparmio per anno',{ref:`Anni!$A$5:$A$${4+years.length}`,cache:years.map(String)},[
+      {name:'Entrate',ref:`Anni!$D$5:$D$${4+years.length}`,cache:ac.E,color:XP.teal},{name:'Spese',ref:`Anni!$E$5:$E$${4+years.length}`,cache:ac.F,color:XP.coral},
+      {name:'Risparmio',ref:`Anni!$F$5:$F$${4+years.length}`,cache:ac.G,color:XP.indigo}])});
+    if(bl.length){
+      band(D,9,15,gR,'Budget e speso del mese');
+      D.charts.push({from:[9,gR+1],to:[16,gR+Math.max(19,bl.length*2+6)],xml:XC.bar('Budget e speso nel mese scelto',{ref:`Dashboard!$J$${b0+1}:$J$${bEnd+1}`,cache:bl.map(x=>x.name)},[
+        {name:'Budget',ref:`Dashboard!$M$${b0+1}:$M$${bEnd+1}`,cache:bl.map(x=>x.b),color:XP.soft},{name:'Speso',ref:`Dashboard!$O$${b0+1}:$O$${bEnd+1}`,cache:bl.map(x=>x.sp),color:XP.indigo}],{dir:'bar'})});
+    }
+    D.active='G4';
+  }
+  // «← Indice» in alto a destra in ogni foglio (prima cella libera della riga 1 dopo le colonne usate)
+  sheets.forEach(sh=>{if(sh===IX||sh===DSH)return;let c=Math.max(sh.colW.length-1,1);while(sh.rows[0]?.[c])c++;sh.link(c,0,'← Indice','Indice!A1',XS.back)});
+  return{sheets,names,monthKeys};
+}
 async function exportExcel(){
   if(xlsBusy||!state)return;xlsBusy=true;
   const btns=[...document.querySelectorAll('.xlsBtn')];btns.forEach(b=>b.disabled=true);
   toast('Preparo il file Excel…');
   try{
-    const MS=MONTHS.map(n=>n.slice(0,3));
-    const keyOf=d=>d.slice(0,7);
-    const yearsSet=new Set([...state.expenses,...state.incomes].map(e=>+e.date.slice(0,4)));
-    Object.keys(state.salary).forEach(k=>yearsSet.add(+k.slice(0,4)));
-    if(!yearsSet.size)yearsSet.add(new Date().getFullYear());
-    const years=[...yearsSet].sort((a,b)=>a-b), Y=years.includes(year)?year:years[years.length-1];
-    const moves=[...state.expenses.map(e=>({...e,t:'Spesa'})),...state.incomes.map(e=>({...e,category:'Entrata',t:'Entrata'}))].sort((a,b)=>a.date.localeCompare(b.date)||a.t.localeCompare(b.t));
-    const L=Math.max(5000,moves.length+2000);                // le formule coprono anche le righe che aggiungerai
-    const rng=c=>`Movimenti!$${c}$2:$${c}$${L}`;
-    const salRows=Object.entries(state.salary).sort(([a],[b])=>a.localeCompare(b));
-    const SL=Math.max(500,salRows.length+300), srng=c=>`Stipendi!$${c}$2:$${c}$${SL}`;
-    const sumBy=(arr,f)=>round2(arr.filter(f).reduce((s,e)=>s+e.amount,0));
-    const sheets=[];
-    const IX=new XSheet('Indice','111827');sheets.push(IX);   // compilato alla fine, quando tutti i fogli esistono
-
-    // ---------- 1. Riepilogo (interattivo: scegli l'anno) ----------
-    const R=new XSheet('Riepilogo','C79A2E');sheets.push(R);
-    [6,13,13,14,14,13,13,12,16,10].forEach((w,c)=>R.width(c,w));
-    R.set(0,0,'Budget Flow — Riepilogo annuale',XS.title);
-    R.set(0,1,'Anno',XS.kpiL).set(1,1,Y,XS.input).set(2,1,'◀ scegli l’anno dal menu a tendina: tabelle e grafici di tutto il file si aggiornano',XS.muted);
-    R.dv.push(`<dataValidation type="list" allowBlank="0" showInputMessage="1" showErrorMessage="1" promptTitle="Anno" prompt="Scegli l'anno da analizzare" sqref="B2"><formula1>"${years.join(',')}"</formula1></dataValidation>`);
-    const H=['N.','Mese','Stipendio','Altre entrate','Entrate totali','Spese','Saldo','% risparmio','Risparmio cumulato','N. spese'];
-    H.forEach((h,c)=>R.set(c,3,h,XS.head));
-    const cache={E:[],F:[],G:[],I:[]};let cum=0;
-    for(let M=1;M<=12;M++){
-      const r=3+M, k=`${Y}-${pad(M)}`;
-      const sal=state.salary[k]||0, inc=sumBy(state.incomes,e=>keyOf(e.date)===k), sp=sumBy(state.expenses,e=>keyOf(e.date)===k), tot=round2(sal+inc), bal=round2(tot-sp);
-      cum=round2(cum+bal);
-      const cnt=state.expenses.filter(e=>keyOf(e.date)===k).length;
-      R.set(0,r,M,XS.int).set(1,r,MONTHS[M-1]);
-      R.set(2,r,sal,XS.money,`SUMIFS(${srng('D')},${srng('A')},$B$2,${srng('B')},$A${r+1})`);
-      R.set(3,r,inc,XS.money,`SUMIFS(${rng('H')},${rng('B')},$B$2,${rng('C')},$A${r+1},${rng('D')},"Entrata")`);
-      R.set(4,r,tot,XS.money,`C${r+1}+D${r+1}`);
-      R.set(5,r,sp,XS.money,`SUMIFS(${rng('H')},${rng('B')},$B$2,${rng('C')},$A${r+1},${rng('D')},"Spesa")`);
-      R.set(6,r,bal,XS.money,`E${r+1}-F${r+1}`);
-      R.set(7,r,tot>0?bal/tot:'',XS.pct,`IF(E${r+1}>0,G${r+1}/E${r+1},"")`);
-      R.set(8,r,cum,XS.money,`SUM($G$5:G${r+1})`);
-      R.set(9,r,cnt,XS.int,`COUNTIFS(${rng('B')},$B$2,${rng('C')},$A${r+1},${rng('D')},"Spesa")`);
-      cache.E.push(tot);cache.F.push(sp);cache.G.push(bal);cache.I.push(cum);
-    }
-    const sum=a=>round2(a.reduce((s,v)=>s+v,0));
-    const tE=sum(cache.E),tF=sum(cache.F),tG=sum(cache.G);
-    R.set(0,16,'',XS.labelT).set(1,16,'Totale',XS.labelT);
-    ['C','D','E','F','G'].forEach((L2,i)=>{const c=2+i;const v=[sum(R.rows.slice(4,16).map(r=>r[c].v))][0];R.set(c,16,v,XS.moneyT,`SUM(${L2}5:${L2}16)`)});
-    R.set(7,16,tE>0?tG/tE:'',XS.pctT,'IF(E17>0,G17/E17,"")').set(8,16,'',XS.labelT).set(9,16,state.expenses.filter(e=>e.date.startsWith(Y+'-')).length,XS.intT,'SUM(J5:J16)');
-    const spMonths=cache.F.filter(v=>v>0);
-    R.set(1,18,'Media spese mensile',XS.kpiL).set(4,18,spMonths.length?round2(sum(spMonths)/spMonths.length):0,XS.kpiV,'IFERROR(AVERAGEIF(F5:F16,">0"),0)');
-    const maxI=cache.F.indexOf(Math.max(...cache.F));
-    R.set(1,19,'Mese più costoso',XS.kpiL).set(4,19,Math.max(...cache.F)>0?MONTHS[maxI]:'—',XS.sub,'IF(MAX(F5:F16)>0,INDEX(B5:B16,MATCH(MAX(F5:F16),F5:F16,0)),"—")');
-    R.set(1,20,'Risparmio dell’anno',XS.kpiL).set(4,20,tG,XS.kpiV,'G17');
-    R.set(1,22,`Creato con Budget Flow il ${new Date().toLocaleDateString('it-IT')}. Le colonne in euro sono formule: se aggiungi righe nel foglio "Movimenti" o "Stipendi", il riepilogo si ricalcola.`,XS.muted);
-    R.freeze={r:4};
-    R.cfRule('G5:G17','<cfRule type="cellIs" dxfId="0" priority="PRIO" operator="lessThan"><formula>0</formula></cfRule>');
-    R.cfRule('F5:F16','<cfRule type="dataBar" priority="PRIO"><dataBar><cfvo type="min"/><cfvo type="max"/><color rgb="FFE8B84B"/></dataBar></cfRule>');
-    const mcat={ref:'Riepilogo!$B$5:$B$16',cache:MONTHS};
-    R.charts.push({from:[11,3],to:[21,20],xml:XC.bar('Entrate e spese per mese',mcat,[
-      {name:'Entrate totali',ref:'Riepilogo!$E$5:$E$16',cache:cache.E,color:'22C55E'},
-      {name:'Spese',ref:'Riepilogo!$F$5:$F$16',cache:cache.F,color:'E8B84B'}])});
-    R.charts.push({from:[11,21],to:[21,37],xml:XC.line('Risparmio cumulato nell’anno',mcat,[{name:'Risparmio cumulato',ref:'Riepilogo!$I$5:$I$16',cache:cache.I,color:'2563EB'}])});
-    R.charts.push({from:[0,24],to:[10,40],xml:XC.bar('Saldo di ogni mese',mcat,[{name:'Saldo',ref:'Riepilogo!$G$5:$G$16',cache:cache.G,color:'0EA5E9'}])});
-
-    // ---------- 2. Categorie (interattivo, segue l'anno del Riepilogo) ----------
-    const C=new XSheet('Categorie','2563EB');sheets.push(C);
-    const used=new Set([...state.expenses.map(e=>e.category),...Object.keys(state.budgets)]);
-    const totY=c=>sumBy(state.expenses,e=>e.category===c&&e.date.startsWith(Y+'-'));
-    const cats=state.cats.filter(c=>used.has(c)).sort((a,b)=>totY(b)-totY(a)||a.localeCompare(b,'it'));
-    C.width(0,26);for(let c=1;c<=12;c++)C.width(c,10.5);C.width(13,13);C.width(14,13);C.width(15,13);C.width(16,12);C.width(17,13);
-    C.set(0,0,'Spese per categoria e per mese',XS.title);
-    C.set(0,1,'Anno',XS.kpiL).set(1,1,Y,XS.input,'Riepilogo!B2').set(2,1,'(si cambia dal foglio Riepilogo)',XS.muted);
-    ['Categoria',...MS,'Totale anno','Media mensile','Budget mensile','% budget','Tipo'].forEach((h,c)=>C.set(c,3,h,XS.head));
-    const activeMonths=Math.max(1,spMonths.length);
-    const catTotals=[],monthByCat=[];
-    cats.forEach((cat,i)=>{
-      const r=4+i, rr=r+1, vals=[];
-      C.set(0,r,cat,XS.text);
-      for(let M=1;M<=12;M++){
-        const v=sumBy(state.expenses,e=>e.category===cat&&keyOf(e.date)===`${Y}-${pad(M)}`);vals.push(v);
-        C.set(M,r,v,XS.money,`SUMIFS(${rng('H')},${rng('B')},$B$2,${rng('C')},${M},${rng('E')},$A${rr},${rng('D')},"Spesa")`);
-      }
-      const t=sum(vals);catTotals.push(t);monthByCat.push(vals);
-      C.set(13,r,t,XS.money,`SUM(B${rr}:M${rr})`);
-      C.set(14,r,round2(t/activeMonths),XS.money,`IFERROR(N${rr}/COUNTIF(Riepilogo!$F$5:$F$16,">0"),0)`);
-      const b=state.budgets[cat];
-      if(b)C.set(15,r,b,XS.money);
-      if(b&&isSubLimit(cat))C.set(17,r,'Sotto-limite',XS.muted);
-      C.set(16,r,b?round2(t/activeMonths)/b:'',XS.pct,`IF(P${rr}>0,O${rr}/P${rr},"")`);
-    });
-    const last=3+cats.length, tr=last+1;
-    C.set(0,tr,'Totale',XS.labelT);
-    for(let c=1;c<=14;c++){const L2=XL.col(c);C.set(c,tr,sum(cats.map((_,i)=>c<=12?monthByCat[i][c-1]:c===13?catTotals[i]:round2(catTotals[i]/activeMonths))),XS.moneyT,`SUM(${L2}5:${L2}${tr})`)}
-    // i sotto-limiti (colonna Tipo) non entrano nel totale, come nel foglio Budget e nell'app
-    C.set(15,tr,round2(cats.reduce((t,c)=>t+(state.budgets[c]&&!isSubLimit(c)?state.budgets[c]:0),0)),XS.moneyT,`SUMIFS(P5:P${tr},R5:R${tr},"")`).set(16,tr,'',XS.labelT).set(17,tr,'',XS.labelT);
-    if(cats.length){
-      C.cfRule(`B5:M${tr}`,'<cfRule type="colorScale" priority="PRIO"><colorScale><cfvo type="min"/><cfvo type="max"/><color rgb="FFFFFFFF"/><color rgb="FFF2B84B"/></colorScale></cfRule>');
-      C.cfRule(`Q5:Q${tr}`,'<cfRule type="cellIs" dxfId="1" priority="PRIO" operator="greaterThan"><formula>1</formula></cfRule>');
-    }
-    C.set(0,tr+2,'Le celle più scure indicano i mesi in cui hai speso di più in quella categoria. "% budget" confronta la media mensile con il budget: oltre 100% è evidenziato in rosso. I sotto-limiti (colonna Tipo) non entrano nel totale dei budget.',XS.muted);
-    C.freeze={c:1,r:4};
-    const cRange=c=>`Categorie!$${c}$5:$${c}$${Math.max(5,last+1)}`;
-    const colors=cats.map(xlCatColor);
-    const chartTop=tr+4;
-    if(cats.length){
-      C.charts.push({from:[0,chartTop],to:[6,chartTop+20],xml:XC.pie('Ripartizione delle spese dell’anno',{ref:cRange('A'),cache:cats},{name:'Totale anno',ref:cRange('N'),cache:catTotals},colors)});
-      C.charts.push({from:[7,chartTop],to:[17,chartTop+20],xml:XC.bar('Spese per mese e categoria',{ref:'Categorie!$B$4:$M$4',cache:MS},
-        cats.map((cat,i)=>({name:cat,ref:`Categorie!$B$${5+i}:$M$${5+i}`,cache:monthByCat[i],color:colors[i]})),{stacked:true})});
-    }
-
-    // ---------- 2b. Anni ----------
-    const AN=new XSheet('Anni','0EA5E9');sheets.splice(2,0,AN);
-    [8,15,15,15,15,15,12,12,17].forEach((w,c)=>AN.width(c,w));
-    AN.set(0,0,'Confronto anno per anno',XS.title);
-    AN.set(0,1,'Tutti gli importi sono formule calcolate dai fogli Movimenti e Stipendi.',XS.muted);
-    ['Anno','Stipendi','Altre entrate','Entrate totali','Spese','Risparmio','% risparmio','N. spese','Media spese mensile'].forEach((h,c)=>AN.set(c,3,h,XS.head));
-    const ac={E:[],F:[],G:[]};
-    years.forEach((yy,i)=>{
-      const r=4+i, rr=r+1;
-      const sal=round2(Object.entries(state.salary).filter(([k])=>k.startsWith(yy+'-')).reduce((t,[,v])=>t+v,0));
-      const inc=sumBy(state.incomes,e=>e.date.startsWith(yy+'-')), sp=sumBy(state.expenses,e=>e.date.startsWith(yy+'-'));
-      const tot=round2(sal+inc), bal=round2(tot-sp), n=state.expenses.filter(e=>e.date.startsWith(yy+'-')).length;
-      const months=new Set(state.expenses.filter(e=>e.date.startsWith(yy+'-')).map(e=>e.date.slice(0,7))).size;
-      AN.set(0,r,yy,XS.int);
-      AN.set(1,r,sal,XS.money,`SUMIFS(${srng('D')},${srng('A')},A${rr})`);
-      AN.set(2,r,inc,XS.money,`SUMIFS(${rng('H')},${rng('B')},A${rr},${rng('D')},"Entrata")`);
-      AN.set(3,r,tot,XS.money,`B${rr}+C${rr}`);
-      AN.set(4,r,sp,XS.money,`SUMIFS(${rng('H')},${rng('B')},A${rr},${rng('D')},"Spesa")`);
-      AN.set(5,r,bal,XS.money,`D${rr}-E${rr}`);
-      AN.set(6,r,tot>0?bal/tot:'',XS.pct,`IF(D${rr}>0,F${rr}/D${rr},"")`);
-      AN.set(7,r,n,XS.int,`COUNTIFS(${rng('B')},A${rr},${rng('D')},"Spesa")`);
-      AN.set(8,r,months?round2(sp/months):0,XS.money);
-      ac.E.push(tot);ac.F.push(sp);ac.G.push(bal);
-    });
-    const at=4+years.length;
-    AN.set(0,at,'Totale',XS.labelT);
-    ['B','C','D','E','F'].forEach((L2,i)=>AN.set(1+i,at,round2(AN.rows.slice(4,at).reduce((t,r)=>t+(+r[1+i].v||0),0)),XS.moneyT,`SUM(${L2}5:${L2}${at})`));
-    {const tD=round2(ac.E.reduce((t,v)=>t+v,0)),tF=round2(ac.G.reduce((t,v)=>t+v,0));AN.set(6,at,tD>0?tF/tD:'',XS.pctT,`IF(D${at+1}>0,F${at+1}/D${at+1},"")`)}
-    AN.set(7,at,state.expenses.length,XS.intT,`SUM(H5:H${at})`).set(8,at,'',XS.labelT);
-    AN.cfRule(`F5:F${at+1}`,'<cfRule type="cellIs" dxfId="0" priority="PRIO" operator="lessThan"><formula>0</formula></cfRule>');
-    AN.freeze={r:4};
-    if(years.length){
-      const ycat={ref:`Anni!$A$5:$A$${4+years.length}`,cache:years.map(String)};
-      AN.charts.push({from:[0,at+3],to:[9,at+22],xml:XC.bar('Entrate, spese e risparmio per anno',ycat,[
-        {name:'Entrate totali',ref:`Anni!$D$5:$D$${4+years.length}`,cache:ac.E,color:'22C55E'},
-        {name:'Spese',ref:`Anni!$E$5:$E$${4+years.length}`,cache:ac.F,color:'E8B84B'},
-        {name:'Risparmio',ref:`Anni!$F$5:$F$${4+years.length}`,cache:ac.G,color:'2563EB'}])});
-    }
-
-    // ---------- 2c. Budget ----------
-    const BU=new XSheet('Budget','F59E0B');sheets.push(BU);
-    const cmK=todayStr().slice(0,7), last12=[...Array(12)].map((_,i)=>{const t=new Date(),d=new Date(t.getFullYear(),t.getMonth()-i-1,1);return isoDate(d).slice(0,7)});   // 12 mesi completi, come nei grafici (il mese in corso è a metà)
-    [28,15,17,12,19,16,30].forEach((w,c)=>BU.width(c,w));
-    BU.set(0,0,'Budget mensili per categoria',XS.title);
-    BU.set(0,1,`Speso nel mese in corso (${MONTHS[+cmK.slice(5)-1]} ${cmK.slice(0,4)}) e media dei 12 mesi completi precedenti.`,XS.muted);
-    ['Categoria','Budget mensile','Speso questo mese','% usato','Media ultimi 12 mesi','Mesi oltre budget','Tipo'].forEach((h,c)=>BU.set(c,3,h,XS.head));
-    const bcats=[...state.cats].sort((a,b2)=>(state.budgets[b2]?1:0)-(state.budgets[a]?1:0)||a.localeCompare(b2,'it'));
-    // totali salvati nel file (non 0): le anteprime che non ricalcolano le formule (iPhone, Mail, pandas) mostrano i numeri veri
-    let curT=0,avgT=0,curB=0;const curBy=new Map(),avgBy=new Map();
-    bcats.forEach((c,i)=>{
-      const r=4+i, rr=r+1, b=state.budgets[c]||0, sub=b&&isSubLimit(c);
-      const cur=sumBy(state.expenses,e=>e.category===c&&e.date.startsWith(cmK));
-      const per=last12.map(k=>sumBy(state.expenses,e=>e.category===c&&e.date.startsWith(k)));
-      curT+=cur;avgT+=round2(per.reduce((t,v)=>t+v,0)/12);if(b&&!sub)curB+=cur;curBy.set(c,{cur,per});avgBy.set(c,round2(per.reduce((t,v)=>t+v,0)/12));
-      // sotto-limite dentro un gruppo con budget: elencato, ma fuori dal totale dei budget (non si somma due volte)
-      if(sub)BU.set(6,r,`Sotto-limite dentro «${grpOf(c).name}» (non si somma)`,XS.muted);
-      BU.set(0,r,c,XS.text);if(b)BU.set(1,r,b,XS.money);
-      BU.set(2,r,cur,XS.money).set(3,r,b?cur/b:'',XS.pct,`IF(B${rr}>0,C${rr}/B${rr},"")`);
-      BU.set(4,r,round2(per.reduce((t,v)=>t+v,0)/12),XS.money).set(5,r,b?per.filter((v,j)=>v>(sub?b:budAt('c:'+c,last12[j],b))).length:'',XS.int);
-    });
-    const bt=4+bcats.length;
-    // «% usato» totale: solo le spese delle categorie che hanno un budget, diviso la somma dei budget
-    const bTot=round2(bcats.reduce((t,c)=>t+(state.budgets[c]&&!isSubLimit(c)?state.budgets[c]:0),0));
-    BU.set(0,bt,'Totale',XS.labelT).set(1,bt,bTot,XS.moneyT,`SUMIFS(B5:B${bt},G5:G${bt},"")`).set(2,bt,round2(curT),XS.moneyT,`SUM(C5:C${bt})`).set(3,bt,bTot>0?round2(curB)/bTot:'',XS.pctT,`IF(B${bt+1}>0,SUMIFS(C5:C${bt},B5:B${bt},">0",G5:G${bt},"")/B${bt+1},"")`).set(4,bt,round2(avgT),XS.moneyT,`SUM(E5:E${bt})`).set(5,bt,'',XS.labelT);
-    // budget dei gruppi e totale complessivo: è lo stesso numero della quota del giorno (gruppi + budget di categoria fuori dai gruppi con budget)
-    const gBud=hasGroups()?sortedGroups().filter(g=>g.budget>0):[];
-    if(gBud.length){
-      const rowOf=new Map(bcats.map((c,i)=>[c,5+i])),g0=bt+2,gF=g0+2,gL=g0+1+gBud.length;
-      ['Gruppo','Budget mensile','Speso questo mese','% usato','Media ultimi 12 mesi','Mesi oltre budget','Sottocategorie'].forEach((h,c)=>BU.set(c,g0,h,XS.head));
-      let gBt=0,gCt=0;
-      gBud.forEach((g,i)=>{
-        const r=g0+1+i,rr=r+1,cs=groupCats(g.id),refs=L2=>cs.length?cs.map(c=>L2+rowOf.get(c)).join('+'):'0';
-        const cur=round2(cs.reduce((t,c)=>t+curBy.get(c).cur,0)),per=last12.map((_,j)=>cs.reduce((t,c)=>t+curBy.get(c).per[j],0));
-        gBt+=g.budget;gCt+=cur;
-        BU.set(0,r,g.name,XS.text).set(1,r,g.budget,XS.money).set(2,r,cur,XS.money,refs('C')).set(3,r,cur/g.budget,XS.pct,`IF(B${rr}>0,C${rr}/B${rr},"")`)
-          .set(4,r,round2(cs.reduce((t,c)=>t+avgBy.get(c),0)),XS.money,refs('E')).set(5,r,per.filter((v,j)=>v>budAt('g:'+g.id,last12[j],g.budget)+.005).length,XS.int).set(6,r,cs.join(', '),XS.muted);
-      });
-      const tB=round2(bTot+gBt),tC=round2(curB+gCt),ft=gL;
-      BU.set(0,ft,'Totale complessivo dei budget',XS.labelT).set(1,ft,tB,XS.moneyT,`B${bt+1}+SUM(B${gF}:B${gL})`)
-        .set(2,ft,tC,XS.moneyT,`SUMIFS(C5:C${bt},B5:B${bt},">0",G5:G${bt},"")+SUM(C${gF}:C${gL})`).set(3,ft,tB>0?tC/tB:'',XS.pctT,`IF(B${ft+1}>0,C${ft+1}/B${ft+1},"")`)
-        .set(4,ft,'',XS.labelT).set(5,ft,'',XS.labelT).set(6,ft,'',XS.labelT);
-      BU.set(0,ft+1,'Il totale complessivo è quello che usa l’app (quota del giorno): budget dei gruppi più i budget delle categorie fuori dai gruppi con budget. Speso: solo le spese coperte da un budget. I sotto-limiti non si sommano.',XS.muted);
-      BU.cfRule(`D${gF}:D${ft+1}`,'<cfRule type="cellIs" dxfId="1" priority="PRIO" operator="greaterThan"><formula>1</formula></cfRule>');
-    }
-    BU.cfRule(`D5:D${bt+1}`,'<cfRule type="cellIs" dxfId="1" priority="PRIO" operator="greaterThan"><formula>1</formula></cfRule>');
-    BU.cfRule(`D5:D${bt}`,'<cfRule type="dataBar" priority="PRIO"><dataBar><cfvo type="num" val="0"/><cfvo type="num" val="1"/><color rgb="FFE8B84B"/></dataBar></cfRule>');
-    BU.freeze={r:4};
-
-    // ---------- 3. Movimenti (tabella filtrabile) ----------
-    const MV=new XSheet('Movimenti','16A34A');sheets.push(MV);
-    const mh=['Data','Anno','Mese','Tipo','Categoria','Nota','Ricorrente','Importo','Foto scontrino','Etichetta','Conto'];
-    [12,7,7,10,26,34,11,13,14,18,16].forEach((w,c)=>MV.width(c,w));
-    mh.forEach((h,c)=>MV.set(c,0,h,XS.head));
-    moves.forEach((e,i)=>{
-      const r=i+1, rr=r+1, [yy,mm]=e.date.split('-').map(Number);
-      MV.set(0,r,XL.serial(e.date),XS.date).set(1,r,yy,XS.int,`YEAR(A${rr})`).set(2,r,mm,XS.int,`MONTH(A${rr})`)
-        .set(3,r,e.t).set(4,r,e.category).set(5,r,e.note).set(6,r,e.rec?'Sì':'').set(7,r,e.amount,e.t==='Entrata'?XS.moneyG:XS.money).set(8,r,e.receipt?'Sì':'').set(9,r,e.tag||'').set(10,r,accOf(e.acc)?.name||'');
-    });
-    const mvEnd=Math.max(2,moves.length+1);
-    MV.tables.push({name:'TabMovimenti',ref:`A1:K${mvEnd}`,columns:mh});
-    MV.freeze={r:1};
-
-    // ---------- 3b. Ricorrenti ----------
-    const RC=new XSheet('Ricorrenti','A855F7');sheets.push(RC);
-    const rh=['Descrizione','Categoria','Importo','Giorno','Dal mese','Fino al mese','Costo annuo'];
-    [28,26,13,8,11,13,14].forEach((w,c)=>RC.width(c,w));
-    rh.forEach((h,c)=>RC.set(c,0,h,XS.head));
-    const recs=[...state.recurring].sort((a,b2)=>a.day-b2.day),act=r=>r.start<=cmK&&(!r.end||r.end>=cmK);   // solo le regole attive questo mese contano nei totali
-    recs.forEach((r,i)=>{const rr=i+2;RC.set(0,i+1,(r.note||r.category)+(act(r)?'':r.start>cmK?' (non ancora iniziata)':' (terminata)')).set(1,i+1,r.category).set(2,i+1,r.amount,XS.money).set(3,i+1,r.day,XS.int)
-      .set(4,i+1,itYm(r.start)).set(5,i+1,r.end?itYm(r.end):'—').set(6,i+1,act(r)?round2(r.amount*12):0,XS.money,act(r)?`C${rr}*12`:undefined)});
-    RC.tables.push({name:'TabRicorrenti',ref:`A1:G${Math.max(2,recs.length+1)}`,columns:rh});
-    RC.freeze={r:1};
-    RC.set(8,0,recs.length?`Totale ricorrenti attive al mese: ${euroRaw(sumBy(recs.filter(act),()=>true))}`:'Nessuna spesa ricorrente impostata.',XS.muted);
-
-    // ---------- 3b2. Gruppi ----------
-    if(state.groups.length){
-      const MC=new XSheet('Gruppi','0EA5E9');sheets.push(MC);
-      MC.width(0,24);MC.width(1,30);for(let c=2;c<=13;c++)MC.width(c,10.5);MC.width(14,13);MC.width(15,14);
-      MC.set(0,0,`Gruppi ${Y}: spese mese per mese`,XS.title);
-      ['Gruppo','Sottocategorie',...MS,'Totale anno','Budget mensile'].forEach((h,c)=>MC.set(c,2,h,XS.head));
-      const rowsG=[...sortedGroups().map(g=>({name:g.name,cs:groupCats(g.id),b:g.budget})),{name:'Altre categorie',cs:ungrouped(),b:0}].filter(r=>r.cs.length);
-      rowsG.forEach((r,i)=>{const rr=i+3,set=new Set(r.cs);MC.set(0,rr,r.name).set(1,rr,r.cs.join(', '));
-        let t=0;for(let M=1;M<=12;M++){const v=round2(expMonth(Y,M).reduce((a,e)=>set.has(e.category)?a+e.amount:a,0));t+=v;MC.set(1+M,rr,v,XS.money)}
-        MC.set(14,rr,round2(t),XS.moneyT,`SUM(C${rr+1}:N${rr+1})`);MC.set(15,rr,r.b||'',XS.money)});
-      MC.freeze={r:3,c:1};
-    }
-
-    // ---------- 3c. Obiettivi ----------
-    if(state.goals.length){
-      const OB=new XSheet('Obiettivi','10B981');sheets.push(OB);
-      const oh=['Obiettivo','Traguardo','Messo da parte','Mancano','Completato','Entro'];
-      [28,13,15,13,12,14].forEach((w,c)=>OB.width(c,w));
-      oh.forEach((h,c)=>OB.set(c,0,h,XS.head));
-      state.goals.forEach((g,i)=>{const r=i+2,sv=goalSaved(g.id);OB.set(0,i+1,g.name).set(1,i+1,g.target,XS.money).set(2,i+1,sv,XS.money)
-        .set(3,i+1,round2(Math.max(0,g.target-sv)),XS.money,`MAX(0,B${r}-C${r})`).set(4,i+1,g.target?sv/g.target:0,XS.pct,`IF(B${r}=0,0,C${r}/B${r})`).set(5,i+1,g.deadline?itYm(g.deadline):'—')});
-      OB.tables.push({name:'TabObiettivi',ref:`A1:F${state.goals.length+1}`,columns:oh});
-      OB.freeze={r:1};
-    }
-
-    // ---------- 4. Stipendi ----------
-    const ST=new XSheet('Stipendi','9333EA');sheets.push(ST);
-    const sh2=['Anno','Mese','Nome mese','Stipendio'];
-    [8,7,14,14].forEach((w,c)=>ST.width(c,w));
-    sh2.forEach((h,c)=>ST.set(c,0,h,XS.head));
-    salRows.forEach(([k,v],i)=>{const[yy,mm]=k.split('-').map(Number);ST.set(0,i+1,yy,XS.int).set(1,i+1,mm,XS.int).set(2,i+1,MONTHS[mm-1]).set(3,i+1,v,XS.money)});
-    ST.tables.push({name:'TabStipendi',ref:`A1:D${Math.max(2,salRows.length+1)}`,columns:sh2});
-    ST.freeze={r:1};
-    ST.set(5,0,'Puoi aggiungere qui gli stipendi mancanti: il Riepilogo li somma da solo.',XS.muted);
-
-    // ---------- 4b. Cedolini ----------
-    const CE=new XSheet('Cedolini','64748B');sheets.push(CE);
-    const ch=['Anno','Mese','File','Dimensione (KB)','Aggiunto il'];
-    [8,12,36,15,14].forEach((w,c)=>CE.width(c,w));
-    ch.forEach((h,c)=>CE.set(c,0,h,XS.head));
-    const pays=Object.entries(state.payslips).sort(([a],[b2])=>a.localeCompare(b2));
-    pays.forEach(([k,pp],i)=>{const[yy,mm]=k.split('-').map(Number);CE.set(0,i+1,yy,XS.int).set(1,i+1,MONTHS[mm-1]).set(2,i+1,pp.name)
-      .set(3,i+1,Math.max(1,Math.round((pp.size||0)/1024)),XS.int).set(4,i+1,pp.addedAt?new Date(pp.addedAt).toLocaleDateString('it-IT'):'')});
-    CE.tables.push({name:'TabCedolini',ref:`A1:E${Math.max(2,pays.length+1)}`,columns:ch});
-    CE.set(6,0,'I PDF dei cedolini sono nell\u2019app (Analisi → Anno) e nel backup completo.',XS.muted);
-
-    // ---------- 5. Un foglio per ogni mese ----------
-    const monthKeys=[...new Set([...moves.map(e=>keyOf(e.date)),...Object.keys(state.salary)])].sort().reverse();
-    let mDone=0;
-    for(const k of monthKeys){
-      // ogni tanto lascia respirare l'app (niente blocchi) e mostra l'avanzamento
-      if(++mDone%8===0){toast(`Preparo il file Excel… ${Math.round(mDone/monthKeys.length*100)}%`);await new Promise(r=>setTimeout(r,0))}
-      const[yy,mm]=k.split('-').map(Number);
-      const S=new XSheet(`${MS[mm-1]} ${yy}`,null);sheets.push(S);
-      [12,8,10,26,34,13,3,26,13,11,13,12,13].forEach((w,c)=>S.width(c,w));
-      const list=moves.filter(e=>keyOf(e.date)===k).sort((a,b)=>a.date.localeCompare(b.date)), n=list.length;
-      const first=11, lastR=Math.max(first,first+n-1);      // righe Excel (1-based) dell'elenco
-      const sal=state.salary[k]||0, inc=sumBy(list,e=>e.t==='Entrata'), sp=sumBy(list,e=>e.t==='Spesa');
-      S.set(0,0,`${MONTHS[mm-1]} ${yy}`,XS.title);
-      const kp=[['Stipendio',sal,null,XS.kpiV],['Altre entrate',inc,`SUMIF(C${first}:C${lastR},"Entrata",F${first}:F${lastR})`,XS.kpiV],
-        ['Spese',sp,`SUMIF(C${first}:C${lastR},"Spesa",F${first}:F${lastR})`,XS.kpiV],['Saldo',round2(sal+inc-sp),'B3+B4-B5',XS.kpiV],
-        ['% risparmio',sal+inc>0?(sal+inc-sp)/(sal+inc):'','IF(B3+B4>0,B6/(B3+B4),"")',XS.pct]];
-      kp.forEach(([l,v,f,s],i)=>S.set(0,2+i,l,XS.kpiL).set(1,2+i,v,s,f??undefined));
-      S.merges.push('B3:C3','B4:C4','B5:C5','B6:C6','B7:C7');
-      S.cfRule('B6','<cfRule type="cellIs" dxfId="0" priority="PRIO" operator="lessThan"><formula>0</formula></cfRule>');
-      ['Data','Giorno','Tipo','Categoria','Nota','Importo'].forEach((h,c)=>S.set(c,9,h,XS.head));
-      list.forEach((e,i)=>{
-        const r=first-1+i;
-        S.set(0,r,XL.serial(e.date),XS.date).set(1,r,WDAY[new Date(e.date+'T12:00:00').getDay()])
-          .set(2,r,e.t).set(3,r,e.category).set(4,r,(e.rec?'↻ ':'')+(e.receipt?'📎 ':'')+e.note).set(5,r,e.amount,e.t==='Entrata'?XS.moneyG:XS.money);
-      });
-      if(n)S.autoFilter=`A10:F${lastR}`;
-      else S.set(0,first-1,'Nessun movimento registrato in questo mese.',XS.muted);
-      // riepilogo per categoria + grafico
-      const cm=Object.create(null);list.filter(e=>e.t==='Spesa').forEach(e=>cm[e.category]=(cm[e.category]||0)+e.amount);
-      const ce=Object.entries(cm).sort((a,b)=>b[1]-a[1]);
-      ['Categoria','Speso','% del mese','Budget','Stato'].forEach((h,c)=>S.set(7+c,9,h,XS.head));
-      ce.forEach(([cat,v],i)=>{
-        const r=10+i, rr=r+1, b=state.budgets[cat];
-        S.set(7,r,cat).set(8,r,round2(v),XS.money,`SUMIFS(F$${first}:F$${lastR},D$${first}:D$${lastR},H${rr},C$${first}:C$${lastR},"Spesa")`)
-         .set(9,r,sp>0?v/sp:'',XS.pct,`IF($B$5>0,I${rr}/$B$5,"")`);
-        if(b)S.set(10,r,b,XS.money);
-        S.set(11,r,b?(v>b?'Superato':v>=.8*b?'Attenzione':'OK'):'',0,`IF(K${rr}="","",IF(I${rr}>K${rr},"Superato",IF(I${rr}>=0.8*K${rr},"Attenzione","OK")))`);
-        if(b&&isSubLimit(cat))S.set(12,r,'sotto-limite',XS.muted);
-      });
-      if(ce.length){
-        const cr=`$${11}:$${10+ce.length}`;
-        S.cfRule(`L11:L${10+ce.length}`,'<cfRule type="cellIs" dxfId="1" priority="PRIO" operator="equal"><formula>"Superato"</formula></cfRule>');
-        const q=XL.q(S.name);
-        S.charts.push({from:[7,12+ce.length],to:[12,30+ce.length],xml:XC.pie(`Spese di ${MONTHS[mm-1].toLowerCase()} per categoria`,
-          {ref:`${q}!$H$11:$H$${10+ce.length}`,cache:ce.map(x=>x[0])},{name:'Speso',ref:`${q}!$I$11:$I$${10+ce.length}`,cache:ce.map(x=>round2(x[1]))},ce.map(x=>xlCatColor(x[0])))});
-      }
-      S.freeze={r:10};
-    }
-
-    // ---------- 0. Indice con i collegamenti ----------
-    const dates=moves.map(e=>e.date);
-    [30,70].forEach((w,c)=>IX.width(c,w));
-    IX.set(0,0,'Budget Flow — i tuoi dati',XS.title);
-    IX.set(0,1,`Creato il ${new Date().toLocaleDateString('it-IT')} con Budget Flow ${APP_VERSION}. Clicca il nome di un foglio per aprirlo.`,XS.muted);
-    const allE=sumBy(state.expenses,()=>true), allI=round2(sumBy(state.incomes,()=>true)+Object.values(state.salary).reduce((t,v)=>t+v,0));
-    [['Periodo',dates.length?`dal ${itDate(dates[0])} al ${itDate(dates[dates.length-1])}`:'—'],
-     ['Movimenti registrati',`${state.expenses.length} spese · ${state.incomes.length} entrate`],
-     ['Totale spese',euroRaw(allE)],['Totale entrate (stipendi compresi)',euroRaw(allI)],['Risparmio complessivo',euroRaw(allI-allE)]]
-      .forEach(([l,v],i)=>IX.set(0,3+i,l,XS.kpiL).set(1,3+i,v,XS.sub));
-    IX.set(0,9,'Foglio',XS.head).set(1,9,'Cosa contiene',XS.head);
-    const DESC={Riepilogo:'I 12 mesi dell\u2019anno scelto (menu nella cella gialla) con entrate, spese, saldo e 3 grafici',
-      Anni:'Confronto anno per anno con grafico',Categorie:'Spese di ogni categoria mese per mese, mappa di colore e grafici',
-      Budget:'Budget mensili, speso nel mese e negli ultimi 12 mesi',Movimenti:'Tutte le spese ed entrate, con filtri su ogni colonna',
-      Ricorrenti:'Mutuo, affitto, abbonamenti e altre spese automatiche',Stipendi:'Lo stipendio di ogni mese',Cedolini:'Elenco dei cedolini PDF allegati'};
-    sheets.slice(1).forEach((sh,i)=>{
-      const r=10+i;
-      IX.set(0,r,sh.name,XS.link).set(1,r,DESC[sh.name]||'Movimenti, totali, stato del budget e grafico del mese');
-      IX.links.push({ref:XL.ref(0,r),loc:`${XL.q(sh.name)}!A1`,text:sh.name});
-    });
-
-    const blob=await buildXlsx(sheets);
+    const{sheets,names,monthKeys}=await xlBook(p=>toast(`Preparo il file Excel… ${Math.round(p*100)}%`));
+    const blob=await buildXlsx(sheets,names);
     download(`budget_${todayStr()}.xlsx`,blob,blob.type);
     toast(`Excel scaricato: ${sheets.length} fogli (${monthKeys.length} mensili)`);
   }catch(err){console.error(err);alert('Esportazione non riuscita: '+err.message)}

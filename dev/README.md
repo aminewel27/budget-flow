@@ -14,7 +14,8 @@ npx playwright install chromium
 node dev/tests/run_all.js
 ```
 
-- Esegue 22 gruppi di test con Chromium, su telefono (Pixel 7) e su PC:
+- Esegue 26 gruppi di test con Chromium, su telefono (Pixel 7) e su PC:
+- I test `t_x1_excel.js`, `t_x2_excel.js` e `t_g69_excel.js` scaricano il file Excel dall'app, lo controllano con `xlsx_check.js` (regole di Microsoft Excel) e lo ricalcolano con LibreOffice (`soffice`): se manca, quella parte salta con un avviso.
   - funzioni principali;
   - schede;
   - aggiunta e modifica;

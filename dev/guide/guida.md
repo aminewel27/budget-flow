@@ -331,16 +331,30 @@ Premi {{PDF}}: si apre la finestra di stampa con il solo riepilogo. Scegli **Sal
 # 16 Excel completo
 Il pulsante **Excel** in alto (o **Impostazioni → Scarica Excel completo**, o **Analisi → Anno**) crea un vero file **.xlsx** che si apre con Excel, LibreOffice, Google Fogli e Numbers. Con molti dati la preparazione richiede qualche secondo e l'avanzamento è mostrato in basso.
 
-Il file contiene:
-- **Indice** con i collegamenti a tutti i fogli e i totali generali;
-- **Riepilogo** dei 12 mesi (scegli l'anno dal menu nel foglio) con 3 grafici;
-- **Anni**: confronto anno per anno;
-- **Categorie** mese per mese, con mappa di colore e grafici;
-- **Budget**, **Ricorrenti**, **Obiettivi**, **Stipendi** e **Cedolini**;
-- **Movimenti**: tutte le spese ed entrate in una tabella con filtri;
-- un foglio per ogni mese, con elenco, stato del budget e grafico.
+Il file si apre sulla **Dashboard**: tessere del mese e dell'anno (speso, entrate, risparmio, budget usato, mese più caro), le 8 categorie principali, il budget del mese e 4 grafici. **Anno e mese si scelgono qui**, dai menu nelle due celle gialle in alto: Riepilogo, Categorie, Gruppi e Budget seguono la stessa scelta. Il file usa i colori dell'app, si stampa bene (ogni foglio largo una pagina, intestazioni ripetute, la Dashboard in una pagina sola) e in ogni foglio «← Indice» riporta all'indice.
 
-Le colonne in euro sono **formule**: se aggiungi righe nel foglio Movimenti o Stipendi, i riepiloghi si aggiornano da soli. Con **Esporta CSV** ottieni un file semplice con tutti i movimenti; se lo reimporti, note, rimborsi ed etichette tornano come erano (il conto solo se esiste già con lo stesso nome).
+Il file contiene:
+- **Dashboard** con il quadro a colpo d'occhio, tutto calcolato con formule;
+- **Indice** con i totali generali (calcolati), una legenda «come si usa», i collegamenti a tutti i fogli e i mesi in una griglia anno × mese;
+- **Riepilogo** dei 12 mesi dell'anno scelto, con 3 grafici;
+- **Anni**: confronto anno per anno;
+- **Categorie** mese per mese, con mappa di colore e grafico a barre;
+- **Budget** (è anche l'elenco delle categorie: scrivi budget e gruppo; mostra il mese scelto nella Dashboard e i 12 mesi prima), **Gruppi** (con grafico), **Ricorrenti** (con stato e costo annuo), **Obiettivi** e **Versamenti obiettivi**, **Stipendi** e **Cedolini**;
+- **Conti** (saldo di oggi calcolato), **Spostamenti** e **Debiti** (chi deve a chi), se li usi;
+- **Mutui e prestiti** e un **Piano** per ognuno, rata per rata, calcolato dai dati del contratto (celle gialle): cambi tasso, durata o un versamento e il piano si ricalcola;
+- **Prossimi 30 giorni**: uscite ed entrate previste e saldo giorno per giorno;
+- **Movimenti**: tutte le spese ed entrate in una tabella con filtri e menu a tendina (tipo, categoria, conto);
+- un foglio per ogni mese, con elenco, stato del budget (OK, attenzione, superato), grafico e collegamenti al mese prima e dopo.
+
+## Come lavorarci
+È un file in cui lavorare: i dati si scrivono in pochi fogli e **tutto il resto è formula**.
+- **Dove scrivi**: Movimenti, Stipendi, Budget (colonne B e H), Ricorrenti, Conti, Spostamenti, Debiti, Versamenti obiettivi e le celle gialle dei Piani.
+- **Una spesa nuova**: scrivila nella prima riga vuota in fondo a Movimenti (data, tipo, categoria, importo; un rimborso è una spesa con il meno). Dashboard, Riepilogo, Categorie, Budget, Conti, il foglio del mese e i grafici si aggiornano da soli.
+- **Tieni Movimenti in ordine di data**: l'elenco dei fogli dei mesi lo richiede. Se non lo è, i fogli dei mesi lo segnalano in rosso (i totali restano giusti).
+- **Una categoria nuova**: scrivila in una riga libera del foglio Budget, così compare nei menu a tendina.
+- **Un conto rinominato**: cambia il nome anche negli altri fogli (cerca e sostituisci), perché i fogli si collegano per nome.
+
+Con **Esporta CSV** ottieni un file semplice con tutti i movimenti; se lo reimporti, note, rimborsi ed etichette tornano come erano (il conto solo se esiste già con lo stesso nome).
 
 !!(excel_pc.jpg) Impostazioni → Scarica i tuoi dati in Excel (computer)
 

@@ -1,10 +1,10 @@
 {
-  "version": "2026.12.69",
+  "version": "2026.12.70",
   "date": "26/12/2026",
   "notes": [
-    "Analisi si apre su «Domande»: sto rispettando i budget? dove posso risparmiare? come va rispetto all'anno scorso? (Grafici e Anno restano come prima)",
-    "Piani: in alto quanto puoi spendere al giorno restando nei budget, barre con il segno di dove dovresti essere oggi, obiettivi con la data d'arrivo stimata",
-    "Nuovo riquadro «Prossimi 30 giorni»: bollette, rate, spese ed entrate in programma e il punto più basso del saldo dei conti (lo stipendio conta solo se l'hai inserito)",
-    "Su PC Analisi e Piani su due colonne; revisione del giudice"
+    "Excel completo rifatto: si apre su una Dashboard con anno e mese a scelta, cifre principali, grafici, categorie e budget",
+    "Tutto è formula: se cambi un importo, aggiungi una riga in Movimenti o modifichi stipendi, budget o tasso di un prestito, riepiloghi, fogli dei mesi, Indice e grafici si aggiornano",
+    "Fogli nuovi: Mutui e prestiti con piano rata per rata ricalcolabile, Conti con saldo, Spostamenti, Debiti, Prossimi 30 giorni, Versamenti obiettivi; menu a tendina per categoria, conto e tipo",
+    "Grafica con i colori dell'app, grafici più leggibili, budget superati in rosso, «← Indice» in ogni foglio, stampa larga una pagina"
   ]
 }
