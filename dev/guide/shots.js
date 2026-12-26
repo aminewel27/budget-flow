@@ -14,7 +14,21 @@ async function open(b,opt=PHONE){
 // mutuo inventato: 120.000 € · TAN 3,10% · 300 rate · spese 1,50 € · prima rata 15/01/2025
 const LOAN=()=>{state.loans=[{id:'lnDemo',icon:'🏠',name:'Mutuo casa',P:120000,tan:3.1,n:300,start:'2025-01-15',fee:1.5,ev:[],u:now()}];save();show('budget')};
 const top=async(p,sel,off=70)=>{await p.evaluate(([s,o])=>{document.activeElement?.blur?.();const el=document.querySelector(s);scrollTo(0,el.getBoundingClientRect().top+scrollY-o)},[sel,off]);await p.waitForTimeout(300)};
+const DEMO=JSON.stringify(require('./demo').demo());
+// archivio inventato (demo.js) caricato nella pagina; poi si va alla scheda indicata
+const withDemo=async(b,tab,opt)=>{const p=await open(b,opt);await p.evaluate(d=>{local.tourDone=1;local.subLimSeen=1;local.orgAsked=1;local.migSalute=1;writeJSON(LOCAL_KEY,local);
+    state=normalize(JSON.parse(d));idxValid=false;save();state.meta.lastBackupAt=new Date().toISOString();persist();document.querySelectorAll('dialog[open]').forEach(x=>x.close())},DEMO);
+  await p.waitForTimeout(300);await p.evaluate(t=>{show(t);scrollTo(0,0);document.activeElement?.blur?.()},tab);await p.waitForTimeout(600);
+  await p.evaluate(()=>document.querySelectorAll('.toast').forEach(t=>t.remove()));return p};
 const SCENES={
+  home:async b=>withDemo(b,'dash'),
+  oggi:async b=>withDemo(b,'dash'),   // il riquadro «Oggi puoi spendere» è in cima alla Home
+
+  in_arrivo:async b=>{const p=await withDemo(b,'dash');await p.evaluate(()=>{const el=$('upCard');el.scrollIntoView({block:'start'});const sc=document.scrollingElement;sc.scrollTop-=80;for(const m of document.querySelectorAll('main,.main,#app'))if(m.scrollHeight>m.clientHeight)m.scrollTop=el.offsetTop-80});await p.waitForTimeout(400);return p},
+  aggiunta:async b=>{const p=await withDemo(b,'dash');await p.evaluate(()=>openAdd(todayStr(),true));await p.waitForTimeout(800);return p},
+  analisi:async b=>withDemo(b,'dom'),
+  piani_budget:async b=>withDemo(b,'budget'),
+
   mutuo:async b=>{const p=await open(b);await p.evaluate(LOAN);await p.waitForTimeout(400);await top(p,'#loanCard');return p},
   mutuo_versamento:async b=>{const p=await open(b);await p.evaluate(LOAN);await p.waitForTimeout(300);
     await p.click('[data-ln-simopen="lnDemo"]');await p.fill('[data-ln-sim="amt"][data-id="lnDemo"]','10000');

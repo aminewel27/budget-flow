@@ -36,5 +36,5 @@ node dev/guide/build.js
 
 - `guida.md` è il testo della guida. Le regole di scrittura sono in cima al file.
 - `img/` contiene le schermate.
-- `shots.js` rifà dall'app le schermate che cambiano tra una versione e l'altra (per ora quelle del mutuo). Per aggiungerne altre, inserisci una scena nell'elenco `SCENES`.
+- `shots.js` rifà dall'app le schermate che cambiano tra una versione e l'altra (Home, «Oggi», In arrivo, aggiunta, Analisi, Piani, mutuo) con i dati inventati di `demo.js`. Per aggiungerne altre, inserisci una scena nell'elenco `SCENES`.
 - `build.js` crea `guide/Guida_completa.pdf` con copertina e indice, e prende il numero di versione da `version.json`. Richiede `pdftotext` e `pdfinfo` (pacchetto poppler-utils).
