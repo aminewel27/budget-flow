@@ -28,7 +28,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.72';
+const APP_VERSION='2026.12.73';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -57,6 +57,7 @@ const kEu=v=>Math.abs(v)>=1000?(v/1000).toFixed(1).replace('.',',').replace(/,0$
 const SMOOTH=()=>matchMedia('(prefers-reduced-motion:reduce)').matches||document.documentElement.dataset.motion==='off'?'auto':'smooth';   // anche con Animazioni «No» in Impostazioni › Aspetto
 const euroRaw=n=>fmt.format(Number(n)||0);          // per esportazioni: sempre con l'importo vero
 let privOn=false;                                   // modalità privata: importi nascosti sullo schermo
+var BF_LOCKED=false;                                // S1: app bloccata col PIN: niente disegni né finestre finché non si sblocca
 const euro=n=>privOn?'••• €':euroRaw(n);
 const FMT0=new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',maximumFractionDigits:0,minimumFractionDigits:0,useGrouping:'always'});
 const euroInt=n=>privOn?'••• €':FMT0.format(Math.round(Number(n)||0));   // cifre «circa» (frase della Home): senza centesimi
@@ -643,6 +644,7 @@ function goMonth(delta){
 const KEEP_FOCUS=['annualTable','budgetList'];
 function render(){
   if(!state)return;
+  if(BF_LOCKED){LKS.later=true;return}   // S1: bloccata col PIN: si ridisegna allo sblocco (nessun importo nella pagina)
   const a=document.activeElement;let keep=null;
   for(const id of KEEP_FOCUS){
     const c=$(id);
@@ -1768,7 +1770,7 @@ async function download(name,content,type){
   a.href=url;a.download=name;document.body.append(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
-async function downloadJson(light){
+async function downloadJson(light,pass){
   if(!state)return;
   const out={...structuredClone(state),schema:SCHEMA,appVersion:APP_VERSION};let missing=0;
   if(light)for(const e of out.expenses)if(e.receipt)delete e.receipt.data;   // leggero: le foto restano solo come riferimento
@@ -1777,19 +1779,104 @@ async function downloadJson(light){
   }
   state.meta.lastBackupAt=new Date().toISOString();out.meta.lastBackupAt=state.meta.lastBackupAt;
   persistLocal();
-  const fname=`budget_data_${todayStr()}${light?'_leggero':''}.json`;
-  download(fname,JSON.stringify(out),'application/json');
+  const fname=`budget_data_${todayStr()}${light?'_leggero':''}${pass?'_protetto':''}.json`;
+  const text=JSON.stringify(out);
+  download(fname,pass?await bkEncrypt(text,pass):text,'application/json');
   renderBackupBadge();renderBanner();
   // si dice dove cercare il file e a cosa serve (chi è poco pratico non lo sa)
-  toast((light?'Backup leggero scaricato':'Backup scaricato')+`: ${fname}, di solito nella cartella Download. Tienilo: serve a recuperare tutto`+(missing?` (${missing} allegati non presenti su questo dispositivo)`:'')+'.');
+  toast((light?'Backup leggero scaricato':'Backup scaricato')+(pass?' e protetto da password':'')+`: ${fname}, di solito nella cartella Download. Tienilo: serve a recuperare tutto`+(pass?' (senza la password non si apre)':'')+(missing?` (${missing} allegati non presenti su questo dispositivo)`:'')+'.');
 }
+/* S1 · Backup protetto da password (facoltativo, proposto di default): AES-GCM 256 con chiave PBKDF2-SHA256 (600.000 passaggi)
+   dalla password. L'intestazione (formato, parametri) è legata al contenuto: se qualcuno la cambia il file non si apre.
+   I backup in chiaro di prima si ripristinano come sempre. Excel e CSV restano in chiaro (lo dice l'interfaccia). */
+const BK_FMT='budget-flow-backup-protetto',BK_ITER=600000,BK_MIN=8;   // scelta dell'utente: almeno 8 caratteri (si consigliano 3-4 parole a caso)
+const b64eBig=u8=>{let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)};
+const b64dBig=t=>{const s=atob(String(t||'')),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
+async function bkKey(pass,salt,iter){
+  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(String(pass).normalize('NFC')),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:iter},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+const BK_UNZIP_MAX=1.2e9;   // giudice 73: un file costruito apposta non può espandersi senza limite (un backup vero resta molto sotto)
+async function bkGz(u8,zip){
+  const rd=new Blob([u8]).stream().pipeThrough(zip?new CompressionStream('gzip'):new DecompressionStream('gzip')).getReader(),parts=[];let n=0;
+  for(;;){const{done,value}=await rd.read();if(done)break;n+=value.length;if(n>BK_UNZIP_MAX){try{await rd.cancel()}catch{}throw Object.assign(new Error('backup protetto troppo grande da aprire'),{bk:'fmt'})}parts.push(value)}
+  const out=new Uint8Array(n);let o=0;for(const v of parts){out.set(v,o);o+=v.length}return out;
+}
+const bkHead=o=>JSON.stringify({format:o.format,v:o.v,kdf:{name:o.kdf?.name,hash:o.kdf?.hash,iter:o.kdf?.iter,salt:o.kdf?.salt},enc:{name:o.enc?.name,iv:o.enc?.iv},zip:o.zip||''});
+const isBkEnc=d=>!!d&&typeof d==='object'&&d.format===BK_FMT;
+async function bkEncrypt(text,pass){
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  let data=new TextEncoder().encode(text),zip='';
+  if(typeof CompressionStream==='function'){try{data=await bkGz(data,true);zip='gzip'}catch{}}   // più piccolo (le foto in base64 si comprimono poco, il testo molto)
+  const o={format:BK_FMT,v:1,kdf:{name:'PBKDF2',hash:'SHA-256',iter:BK_ITER,salt:b64eBig(salt)},enc:{name:'AES-GCM',iv:b64eBig(iv)},zip};
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode(bkHead(o))},await bkKey(pass,salt,BK_ITER),data);
+  return JSON.stringify({...o,info:'Backup di Budget Flow protetto da password: si apre solo dall\u2019app (Impostazioni \u203a Backup \u203a Importa backup) con la password scelta.',data:b64eBig(new Uint8Array(ct))});
+}
+function bkCheck(o){
+  const fmt=m=>Object.assign(new Error(m),{bk:'fmt'});
+  if(o.v!==1)throw fmt(o.v>1?'il backup protetto è stato creato da una versione più recente dell\u2019app: aggiorna prima l\u2019app':'formato del backup protetto non riconosciuto');
+  if(o.kdf?.name!=='PBKDF2'||o.kdf.hash!=='SHA-256'||o.enc?.name!=='AES-GCM'||!(o.kdf.iter>=1e5&&o.kdf.iter<=5e6)||typeof o.data!=='string')throw fmt('formato del backup protetto non riconosciuto');
+  if(o.zip&&o.zip!=='gzip')throw fmt('formato del backup protetto non riconosciuto');
+  if(o.zip&&typeof DecompressionStream!=='function')throw fmt('questo browser è troppo vecchio per aprire il backup protetto: aggiornalo o usa Chrome, Edge, Firefox o Safari recenti');
+}
+async function bkDecrypt(o,pass){
+  bkCheck(o);
+  let pt;
+  try{pt=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64dBig(o.enc.iv),additionalData:new TextEncoder().encode(bkHead(o))},await bkKey(pass,b64dBig(o.kdf.salt),o.kdf.iter),b64dBig(o.data)))}
+  catch{throw Object.assign(new Error('password sbagliata (oppure il file è stato modificato o è rovinato)'),{bk:'pass'})}
+  if(o.zip)pt=await bkGz(pt,false);
+  return new TextDecoder().decode(pt);
+}
+// finestra «Proteggi il backup»: la scelta proposta è con la password; «senza password» resta a un tocco
+function askBackup(light){
+  if(!state)return;
+  const d=$('bkDlg');d.dataset.light=light?'1':'';
+  $('bkPass1').value=$('bkPass2').value='';$('bkShow').checked=false;bkShowPass(false);$('bkMsg').textContent='';$('bkGo').disabled=false;$('bkPlain').disabled=false;
+  $('bkTitle').textContent=light?'Backup leggero (senza foto)':'Backup completo';
+  d.showModal();setTimeout(()=>$('bkPass1').focus(),50);
+}
+function bkShowPass(on){for(const id of['bkPass1','bkPass2'])$(id).type=on?'text':'password'}
+function bkClear(){$('bkPass1').value=$('bkPass2').value=''}
+let bkIn=null;   // ripristino in corso di un backup protetto: {o,res}
+function askBackupPass(o){
+  return new Promise(res=>{bkIn={o,res};$('bkInPass').value='';$('bkInMsg').textContent='';$('bkInGo').disabled=false;$('bkInDlg').showModal();setTimeout(()=>$('bkInPass').focus(),50)});
+}
+(()=>{
+  $('bkShow').addEventListener('change',ev=>bkShowPass(ev.target.checked));
+  $('bkForm').addEventListener('submit',async ev=>{
+    ev.preventDefault();
+    const a=$('bkPass1').value,b=$('bkPass2').value;
+    if(a.length<BK_MIN){$('bkMsg').textContent=`La password deve avere almeno ${BK_MIN} caratteri.`;$('bkPass1').focus();return}
+    if(a!==b){$('bkMsg').textContent='Le due password non coincidono: riscrivila uguale nel secondo campo.';$('bkPass2').focus();return}
+    $('bkGo').disabled=$('bkPlain').disabled=true;$('bkMsg').textContent='Protezione del file in corso…';
+    try{await downloadJson(!!$('bkDlg').dataset.light,a);$('bkDlg').close()}
+    catch(err){logError(err,'backup protetto');$('bkMsg').textContent='Non riuscito: '+(err?.message||err)+'. Puoi riprovare o scaricarlo senza password.'}
+    finally{bkClear();$('bkGo').disabled=$('bkPlain').disabled=false}
+  });
+  $('bkPlain').addEventListener('click',async()=>{const light=!!$('bkDlg').dataset.light;bkClear();$('bkDlg').close();await downloadJson(light)});
+  $('bkCancel').addEventListener('click',()=>{bkClear();$('bkDlg').close()});
+  $('bkDlg').addEventListener('close',bkClear);
+  $('bkInForm').addEventListener('submit',async ev=>{
+    ev.preventDefault();if(!bkIn)return;
+    const pass=$('bkInPass').value;if(!pass){$('bkInMsg').textContent='Scrivi la password del backup.';return}
+    $('bkInGo').disabled=true;$('bkInMsg').textContent='Apertura in corso…';
+    try{const t=await bkDecrypt(bkIn.o,pass);const r=bkIn.res;bkIn=null;$('bkInPass').value='';$('bkInDlg').close();r(t)}
+    catch(err){if(err?.bk==='pass'){$('bkInMsg').textContent='Password sbagliata: riprova. (I dati attuali non sono cambiati.)';$('bkInPass').select()}
+      else{const r=bkIn.res;bkIn=null;$('bkInDlg').close();r(Promise.reject(err))}}
+    finally{$('bkInGo').disabled=false}
+  });
+  $('bkInCancel').addEventListener('click',()=>$('bkInDlg').close());
+  $('bkInDlg').addEventListener('close',()=>{$('bkInPass').value='';if(bkIn){const r=bkIn.res;bkIn=null;r(null)}});
+})();
 $('importFile').addEventListener('change',async()=>{
   const f=$('importFile').files[0];
   $('importFile').value='';
   if(!f)return;
   let data;
   try{
+    if(f.size>300*1048576)throw new Error('il file supera 300 MB: non è un backup di Budget Flow (o è troppo grande da leggere sul telefono)');   // S3: niente blocco dell'app con file enormi
     data=JSON.parse(await f.text());
+    if(isBkEnc(data)){bkCheck(data);const t=await askBackupPass(data);if(t==null){toast('Importazione annullata: i dati non sono cambiati');return}data=JSON.parse(t)}
     if(!data||typeof data!=='object'||!Array.isArray(data.expenses))throw new Error('struttura non valida: manca "expenses"');
     if((data.schema||1)>SCHEMA)throw new Error('il backup è stato creato da una versione più recente dell\u2019app: aggiorna prima l\u2019app');
   }catch(err){alert('File non valido: '+err.message+'\nI dati esistenti non sono stati modificati.');return}
@@ -2091,7 +2178,7 @@ async function buildXlsx(sheets,userNames=[]){
 // Ogni formula porta anche il valore calcolato qui: le anteprime che non ricalcolano (iPhone, Mail, pandas) mostrano i numeri veri.
 let xlsBusy=false;
 function xlSheetName(base,taken){
-  const n=String(base).replace(/[\[\]:*?\/\\']/g,' ').replace(/\s+/g,' ').trim().slice(0,31).trim()||'Foglio';
+  const n=String(base).replace(/[\[\]:*?\/\\'"]/g,' ').replace(/\s+/g,' ').trim().slice(0,31).trim()||'Foglio';
   let c=n,k=2;while(taken.has(c.toLowerCase())){const suf=' '+k++;c=n.slice(0,31-suf.length).trim()+suf}
   taken.add(c.toLowerCase());return c;
 }
@@ -2907,6 +2994,7 @@ async function wipeAll(){
    - Gist "cedolini": <fid>.N (PDF cifrati), scaricati solo quando servono
    - Unione per elemento: vince la modifica più recente, le eliminazioni si propagano
    ================================================================ */
+const NEW_PASS_MIN=12;   // passphrase di un cloud nuovo o rinnovato (S2); per collegarsi a uno esistente bastano 8 caratteri come prima
 const MAIN_DESC='Budget Flow · dati cifrati', PDF_DESC='Budget Flow · cedolini cifrati', CHUNK=900000;
 const README='Dati cifrati di Budget Flow. Non modificare né eliminare questi file: servono alla sincronizzazione.';
 const syncSt={busy:false,again:false,error:'',timer:0,lastAuto:0};
@@ -2959,9 +3047,9 @@ async function gh(path,{method='GET',body,token=sync?.token,etag}={}){
     if(!r)throw Object.assign(new Error('Sei offline: le modifiche restano su questo dispositivo e partono da sole appena torna la connessione'),{offline:true});
   }
   if(r.status===304)return{notModified:true};
-  if(r.status===401)throw new Error('Token GitHub non valido, revocato o scaduto');
+  if(r.status===401)throw Object.assign(new Error('Token GitHub non valido, revocato o scaduto: sul dispositivo dove l\u2019hai cambiato premi «Sincronizza ora», oppure qui «Cambia token»'),{code:401});
   if(r.status===403||r.status===429)throw new Error('GitHub ha rifiutato la richiesta: il token deve avere il permesso "gist" (o è stato superato il limite di richieste)');
-  if(r.status===404)throw Object.assign(new Error('Dati di sincronizzazione non trovati su GitHub (Gist eliminato?)'),{code:404});
+  if(r.status===404)throw Object.assign(new Error('Dati di sincronizzazione non trovati su GitHub (Gist eliminato, o cifratura rinnovata da un altro dispositivo): scollega e ricollega questo dispositivo'),{code:404});
   if(!r.ok)throw new Error('Errore GitHub '+r.status);
   const j=r.status===204?null:await r.json();
   if(j&&method==='GET')j._etag=r.headers.get('ETag');
@@ -3076,16 +3164,26 @@ const stable=v=>{let c;try{c=stableCopy(v)}catch{return stableRef(v)}return JSON
 const fromShared=r=>normalize({...r,meta:{okIds:r.okIds}});
 
 // --- Collegamento ---
-async function connectSync(){
-  const token=$('syncToken').value.trim(), pass=$('syncPass').value;
+/* opts (da un codice QR di collegamento, S2): {token, pass, gistId, pdfGistId}. Il token arrivato dal QR resta solo in memoria
+   (mai nel campo, mai nell'indirizzo) e si usa il Gist indicato dal QR, non uno trovato per nome. Restituisce true se collegato. */
+async function connectSync(opts){
+  const fromLink=!!opts?.token;
+  const token=fromLink?opts.token:$('syncToken').value.trim(), pass=fromLink?opts.pass:$('syncPass').value;
   if(!token)return invalid($('syncToken'),'Incolla il token GitHub');
-  if(pass.length<8)return invalid($('syncPass'),'La passphrase deve avere almeno 8 caratteri');
+  if(pass.length<8){if(fromLink)throw new Error('La passphrase deve avere almeno 8 caratteri');return invalid($('syncPass'),'La passphrase deve avere almeno 8 caratteri')}
   if(!crypto.subtle)return alert('La cifratura richiede che la pagina sia aperta da https:// (o come file locale su PC).');
   const btn=$('btnConnect');btn.disabled=true;btn.textContent='Collegamento…';
   try{
     const user=await gh('/user',{token});
-    const gists=await gh('/gists?per_page=100',{token});
-    let main=gists.find(g=>g.description===MAIN_DESC), pdf=gists.find(g=>g.description===PDF_DESC), key, remote=null;
+    let main,pdf,key,remote=null;
+    if(fromLink){
+      main=await gh('/gists/'+opts.gistId,{token}).catch(err=>{throw err.code===404?new Error('Il cloud indicato dal codice non esiste più (la cifratura è stata rinnovata?): genera un nuovo codice sull\u2019altro dispositivo'):err});
+      if(main.description!==MAIN_DESC)throw new Error('Il codice non indica i dati di Budget Flow');
+      pdf=opts.pdfGistId?{id:opts.pdfGistId}:null;
+    }else{
+      const gists=await gh('/gists?per_page=100',{token});
+      main=gists.find(g=>g.description===MAIN_DESC);pdf=gists.find(g=>g.description===PDF_DESC);
+    }
     if(main){
       main=await gh('/gists/'+main.id,{token});
       const salt=main.files['salt.txt']?.content;
@@ -3097,6 +3195,7 @@ async function connectSync(){
         catch{throw new Error('Passphrase errata: deve essere identica a quella usata sull’altro dispositivo')}
       }
     }else{
+      if(pass.length<NEW_PASS_MIN)return invalid($('syncPass'),`Per un nuovo cloud scegli una passphrase di almeno ${NEW_PASS_MIN} caratteri (meglio 4 parole a caso): protegge i dati anche se qualcuno ottiene il token`);
       const salt=b64(crypto.getRandomValues(new Uint8Array(16)));
       key=await deriveKey(pass,salt);
       main=await gh('/gists',{method:'POST',token,body:{description:MAIN_DESC,public:false,files:{'README.md':{content:README},'salt.txt':{content:salt}}}});
@@ -3107,22 +3206,23 @@ async function connectSync(){
       if(n){
         const v=await choose('Nel cloud ci sono già dei dati',`<p>Nel cloud ci sono <b>${remote.expenses?.length||0} spese</b>; su questo dispositivo ci sono <b>${n} movimenti</b>.</p><p class="muted">«Unisci» tiene tutto: i movimenti di questo dispositivo e quelli del cloud.</p>`,
           [{v:'merge',label:'Unisci (consigliato)',primary:true},{v:'replace',label:'Sostituisci con il cloud…'},{v:'no',label:'Non collegare'}]);
-        if(v!=='merge'&&v!=='replace'){toast('Collegamento annullato: non è cambiato nulla');return}
+        if(v!=='merge'&&v!=='replace'){toast('Collegamento annullato: non è cambiato nulla');return false}
         if(v==='replace'){
-          if(!confirm(`I ${n} movimenti di questo dispositivo verranno sostituiti da quelli del cloud.\nPer 7 giorni potrai tornare indietro da «Ripristina i dati di prima».\n\nContinuare?`)){toast('Collegamento annullato: non è cambiato nulla');return}
-          if(!await safePreReplace())return;
+          if(!confirm(`I ${n} movimenti di questo dispositivo verranno sostituiti da quelli del cloud.\nPer 7 giorni potrai tornare indietro da «Ripristina i dati di prima».\n\nContinuare?`)){toast('Collegamento annullato: non è cambiato nulla');return false}
+          if(!await safePreReplace())return false;
           replaceAll(fromShared(remote));persistLocal();
         }
       }
     }
     if(!pdf)pdf=await gh('/gists',{method:'POST',token,body:{description:PDF_DESC,public:false,files:{'README.md':{content:README}}}});
-    sync={token,login:user.login,gistId:main.id,pdfGistId:pdf.id,key,uploaded:[],pdfCheckedAt:0,pdfDirty:true,lastSyncAt:0};
+    sync={token,login:user.login,gistId:main.id,pdfGistId:pdf.id,key,uploaded:[],pdfCheckedAt:0,pdfDirty:true,lastSyncAt:0,tokAt:Date.now()};   // tokAt: un token.enc più vecchio non sostituisce quello appena inserito
     writeJSON(SYNC_KEY,sync);
     $('syncToken').value='';$('syncPass').value='';
     await syncNow();
     if(syncSt.error)alert('Collegato, ma la prima sincronizzazione non è riuscita: '+syncSt.error);
     else toast(remote?'Collegato: dati uniti a quelli del cloud':'Collegato: i dati sono ora nel cloud, cifrati');
-  }catch(err){alert('Collegamento non riuscito: '+err.message)}
+    return true;
+  }catch(err){if(fromLink)throw err;alert('Collegamento non riuscito: '+err.message)}
   finally{btn.disabled=false;btn.textContent='Collega';applyTheme();render()}
 }
 function disconnectSync(){
@@ -3158,6 +3258,7 @@ async function syncNow(manual){
         if((raw.schema||1)>SCHEMA){syncSt.outdated=true;renderUpdate();throw new Error('I dati nel cloud sono stati salvati da una versione più recente dell\u2019app: aggiorna l\u2019app su questo dispositivo per continuare a sincronizzare.')}
         remote=fromShared(raw);
       }
+      await adoptSharedToken(g.files['token.enc']?.content);   // token cambiato su un altro dispositivo (S2): lo prende da solo
       const before=stable(shared(state));
       if(remote)state=mergeStates(state,remote);
       generated=applyRecurring();
@@ -3173,10 +3274,12 @@ async function syncNow(manual){
     await syncPdfs();
     if(changeSeq===seq)sync.dirty=false; // modifiche fatte durante la sincronizzazione: restano "in attesa"
     sync.lastSyncAt=Date.now();writeJSON(SYNC_KEY,sync);try{renderBackupBadge();renderBanner()}catch{}
-    syncSt.fails=0;
+    syncSt.fails=0;syncSt.anonTried=false;
     if(changed){applyTheme();render()}   // dati o aspetto arrivati da un altro dispositivo
     if(manual)toast('Sincronizzazione completata');
   }catch(err){
+    // token revocato dopo un «Cambia token» fatto altrove: il nuovo token (cifrato) è nel Gist, leggibile senza token da chi ne conosce l'indirizzo
+    if(err.code===401&&!syncSt.anonTried){syncSt.anonTried=true;if(await adoptTokenAnon()){syncSt.again=true;return}}   // finally: nuovo giro fra 300 ms col token nuovo
     syncSt.error=err.message;syncSt.offline=!!err.offline;
     if(manual)toast(err.offline?'Sei offline: le modifiche partiranno appena torna la connessione':'Sincronizzazione non riuscita: '+err.message);
     // nuovo tentativo automatico: 10 s, 20 s, 40 s… fino a 5 minuti
@@ -3241,16 +3344,16 @@ const on=(id,ev,fn)=>$(id).addEventListener(ev,fn);
 document.querySelector('.tabs').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b?.dataset.tab)show(b.dataset.tab==='graf'?anaTab():b.dataset.tab)});   // Analisi: l'ultima vista usata (all'inizio Domande)
 // finché i dati non sono caricati, i pulsanti in alto e in basso non fanno nulla
 document.addEventListener('click',ev=>{if(!state&&ev.target.closest?.('.top,.tabs,.fab')){ev.stopImmediatePropagation();ev.preventDefault()}},true);
-on('backupBadge','click',()=>downloadJson(false));
+on('backupBadge','click',()=>askBackup(false));
 on('syncBadge','click',()=>{if(sync)syncNow(true);else{show('dati');$('syncCard').scrollIntoView({block:'start'});setTimeout(()=>$('syncToken').focus(),300)}});
-on('bannerDl','click',()=>downloadJson(false));
-on('unsavedDl','click',()=>downloadJson(false));
+on('bannerDl','click',()=>askBackup(false));
+on('unsavedDl','click',()=>askBackup(false));
 on('bannerAuto','click',()=>{show('dati');$('abPick').click()});
 on('bannerLater','click',()=>{local.snoozeUntil=Date.now()+3*864e5;writeJSON(LOCAL_KEY,local);renderBanner()});
 on('btnCsv','click',exportCsv);
 document.addEventListener('click',ev=>{if(ev.target.closest('.xlsBtn'))exportExcel()});
-on('btnJson2','click',()=>downloadJson(false));
-on('btnJsonLight','click',()=>downloadJson(true));
+on('btnJson2','click',()=>askBackup(false));
+on('btnJsonLight','click',()=>askBackup(true));
 on('btnFree','click',freeSpace);
 on('btnDiagCopy','click',async()=>{const t=diagReport().text;try{await navigator.clipboard.writeText(t);toast('Rapporto copiato: incollalo nel messaggio')}catch{const r=document.createRange();r.selectNodeContents($('diagLog'));getSelection().removeAllRanges();getSelection().addRange(r);toast('Tieni premuto sul testo selezionato e scegli Copia')}});
 on('btnDiagClear','click',()=>{try{localStorage.removeItem(ERR_KEY)}catch{}renderDiag();toast('Registro svuotato')});
@@ -3498,7 +3601,9 @@ window.addEventListener('storage',ev=>{
   if(ev.key===LOCAL_KEY)local=readJSON(LOCAL_KEY)||{};
 });
 const hashTab=()=>location.hash.replace(/^#\/?/,'');
-window.addEventListener('hashchange',()=>{if(/^#\/collega\//.test(location.hash)){if(state)takeLinkFromUrl();return}show(hashTab())});
+window.addEventListener('hashchange',()=>{if(BF_LOCKED){   // S1: con l'app bloccata un indirizzo (anche il link di collegamento #/c/) aspetta lo sblocco
+    if(/^#\/(collega|c)\//.test(location.hash)){LKS.link=location.hash;history.replaceState(null,'','#/dati')}else LKS.hash=true;return}   // giudice 73: il pacchetto del QR esce subito dall'indirizzo e aspetta in memoria
+  if(/^#\/(collega|c)\//.test(location.hash)){if(state)takeLinkFromUrl();return}show(hashTab())});
 function autoSync(force){
   if(document.visibilityState!=='visible'||!state)return;
   // app rimasta aperta in memoria: se nel frattempo è cambiato il giorno, ricalcola media, quota di oggi e previsioni
@@ -3783,26 +3888,74 @@ on('calDayList','click',ev=>{const it=ev.target.closest('button.item');if(it)ope
 on('calToday','click',()=>setSel(todayStr()));
 on('calAdd','click',()=>openAdd(sel));
 
-// ---------- Collegamento facile degli altri dispositivi ----------
-/* Sul dispositivo già collegato compare un codice QR con un link che contiene SOLO il token (nel "#",
-   che non viene mai inviato a nessun server). Aperto sul telefono, il token viene inserito da solo:
-   resta da scrivere la passphrase. */
+// ---------- Collegamento facile degli altri dispositivi (S2: QR cifrato + codice di collegamento a parte) ----------
+/* Il codice QR (e il link di «Copia il link») contiene SOLO un pacchetto cifrato: token GitHub e indirizzo del Gist,
+   cifrati con AES-GCM e una chiave PBKDF2-SHA256 (600.000 giri) ricavata da un CODICE DI COLLEGAMENTO casuale di
+   12 caratteri (32 simboli senza 0/O/1/I: 60 bit). Il codice compare a parte, solo dopo che il QR è sparito dallo
+   schermo, e va scritto a mano sull'altro dispositivo: una foto del QR (o la cronologia del lettore QR) da sola non serve.
+   La passphrase non è MAI nel QR né nel codice: sull'altro dispositivo va scritta comunque, quindi anche QR + codice
+   senza passphrase non mostrano nessuna spesa. Ogni apertura crea un codice nuovo, valido 10 minuti.
+   I link delle versioni precedenti (#/collega/<token in chiaro>) sono rifiutati con un messaggio. */
 const QR_URL='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',QR_SRI='sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k';   // il browser rifiuta il file se è stato alterato
-const b64url=t=>btoa(t).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-const unb64url=t=>atob(t.replace(/-/g,'+').replace(/_/g,'/'));
-function linkUrl(){return location.origin+location.pathname+'#/collega/'+b64url(sync.token)}
+const PAIR_ITER=600000,PAIR_TTL=10*60e3,PAIR_ABC='23456789ABCDEFGHJKLMNPQRSTUVWXYZ',PAIR_LEN=12,PAIR_KEY='budget_flow_pair_v1'+PSUF;
+const PAIR_AAD=new TextEncoder().encode('BudgetFlow-collega-v2'),TOKEN_RE=/^(ghp_|github_pat_)\w+$/;
+const bytesUrl=u=>b64(u).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const urlBytes=t=>unb64(t.replace(/-/g,'+').replace(/_/g,'/'));
+const pairCode=()=>[...crypto.getRandomValues(new Uint8Array(PAIR_LEN))].map(x=>PAIR_ABC[x&31]).join('');   // 256 = 8×32: nessuna lettera più probabile delle altre
+const fmtCode=c=>c.replace(/(.{4})(?=.)/g,'$1-');
+const normCode=c=>String(c||'').toUpperCase().replace(/[^0-9A-Z]/g,'');
+async function pairKey(code,salt,use){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(code),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:PAIR_ITER,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,[use]);
+}
+// formato: 1 byte versione (2) · 16 sale · 12 iv · testo cifrato AES-GCM (con etichetta di autenticità)
+async function sealPair(obj,code){
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:PAIR_AAD},await pairKey(code,salt,'encrypt'),new TextEncoder().encode(JSON.stringify(obj))));
+  const out=new Uint8Array(29+ct.length);out[0]=2;out.set(salt,1);out.set(iv,17);out.set(ct,29);
+  return bytesUrl(out);
+}
+async function openPair(blob,code){
+  const u=urlBytes(blob);if(u[0]!==2||u.length<29+16)throw new Error('formato');
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.subarray(17,29),additionalData:PAIR_AAD},await pairKey(code,u.subarray(1,17),'decrypt'),u.subarray(29))));
+}
+let pairCur=null;   // dispositivo già collegato: {code, exp, link} solo in memoria, cancellato alla chiusura
+function linkUrl(){return pairCur?.link||''}
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');if(src===QR_URL){s.integrity=QR_SRI;s.crossOrigin='anonymous'}s.src=src;s.onload=res;s.onerror=()=>rej(new Error('Impossibile scaricare il generatore del codice QR: sei online?'));document.head.append(s)})}
+function linkStep(n){$('linkStep1').hidden=n!==1;$('linkStep2').hidden=n!==2;$('linkStep3').hidden=n!==3;$('linkNext').hidden=n!==1;$('linkNew').hidden=n!==3;$('linkCopy').hidden=n===3}
 async function openLinkDialog(){
   if(!sync)return;
   if(!isOnline){alert('Per collegare il telefono apri Budget Flow dal suo indirizzo web (non dal file sul computer).');return}
-  $('linkQr').innerHTML='<span class="muted">Preparo il codice…</span>';$('linkDlg').showModal();
+  const code=pairCode(),exp=Date.now()+PAIR_TTL;pairCur={code,exp,link:''};
+  linkStep(1);$('linkCode').textContent='';$('linkQrBox').classList.add('veiled');
+  $('linkQr').innerHTML='<span class="muted">Preparo il codice…</span>';if(!$('linkDlg').open)$('linkDlg').showModal();
+  clearInterval(openLinkDialog.t);openLinkDialog.t=setInterval(linkTick,1000);linkTick();
   try{
+    const blob=await sealPair({t:sync.token,g:sync.gistId,p:sync.pdfGistId,x:exp},code);
+    if(pairCur?.code!==code)return;
+    pairCur.link=location.origin+location.pathname+'#/c/'+blob;
     if(typeof qrcode!=='function')await loadScript(QR_URL);
-    const q=qrcode(0,'M');q.addData(linkUrl());q.make();
+    if(pairCur?.code!==code)return;
+    const q=qrcode(0,'M');q.addData(pairCur.link);q.make();
     $('linkQr').innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true});
   }catch(err){$('linkQr').innerHTML=`<span class="muted">${esc(err.message)} Usa "Copia il link" e mandalo al telefono.</span>`}
 }
+function linkTick(){
+  if(!pairCur||!$('linkDlg').open){clearInterval(openLinkDialog.t);return}
+  const s=Math.max(0,Math.ceil((pairCur.exp-Date.now())/1000));
+  $('linkExp').textContent=`Valido ancora ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} · poi ne serve uno nuovo`;
+  if(!s){pairCur=null;$('linkQr').innerHTML='';$('linkCode').textContent='';linkStep(3);clearInterval(openLinkDialog.t)}
+}
+function linkForget(){pairCur=null;clearInterval(openLinkDialog.t);$('linkQr').innerHTML='';$('linkCode').textContent='';$('linkQrBox').classList.add('veiled')}
 on('btnLinkDev','click',openLinkDialog);
+on('linkNext','click',()=>{if(!pairCur)return;$('linkQr').innerHTML='';$('linkCode').textContent=fmtCode(pairCur.code);linkStep(2)});   // mai QR e codice insieme sullo schermo
+on('linkNew','click',openLinkDialog);
+on('linkDlg','close',linkForget);
+// QR sfocato: si vede solo tenendo premuto (dito, mouse o barra spaziatrice)
+{const box=$('linkQrBox'),show=()=>box.classList.remove('veiled'),hide=()=>box.classList.add('veiled');
+  box.addEventListener('pointerdown',ev=>{ev.preventDefault();show()});for(const e of['pointerup','pointerleave','pointercancel','blur'])box.addEventListener(e,hide);
+  box.addEventListener('contextmenu',ev=>ev.preventDefault());   // tenendo premuto il telefono non apre il menu «salva immagine»
+  box.addEventListener('keydown',ev=>{if(ev.key===' '||ev.key==='Enter'){ev.preventDefault();show()}});box.addEventListener('keyup',hide)}
 // Condividi l'app: codice QR e link dell'indirizzo pubblico (senza token né dati)
 const appUrl=()=>location.origin+location.pathname.replace(/index\.html$/,'');
 async function openShareApp(){
@@ -3822,19 +3975,148 @@ on('shareCopy','click',async()=>{try{await navigator.clipboard.writeText(appUrl(
 on('shareSend','click',async()=>{try{await navigator.share({title:'Budget Flow',text:'Budget Flow: app gratuita per le spese di casa, i dati restano sul tuo telefono.',url:appUrl()})}catch{}});
 on('linkClose','click',()=>$('linkDlg').close());
 on('linkDlg','click',ev=>{if(ev.target===$('linkDlg'))$('linkDlg').close()});
-on('linkCopy','click',async()=>{try{await navigator.clipboard.writeText(linkUrl());toast('Link copiato: mandalo a te stesso e aprilo sul telefono')}catch{prompt('Copia questo link:',linkUrl())}});
-// Arrivo da un link di collegamento: token inserito da solo
+on('linkCopy','click',async()=>{const u=linkUrl();if(!u)return;const msg='Link copiato: mandalo a te stesso e aprilo sul telefono. Il codice di collegamento NON è nel link: lo scrivi a mano.';try{await navigator.clipboard.writeText(u);toast(msg)}catch{prompt('Copia questo link (il codice di collegamento non è incluso):',u)}});
+// Arrivo da un link di collegamento: chiede il codice (scritto a mano) e la passphrase
+let pairIn=null;   // pacchetto cifrato del QR, solo in memoria
 function takeLinkFromUrl(hash=location.hash){
-  const m=hash.match(/^#\/collega\/([\w-]+)/);if(!m)return false;
-  history.replaceState(null,'','#/dati');   // il token non resta nell'indirizzo
-  let tok='';try{tok=unb64url(m[1])}catch{}
-  if(!/^(ghp_|github_pat_)[\w]+$/.test(tok)){toast('Link di collegamento non valido');return false}
+  const m=hash.match(/^#\/(collega|c)\/([\w-]+)/);if(!m)return false;
+  history.replaceState(null,'','#/dati');   // il pacchetto non resta nell'indirizzo né nella cronologia di questa scheda
+  if(m[1]==='collega'){
+    alert('Questo codice QR (o link) è di una versione precedente di Budget Flow e per sicurezza non è più accettato: conteneva il token in chiaro.\n\nSul dispositivo già collegato apri Dati › «Collega un altro dispositivo» e inquadra il nuovo codice.\nSe quel vecchio codice l\u2019hai mostrato o mandato a qualcuno, cambia il token (Dati › «Cambia token»).');
+    return false;
+  }
   if(sync){toast('Questo dispositivo è già collegato alla sincronizzazione');return false}
-  show('dati');$('syncToken').value=tok;
-  $('syncCard').scrollIntoView({block:'start'});setTimeout(()=>$('syncPass').focus(),300);
-  toast('Token inserito: scrivi la passphrase e premi Collega');
+  pairIn=m[2];show('dati');
+  $('pairCode').value='';$('pairPass').value='';$('pairMsg').textContent='';$('pairGo').disabled=false;
+  $('pairDlg').showModal();setTimeout(()=>$('pairCode').focus(),60);
   return true;
 }
+const fmtWait=s=>s<90?`${s} secondi`:`${Math.ceil(s/60)} minuti`;
+// tentativi sbagliati: dal 3° si aspetta 30 s, poi 1, 2, 4… fino a 15 minuti (la vera protezione è la lunghezza del codice)
+const pairWait=()=>{const o=readJSON(PAIR_KEY)||{};return Math.max(0,Math.ceil(((o.until||0)-Date.now())/1000))};
+async function pairSubmit(){
+  const msg=$('pairMsg'),btn=$('pairGo');
+  if(!pairIn){$('pairDlg').close();return}
+  let w=pairWait();if(w){msg.textContent=`Troppi codici sbagliati: riprova tra ${fmtWait(w)}.`;return}
+  const code=normCode($('pairCode').value),pass=$('pairPass').value;
+  if(code.length!==PAIR_LEN)return invalid($('pairCode'),`Il codice di collegamento ha ${PAIR_LEN} caratteri (lettere e numeri): lo vedi sull\u2019altro dispositivo dopo «Avanti»`);
+  if(!pass)return invalid($('pairPass'),'Scrivi la passphrase della sincronizzazione (la stessa dell\u2019altro dispositivo)');
+  btn.disabled=true;msg.textContent='Controllo il codice…';
+  let p=null;
+  try{
+    try{p=await openPair(pairIn,code)}
+    catch{
+      const o=readJSON(PAIR_KEY)||{n:0};o.n=(o.n||0)+1;if(o.n>=3)o.until=Date.now()+Math.min(15*60e3,30e3*2**(o.n-3));writeJSON(PAIR_KEY,o);
+      w=pairWait();msg.textContent='Codice sbagliato: scrivilo uguale a quello che vedi sull\u2019altro dispositivo.'+(w?` Riprova tra ${fmtWait(w)}.`:'');return;
+    }
+    writeJSON(PAIR_KEY,{n:0});
+    if(!p||typeof p.t!=='string'||!TOKEN_RE.test(p.t)||!/^[\w]+$/.test(p.g||'')){msg.textContent='Codice di collegamento non valido.';return}
+    if(!(p.x>Date.now())){msg.textContent='Questo codice è scaduto (vale 10 minuti): sull\u2019altro dispositivo premi di nuovo «Collega un altro dispositivo» e inquadra il nuovo QR.';pairIn=null;return}
+    msg.textContent='Codice giusto: collego e controllo la passphrase…';
+    const ok=await connectSync({token:p.t,pass,gistId:p.g,pdfGistId:p.p});
+    if(ok){pairIn=null;$('pairPass').value='';$('pairDlg').close()}else msg.textContent='Collegamento annullato: non è cambiato nulla.';
+  }catch(err){msg.textContent='Collegamento non riuscito: '+err.message}
+  finally{p=null;btn.disabled=false}
+}
+on('pairGo','click',pairSubmit);
+on('pairCode','keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();$('pairPass').focus()}});
+on('pairPass','keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();pairSubmit()}});
+on('pairCancel','click',()=>$('pairDlg').close());
+on('pairDlg','close',()=>{pairIn=null;$('pairCode').value='';$('pairPass').value=''});
+
+// ---------- Cambio del token e rinnovo della cifratura (S2) ----------
+/* «Cambia token»: il nuovo token viene provato (lettura e scrittura del Gist) e messo nel Gist CIFRATO con la chiave dei dati
+   (file token.enc): gli altri dispositivi lo prendono da soli alla prossima sincronizzazione, anche dopo che il vecchio è stato
+   revocato (un Gist segreto si legge senza token da chi ne conosce l'indirizzo, e solo chi ha la passphrase lo decifra).
+   Dopo la revoca del vecchio token i vecchi codici QR non servono più a nulla. */
+async function adoptSharedToken(enc){
+  if(!sync||!enc||enc===sync.tokEnc)return;
+  try{const o=JSON.parse(await decrypt(enc));if(typeof o.t==='string'&&TOKEN_RE.test(o.t)&&(o.at||0)>(sync.tokAt||0)){sync.token=o.t;sync.tokAt=o.at}}catch{}
+  sync.tokEnc=enc;writeJSON(SYNC_KEY,sync);
+}
+async function adoptTokenAnon(){
+  try{
+    const r=await fetch('https://api.github.com/gists/'+sync.gistId,{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
+    if(!r.ok)return false;
+    const enc=(await r.json()).files?.['token.enc']?.content;if(!enc)return false;
+    const o=JSON.parse(await decrypt(enc));
+    if(typeof o.t!=='string'||!TOKEN_RE.test(o.t)||o.t===sync.token)return false;
+    sync.token=o.t;sync.tokAt=o.at||Date.now();sync.tokEnc=enc;writeJSON(SYNC_KEY,sync);return true;
+  }catch{return false}
+}
+const syncIdle=async()=>{for(let i=0;syncSt.busy&&i<600;i++)await new Promise(r=>setTimeout(r,100))};
+function openTokDlg(){$('tokNew').value='';$('tokMsg').textContent='';$('tokForm').hidden=false;$('tokDone').hidden=true;$('tokSave').hidden=false;$('tokDlg').showModal();setTimeout(()=>$('tokNew').focus(),60)}
+async function changeToken(){
+  if(!sync)return;
+  const t=$('tokNew').value.trim(),msg=$('tokMsg'),btn=$('tokSave');
+  if(!TOKEN_RE.test(t))return invalid($('tokNew'),'Incolla il nuovo token GitHub (inizia con ghp_ o github_pat_)');
+  if(t===sync.token)return invalid($('tokNew'),'È lo stesso token di adesso: creane uno nuovo su GitHub');
+  btn.disabled=true;msg.textContent='Provo il nuovo token…';
+  try{
+    await syncIdle();
+    const user=await gh('/user',{token:t});
+    await gh('/gists/'+sync.pdfGistId,{token:t});
+    const at=Date.now(),enc=await encrypt(JSON.stringify({t,at}));
+    await gh('/gists/'+sync.gistId,{method:'PATCH',token:t,body:{files:{'token.enc':{content:enc}}}});   // prova anche il permesso di scrittura
+    Object.assign(sync,{token:t,login:user.login,tokAt:at,tokEnc:enc,etag:null});writeJSON(SYNC_KEY,sync);
+    $('tokNew').value='';$('tokForm').hidden=true;$('tokDone').hidden=false;$('tokSave').hidden=true;msg.textContent='';
+    syncSt.error='';syncSt.anonTried=false;scheduleSync(300);renderSync();
+  }catch(err){msg.textContent='Token non cambiato: '+err.message.replace(/: sul dispositivo.*$/,'')+'. La sincronizzazione continua col token di prima.'}
+  finally{btn.disabled=false}
+}
+on('btnTokChange','click',openTokDlg);
+on('tokSave','click',changeToken);
+on('tokNew','keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();changeToken()}});
+on('tokClose','click',()=>$('tokDlg').close());
+on('tokDlg','close',()=>{$('tokNew').value=''});
+/* «Rinnova la cifratura»: nuova passphrase (ed eventualmente nuovo token) → nuovo Gist con nuovo sale e nuova chiave, dati e
+   allegati ricaricati, controllo che si rileggano, e SOLO alla fine eliminazione dei vecchi Gist (con la loro cronologia).
+   Se qualcosa va storto prima della fine, si torna come prima: vecchio cloud intatto, dati del dispositivo mai toccati.
+   Gli altri dispositivi vanno ricollegati con il nuovo codice QR e la nuova passphrase. */
+function openRenewDlg(){for(const id of['renewPass','renewPass2','renewTok'])$(id).value='';$('renewMsg').textContent='';$('renewGo').disabled=false;$('renewDlg').showModal()}
+async function renewSync(){
+  if(!sync)return;
+  const pass=$('renewPass').value,pass2=$('renewPass2').value,tok=$('renewTok').value.trim()||sync.token,msg=$('renewMsg'),btn=$('renewGo');
+  if(pass.length<NEW_PASS_MIN)return invalid($('renewPass'),`La nuova passphrase deve avere almeno ${NEW_PASS_MIN} caratteri (meglio 4 parole a caso)`);
+  if(pass!==pass2)return invalid($('renewPass2'),'Le due passphrase non sono uguali');
+  if(!TOKEN_RE.test(tok))return invalid($('renewTok'),'Il token deve iniziare con ghp_ o github_pat_');
+  if(!confirm('Rinnovare la cifratura?\n\nI dati verranno ricaricati nel cloud con la nuova passphrase e il vecchio cloud verrà eliminato.\nGli altri dispositivi dovranno essere ricollegati (nuovo codice QR e nuova passphrase): le loro modifiche non ancora inviate non si perdono, si uniscono al ricollegamento.'))return;
+  btn.disabled=true;const old={...sync},created=[];
+  const step=(n,t)=>{msg.textContent=`Passo ${n} di 4: ${t}`};
+  try{
+    step(1,'sincronizzo e scarico tutti gli allegati…');
+    await syncIdle();await syncNow();if(syncSt.error)throw new Error(syncSt.error);
+    await syncIdle();syncSt.busy=true;
+    try{await syncPdfs(true)}finally{syncSt.busy=false}
+    let have=new Set();try{have=new Set(await idb.keys())}catch{}
+    const miss=attachments().filter(p=>!p.data&&!have.has(p.fid));
+    if(miss.length)throw new Error(`${miss.length} allegati non si riescono a scaricare dal cloud: riprova più tardi`);
+    step(2,'creo il nuovo cloud cifrato…');
+    const user=await gh('/user',{token:tok});
+    const salt=b64(crypto.getRandomValues(new Uint8Array(16))),key=await deriveKey(pass,salt);
+    const main=await gh('/gists',{method:'POST',token:tok,body:{description:MAIN_DESC,public:false,files:{'README.md':{content:README},'salt.txt':{content:salt}}}});created.push(main.id);
+    const pdf=await gh('/gists',{method:'POST',token:tok,body:{description:PDF_DESC,public:false,files:{'README.md':{content:README}}}});created.push(pdf.id);
+    step(3,'carico dati e allegati e controllo che si rileggano…');
+    await syncIdle();
+    sync={...old,token:tok,login:user.login,gistId:main.id,pdfGistId:pdf.id,key,uploaded:[],pdfCheckedAt:0,pdfDirty:true,etag:null,noEtag:false,dirty:true,tokAt:Date.now(),tokEnc:null};
+    await syncNow();if(syncSt.error)throw new Error(syncSt.error);
+    const chk=await gh('/gists/'+main.id,{token:tok});JSON.parse(await decrypt(readChunks(chk.files,'budget.enc')||'',key));
+    if(attachments().some(p=>!sync.uploaded.includes(p.fid)))throw new Error('non tutti gli allegati sono stati caricati');
+    writeJSON(SYNC_KEY,sync);
+    step(4,'elimino il vecchio cloud…');
+    const left=[];for(const id of[old.gistId,old.pdfGistId])try{await gh('/gists/'+id,{method:'DELETE',token:tok})}catch(err){if(err.code!==404)left.push(id)}
+    $('renewDlg').close();
+    alert('Cifratura rinnovata ✓\n\nI dati sono nel nuovo cloud, cifrati con la nuova passphrase.'+(left.length?'\n⚠ Il vecchio cloud non si è potuto eliminare: eliminalo a mano da gist.github.com (i due Gist «Budget Flow» più vecchi).':' Il vecchio cloud è stato eliminato.')+'\n\nSugli altri dispositivi: Scollega e poi ricollega con il nuovo codice QR e la nuova passphrase.'+(tok!==old.token?'\nUltimo passo: revoca il vecchio token su GitHub (Settings › Developer settings › Tokens).':''));
+  }catch(err){
+    sync=old;writeJSON(SYNC_KEY,sync);clearTimeout(syncSt.retry);syncSt.error='';syncSt.fails=0;
+    for(const id of created)try{await gh('/gists/'+id,{method:'DELETE',token:tok})}catch{}
+    msg.textContent=`Rinnovo non riuscito: ${err.message}. Non è cambiato nulla: la sincronizzazione continua come prima.`;scheduleSync(500);
+  }finally{btn.disabled=false;renderSync()}
+}
+on('btnRenew','click',openRenewDlg);
+on('renewGo','click',renewSync);
+on('renewCancel','click',()=>$('renewDlg').close());
+on('renewDlg','close',()=>{for(const id of['renewPass','renewPass2','renewTok'])$(id).value=''});
 // Avviso sulla Dashboard e indicatore in alto quando il dispositivo non è collegato
 function renderDemo(){
   const E=state.expenses;   // every() si ferma al primo movimento vero: niente scansione di tutto l'archivio
@@ -4254,7 +4536,8 @@ on('fab','click',()=>openAdd());
 // ---------- Blocco dell'app (PIN e impronta / Face ID) ----------
 /* Il PIN non viene salvato: si conserva solo una sua impronta (PBKDF2 con sale). L'impronta digitale / Face ID usa
    l'autenticazione del dispositivo (WebAuthn): l'app non vede né conserva dati biometrici. */
-const LK={mode:'',pin:'',first:'',locked:false,hiddenAt:0,onDone:null};
+const LK={mode:'',pin:'',first:'',locked:false,hiddenAt:0,onDone:null,lastAct:Date.now()};
+const lockBc=typeof BroadcastChannel!=='undefined'?new BroadcastChannel('bf-lock'+PSUF):null;
 const lockOn=()=>!!local.lock?.hash;
 const b64e=buf=>btoa(String.fromCharCode(...new Uint8Array(buf)));
 const b64d=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
@@ -4301,14 +4584,71 @@ function lockUI(){
 function lockMsg(t,info){$('lockMsg').textContent=t||'';$('lockMsg').classList.toggle('info',!!info)}
 function openLock(mode,onDone){
   Object.assign(LK,{mode,pin:'',first:'',onDone:onDone||null});
-  if(mode==='unlock'){LK.locked=true;document.querySelectorAll('dialog[open]').forEach(d=>d.close());try{document.activeElement?.blur()}catch{}}
+  if(mode==='unlock'){LK.locked=true;BF_LOCKED=true;document.querySelectorAll('dialog[open]').forEach(d=>d.close());try{document.activeElement?.blur()}catch{}lksOn()}
   setInert(true);$('lockScr').hidden=false;document.documentElement.classList.remove('lockPending');
   lockUI();lockMsg(mode==='unlock'?waitMsg():'',true);
   if(mode==='unlock'&&local.lock?.bio&&!(local.lock.until>Date.now()))setTimeout(tryBio,250);
 }
 function closeLock(){
+  const was=LK.locked;
   $('lockScr').hidden=true;LK.locked=false;LK.mode='';LK.pin='';setInert(false);lockMsg('');
+  if(was||LKS.on)lksOff();
 }
+/* S1 · Con l'app bloccata nella pagina non resta nessun importo, nota o nome dei tuoi dati: prima il contenuto era solo
+   nascosto dietro la schermata del PIN (si poteva leggere con la modalità lettura, la traduzione, gli strumenti del browser).
+   Bloccando si svuotano testi, etichette, campi e foto (e si ricordano); allo sblocco si rimettono e si ridisegna.
+   Mentre è bloccata: niente disegni (render), niente finestre (si aprono allo sblocco), gli indirizzi aspettano. */
+const LKS={on:false,txt:new Map(),att:new Map(),val:new Map(),mo:null,queue:[],wait:[],later:false,hash:false,link:''};
+const LKS_ATT=['aria-label','title','alt','aria-valuetext','aria-valuenow','aria-description','value','src','href','data-tip','data-tot','data-v','data-q','data-tag','data-sugg'];   // attributi che possono contenere importi, note o etichette
+const lksSkip=el=>el.id==='lockScr'||el.id==='boot'||el.tagName==='SCRIPT'||el.tagName==='STYLE';
+function lksEl(el){
+  if(el.tagName==='INPUT'||el.tagName==='TEXTAREA'){
+    if(!/^(checkbox|radio|hidden|button|submit|reset|file|color|range)$/.test(el.type)&&el.value!==''){if(!LKS.val.has(el))LKS.val.set(el,el.value);try{el.value=''}catch{}}}
+  for(const a of LKS_ATT){const v=el.getAttribute(a);if(v==null||v==='')continue;
+    if((a==='src'||a==='href')&&!/^(data|blob):/i.test(v))continue;   // solo foto e file dei dati, non le icone dell'app
+    let m=LKS.att.get(el);if(!m)LKS.att.set(el,m={});if(!(a in m))m[a]=v;
+    if(a==='src'||a==='href')el.removeAttribute(a);else el.setAttribute(a,'')}
+}
+function lksScrub(root){
+  if(root.nodeType===3){if(root.data.trim()){LKS.txt.set(root,root.data);root.data=''}return}
+  if(root.nodeType!==1||lksSkip(root))return;
+  const w=document.createTreeWalker(root,5);let n=root;
+  while(n){if(n.nodeType===3){if(n.data.trim()){LKS.txt.set(n,n.data);n.data=''}}else lksEl(n);n=w.nextNode()}
+}
+function lksOn(){
+  if(LKS.on)return;LKS.on=true;
+  const roots=[...document.body.children].filter(el=>!lksSkip(el));
+  for(const r of roots)lksScrub(r);
+  LKS.mo=new MutationObserver(recs=>{
+    for(const r of recs){
+      if(r.type==='childList'){for(const n of r.addedNodes)if(r.target!==document.body||n.nodeType!==1||!lksSkip(n))lksScrub(n)}
+      else if(r.type==='characterData'){if(r.target.data.trim()){LKS.txt.set(r.target,r.target.data);r.target.data=''}}
+      else if(r.type==='attributes'&&r.target.nodeType===1&&!lksSkip(r.target)){const m=LKS.att.get(r.target);if(m)delete m[r.attributeName];lksEl(r.target)}
+    }
+    LKS.mo.takeRecords();   // i cambi fatti qui sopra non vanno riletti
+  });
+  LKS.mo.observe(document.body,{childList:true});
+  for(const r of roots)LKS.mo.observe(r,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:LKS_ATT});
+}
+function lksOff(){
+  if(!LKS.on)return;
+  for(const r of LKS.mo.takeRecords())if(r.type==='characterData')LKS.txt.delete(r.target);   // cambiati dopo l'ultimo controllo: il testo nuovo vince
+  LKS.mo.disconnect();LKS.mo=null;LKS.on=false;BF_LOCKED=false;
+  for(const[n,v]of LKS.txt)if(n.data==='')n.data=v;
+  for(const[el,m]of LKS.att)for(const a in m)if(!el.getAttribute(a))el.setAttribute(a,m[a]);
+  for(const[el,v]of LKS.val)if(el.value==='')try{el.value=v}catch{}
+  LKS.txt.clear();LKS.att.clear();LKS.val.clear();
+  const q=LKS.queue.splice(0),w=LKS.wait.splice(0);
+  for(const r of w)r();   // avvio rimandato allo sblocco
+  if(state&&(LKS.later||!w.length)){LKS.later=false;try{render()}catch(err){logError(err,'sblocco')}}
+  if(LKS.hash){LKS.hash=false;setTimeout(()=>window.dispatchEvent(new HashChangeEvent('hashchange')),0)}
+  if(LKS.link){const h=LKS.link;LKS.link='';setTimeout(()=>{if(state&&!BF_LOCKED)takeLinkFromUrl(h)},0)}   // giudice 73: link di collegamento arrivato con l'app bloccata
+  for(const[d,k]of q)if(d.isConnected&&!d.open)try{HTMLDialogElement.prototype[k].call(d)}catch{}
+}
+// finestre aperte dal codice mentre l'app è bloccata (guida, avvisi, importazioni): aspettano lo sblocco invece di comparire sopra il PIN
+if(typeof HTMLDialogElement!=='undefined'){const P=HTMLDialogElement.prototype;for(const k of['showModal','show']){const f=P[k];
+  P[k]=function(){if(BF_LOCKED&&!this.closest('#lockScr')){if(!LKS.queue.some(([d])=>d===this))LKS.queue.push([this,k]);return}return f.apply(this,arguments)}}}
+const whenUnlocked=()=>BF_LOCKED?new Promise(r=>LKS.wait.push(r)):Promise.resolve();
 const waitMsg=()=>local.lock?.until>Date.now()?`Troppi tentativi: riprova tra ${Math.ceil((local.lock.until-Date.now())/1000)} secondi`:'';
 async function tryBio(){
   if(LK.mode!=='unlock'||!local.lock?.bio)return;
@@ -4320,7 +4660,7 @@ async function lockKey(k){
   if(k==='B'){L.pin=L.pin.slice(0,-1);lockUI();return}
   if(k==='L'){if(set){if(L.pin.length>=4)await lockSubmit()}else tryBio();return}
   if(!/^\d$/.test(k))return;
-  if(L.mode==='unlock'&&local.lock.until>Date.now()){lockMsg(waitMsg());return}
+  if(L.mode==='unlock'){lockSyncFails();if(local.lock.until>Date.now()){lockMsg(waitMsg());return}}
   if(L.pin.length>=(set?6:local.lock.len||8))return;
   L.pin+=k;lockUI();lockMsg('');
   if(!set&&L.pin.length===(local.lock.len||4))await lockSubmit();
@@ -4335,12 +4675,20 @@ async function lockSubmit(){
     saveLocal();const done=L.onDone;closeLock();renderSecurity();toast('PIN impostato');done?.();return;
   }
   // unlock / verify
+  lockSyncFails();
+  if(local.lock.until>Date.now()){L.pin='';lockUI();lockMsg(waitMsg());return}
   const ok=await pinHash(pin,local.lock.salt)===local.lock.hash;
+  lockSyncFails();
   if(ok){local.lock.fails=0;local.lock.until=0;saveLocal();const done=L.onDone;closeLock();done?.();return}
   local.lock.fails=(local.lock.fails||0)+1;
   if(local.lock.fails>=5)local.lock.until=Date.now()+Math.min(15*60e3,30e3*2**(local.lock.fails-5));
   saveLocal();L.pin='';lockUI();shake();
   lockMsg(local.lock.until>Date.now()?waitMsg():`PIN sbagliato${local.lock.fails>=3?` (tentativo ${local.lock.fails})`:''}`);
+}
+// S1: i tentativi sbagliati valgono per tutte le schede aperte (si rilegge il conteggio salvato prima di decidere)
+function lockSyncFails(){
+  const st=readJSON(LOCAL_KEY)?.lock;
+  if(st&&local.lock&&st.hash===local.lock.hash){local.lock.fails=Math.max(local.lock.fails||0,st.fails||0);local.lock.until=Math.max(local.lock.until||0,st.until||0)}
 }
 function shake(){const d=$('lockDots');d.classList.remove('shake');void d.offsetWidth;d.classList.add('shake');navigator.vibrate?.(120)}
 // Cancella i dati di un profilo su questo dispositivo (PIN dimenticato o profilo eliminato)
@@ -4390,8 +4738,13 @@ function switchProfile(id){
       if(LK.hiddenAt&&Date.now()-LK.hiddenAt>=(+local.lock.timeout||0)*60e3)openLock('unlock');
     }
   });
-  $('lockTop').addEventListener('click',()=>openLock('unlock'));
-  $('lockNow').addEventListener('click',()=>openLock('unlock'));
+  $('lockTop').addEventListener('click',()=>{openLock('unlock');try{lockBc?.postMessage('lock')}catch{}});
+  $('lockNow').addEventListener('click',()=>{openLock('unlock');try{lockBc?.postMessage('lock')}catch{}});   // S1: si bloccano anche le altre schede aperte
+  lockBc?.addEventListener('message',ev=>{if(ev.data==='lock'&&lockOn()&&!LK.locked)openLock('unlock')});
+  // S1: blocco anche se l'app resta aperta e nessuno la tocca (PC lasciato acceso): dopo il tempo scelto, almeno 5 minuti
+  for(const t of['pointerdown','keydown','wheel','touchstart'])addEventListener(t,()=>{LK.lastAct=Date.now()},{capture:true,passive:true});
+  setInterval(()=>{if(!lockOn()||LK.locked||LK.mode||document.visibilityState!=='visible'||!LK.lastAct)return;
+    if(Date.now()-LK.lastAct>=Math.max(5,+local.lock.timeout||0)*60e3)openLock('unlock')},15e3);
   $('lockSet').addEventListener('click',()=>openLock('set1'));
   $('lockChange').addEventListener('click',()=>openLock('verify',()=>openLock('set1')));
   $('lockOffBtn').addEventListener('click',()=>openLock('verify',()=>{local.lock=null;saveLocal();renderSecurity();toast('Blocco disattivato')}));
@@ -6195,19 +6548,31 @@ $('rNote').addEventListener('input',()=>{if($('rCat').value&&$('rCat').dataset.t
 $('rCat').addEventListener('change',()=>{$('rCat').dataset.touched=1});
 
 // ---------- Importazione dalla banca ----------
+// S3 · limiti delle importazioni: un file enorme o costruito apposta (es. «zip bomb»: pochi KB che diventano GB) non deve bloccare l'app
+const IMP_MAX=20*1048576, IMP_PART_MAX=60*1048576, IMP_ALL_MAX=150*1048576, IMP_ROWS=200000, IMP_MAXCOL=16384;
+const impTooBig=()=>new Error('File troppo grande da leggere: il limite è 20 MB (circa 200.000 righe). Esporta dalla banca un periodo più corto.');
+async function inflateCapped(data,cap){
+  const rd=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(),parts=[];let n=0;
+  for(;;){const{done,value}=await rd.read();if(done)break;n+=value.length;if(n>cap){try{await rd.cancel()}catch{}throw impTooBig()}parts.push(value)}
+  const out=new Uint8Array(n);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out;
+}
 async function unzipText(buf,want){
-  const dv=new DataView(buf),td=new TextDecoder();let eo=-1;
+  const dv=new DataView(buf),td=new TextDecoder();let eo=-1,all=0;
   for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-65557);i--)if(dv.getUint32(i,true)===0x06054b50){eo=i;break}
   if(eo<0)throw new Error('File Excel danneggiato');
   const n=dv.getUint16(eo+10,true),out=new Map();let q=dv.getUint32(eo+16,true);
   for(let k=0;k<n&&dv.getUint32(q,true)===0x02014b50;k++){
-    const method=dv.getUint16(q+10,true),csize=dv.getUint32(q+20,true),nl=dv.getUint16(q+28,true),xl=dv.getUint16(q+30,true),cl=dv.getUint16(q+32,true),lho=dv.getUint32(q+42,true);
+    const method=dv.getUint16(q+10,true),csize=dv.getUint32(q+20,true),usize=dv.getUint32(q+24,true),nl=dv.getUint16(q+28,true),xl=dv.getUint16(q+30,true),cl=dv.getUint16(q+32,true),lho=dv.getUint32(q+42,true);
     const name=td.decode(new Uint8Array(buf,q+46,nl));q+=46+nl+xl+cl;
     if(!want(name))continue;
-    const data=new Uint8Array(buf,lho+30+dv.getUint16(lho+26,true)+dv.getUint16(lho+28,true),csize);
+    if(usize>IMP_PART_MAX||lho+30>buf.byteLength)throw usize>IMP_PART_MAX?impTooBig():new Error('File Excel danneggiato');
+    const start=lho+30+dv.getUint16(lho+26,true)+dv.getUint16(lho+28,true);
+    if(start+csize>buf.byteLength)throw new Error('File Excel danneggiato');
+    const data=new Uint8Array(buf,start,csize);
     let bytes=data;
-    if(method===8)bytes=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    if(method===8)bytes=await inflateCapped(data,Math.min(IMP_PART_MAX,IMP_ALL_MAX-all));   // la dimensione dichiarata può mentire: si conta mentre si legge
     else if(method!==0)throw new Error('Compressione del file Excel non supportata');
+    if((all+=bytes.length)>IMP_ALL_MAX)throw impTooBig();
     out.set(name,td.decode(bytes));
   }
   return out;
@@ -6235,8 +6600,10 @@ async function xlsxBook(buf){
     const rows=[],fx=new Map(),notes=new Map(),shared={};
     for(const r of X(f.get(path)).getElementsByTagName('row')){
       const ri=(+r.getAttribute('r')||rows.length+1)-1,row=[];
+      if(!(ri>=0&&ri<IMP_ROWS))throw ri>=IMP_ROWS?impTooBig():new Error('File Excel danneggiato');   // S3: una riga n. 1.000.000.000 creava un elenco enorme
       for(const c of r.getElementsByTagName('c')){
-        const L=((c.getAttribute('r')||'').match(/^[A-Z]+/)||[''])[0],ci=L?colIdx(L):row.length;
+        const L=((c.getAttribute('r')||'').match(/^[A-Z]{1,3}/)||[''])[0],ci=L?colIdx(L):row.length;
+        if(ci>=IMP_MAXCOL)continue;
         const t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0]?.textContent,fe=c.getElementsByTagName('f')[0];
         row[ci]=t==='s'?sst[+v]??'':t==='inlineStr'?[...c.getElementsByTagName('t')].map(x=>x.textContent).join(''):t==='str'||t==='e'||t==='b'?v??'':v==null?'':Number(v);
         if(fe){const si=fe.getAttribute('si'),ft=fe.textContent;if(ft&&si!=null)shared[si]=ft;fx.set(ri+','+ci,ft||(si!=null&&shared[si])||'#')}
@@ -6262,14 +6629,15 @@ async function xlsxBook(buf){
   return book;
 }
 function parseCsv(text,d){
-  const rows=[];let row=[],f='',q=false;
+  // S3: «t» = il campo ha già un carattere non vuoto (prima si rifaceva f.trim() a ogni virgoletta: un file con milioni di " bloccava l'app)
+  const rows=[];let row=[],f='',q=false,t=false;const WS=/\s/;
   for(let i=0;i<text.length;i++){
     const c=text[i];
-    if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
-    else if(c==='"'&&!f.trim())q=true;
-    else if(c===d){row.push(f.trim());f=''}
-    else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(f.trim());rows.push(row);row=[];f=''}
-    else f+=c;
+    if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';t=true;i++}else q=false}else{f+=c;if(!t&&!WS.test(c))t=true}}
+    else if(c==='"'&&!t)q=true;
+    else if(c===d){row.push(f.trim());f='';t=false}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(f.trim());rows.push(row);row=[];f='';t=false}
+    else{f+=c;if(!t&&!WS.test(c))t=true}
   }
   if(f||row.length){row.push(f.trim());rows.push(row)}
   return rows.filter(r=>r.some(x=>x!==''));
@@ -6290,6 +6658,7 @@ function htmlRows(text){
   return[...t.rows].map(r=>[...r.cells].map(c=>c.textContent.replace(/\s+/g,' ').trim()));
 }
 async function readBook(file){
+  if(file.size>IMP_MAX)throw impTooBig();   // S3: prima si leggeva tutto, anche 1 GB
   const buf=await file.arrayBuffer(),u=new Uint8Array(buf);
   if(u[0]===0x50&&u[1]===0x4B)return xlsxBook(buf);
   if(u[0]===0xD0&&u[1]===0xCF&&u[2]===0x11&&u[3]===0xE0)throw new Error('È un file Excel del vecchio formato (.xls): aprilo con Excel o Google Fogli, salvalo come .xlsx o .csv e caricalo di nuovo.');
@@ -8384,6 +8753,8 @@ function renderEditDocs(id){
   $('eDocs').innerHTML=`<span class="muted">📁 ${L.length?L.map(d=>`<a href="#" data-edoc="${esc(d.id)}">${esc(DOC_T[d.type][0]+' '+d.title)}</a>`).join(', '):'Nessun documento collegato'}</span><button type="button" class="small ghost" data-edoc-new>＋ Garanzia / documento</button>`;
 }
 // ---------- Collegamenti: AI, cedolini, voce, widget, documenti, privacy, negozi ----------
+// «Salta al contenuto» (S3: prima era un onclick="…" nell'HTML, che la CSP vieta)
+document.querySelector('.skipLink')?.addEventListener('click',ev=>{ev.preventDefault();const m=document.querySelector('main section.tab.active h2,main section.tab.active');if(m){m.tabIndex=-1;m.focus()}});
 (()=>{
   on('aiToggle','change',()=>setAi($('aiToggle').checked));
   on('aiChip','click',()=>setAi(!aiOn()));
@@ -9777,6 +10148,10 @@ $('bootCopy').addEventListener('click',async()=>{const t=diagReport().text+'\n\n
   try{await loadState()}
   catch(err){clearTimeout(slow);bootFail(err);return}
   clearTimeout(slow);
+  // giudice 73: il link di collegamento si legge subito e si toglie dall'indirizzo (anche mentre si aspetta il PIN)
+  const linkHash=/^#\/(collega|c)\//.test(location.hash)?location.hash:'';
+  if(linkHash)try{history.replaceState(null,'','#/dati')}catch{}
+  await whenUnlocked();   // S1: con il PIN attivo i dati si disegnano solo dopo lo sblocco (prima erano già nella pagina, dietro la schermata)
   const step=(name,fn)=>{try{fn()}catch(err){logError(err,'avvio: '+name)}};
   // Le versioni precedenti potevano salvare una chiave API: la rimuoviamo (l'app ora è solo gratuita)
   step('pulizia',()=>{if(local.claudeKey||local.ocr){delete local.claudeKey;delete local.ocr;writeJSON(LOCAL_KEY,local)}});
@@ -9787,7 +10162,6 @@ $('bootCopy').addEventListener('click',async()=>{const t=diagReport().text+'\n\n
   step('ricorrenti',()=>{resetRecForm();runRecurring()});
   step('importi nascosti',()=>{$('privStart').checked=!!local.privStart;setPriv(!!local.privStart,true)});
   step('ai',renderAi);
-  const linkHash=/^#\/collega\//.test(location.hash)?location.hash:'';  // letto prima che show() cambi l'indirizzo
   tipsLater=true;   // i consigli si calcolano subito dopo il primo disegno: l'app compare prima
   try{show(linkHash?'dati':(hashTab()||lpref('start')))}catch(err){bootFail(err);return}
   $('boot').hidden=true;document.documentElement.classList.remove('booting');

@@ -366,17 +366,30 @@ Per avere gli stessi dati su telefono e PC, collega la sincronizzazione su ogni 
 
 ## Sul primo dispositivo (meglio il PC)
 1. Accedi a GitHub o crea un account gratuito.
-2. In **Impostazioni → Usa su più dispositivi** tocca **Crea un token**: scegli scadenza **No expiration**, lascia solo il permesso **gist**, premi **Generate token** e copia il codice che inizia con `ghp_`. Viene mostrato una volta sola: salvalo.
-3. Incollalo nell'app, scegli una **passphrase** (almeno 8 caratteri) e premi {{Collega}}.
+2. In **Impostazioni → Usa su più dispositivi** tocca **Crea un token**: scegli una scadenza (consigliato **1 anno**), lascia solo il permesso **gist**, premi **Generate token** e copia il codice che inizia con `ghp_`. Viene mostrato una volta sola. Quando scade l'app te lo dice: lo cambi in un minuto con {{Cambia token}} (vedi sotto).
+3. Incollalo nell'app, scegli una **passphrase** di almeno **12 caratteri** (meglio 3-4 parole a caso, per esempio «matita fiume lampada verde») e premi {{Collega}}. Scrivila da qualche parte al sicuro: senza passphrase i dati del cloud non si aprono.
 
-## Sugli altri dispositivi
-1. Sul PC premi {{Collega un altro dispositivo}}: compare un codice QR.
-2. Inquadralo con il telefono: l'app si apre con il token già inserito.
-3. Scrivi la stessa passphrase e premi {{Collega}}. Se il dispositivo ha già spese sue, l'app chiede cosa fare: **Unisci** (consigliato) tiene tutto; **Sostituisci con il cloud…** chiede una seconda conferma e salva prima una copia («Ripristina i dati di prima», per 7 giorni); **Non collegare** (o chiudere la finestra) non tocca nulla.
+## Sugli altri dispositivi (codice QR + codice di collegamento)
+Il codice QR è **cifrato**: da solo, anche fotografato, non serve a nessuno. Per collegare servono tre cose che non stanno mai sullo schermo insieme: il QR, un **codice di collegamento** di 12 caratteri e la tua **passphrase** (che non è mai nel QR).
+1. Sul dispositivo già collegato premi {{Collega un altro dispositivo}}. Il QR è **sfocato**: tienilo premuto (dito, mouse o barra spaziatrice) mentre lo inquadri con il telefono.
+2. Premi {{Avanti: mostra il codice}}: il QR sparisce e compare il codice, per esempio `K7QM-4WZP-T9HC`, valido **10 minuti** (poi {{Nuovo codice}}).
+3. Sul telefono si apre **Collega questo dispositivo**: scrivi il codice (maiuscole, minuscole e trattini non contano) e la passphrase, poi premi {{Collega}}. Senza QR puoi usare {{Copia il link}} e mandarti il link: il codice non è nel link, va sempre scritto a mano.
+4. Se il telefono ha il PIN attivo, la finestra compare subito dopo lo sblocco.
+- Codice sbagliato più volte: l'app fa aspettare (30 secondi, poi 1, 2, 4… minuti).
+- I codici QR delle versioni precedenti (che contenevano il token in chiaro) non sono più accettati: se ne avevi mostrato o mandato uno, premi {{Cambia token}} una volta.
+- Non fotografare il codice e non mandarlo insieme al link: le pagine web non possono impedire gli screenshot.
+
+Dopo il collegamento: se il dispositivo ha già spese sue, l'app chiede cosa fare: **Unisci** (consigliato) tiene tutto; **Sostituisci con il cloud…** chiede una seconda conferma e salva prima una copia («Ripristina i dati di prima», per 7 giorni); **Non collegare** (o chiudere la finestra) non tocca nulla.
 
 Da quel momento le modifiche partono pochi secondi dopo e arrivano sugli altri dispositivi in circa 20 secondi mentre l'app è aperta. Senza connessione restano in attesa (☁ ⏳) e partono da sole appena torni online. Se un dispositivo ha rinominato o eliminato una categoria mentre l'altro la usava ancora, le spese non si perdono: la categoria resta visibile in Piani su tutti e due.
 
->! **Importante.** Il codice QR contiene il tuo token: mostralo solo ai tuoi dispositivi. Se dimentichi la passphrase i dati nel cloud non sono recuperabili (restano però sui dispositivi e nei backup).
+## Cambiare il token
+In **Usa su più dispositivi → Sicurezza della sincronizzazione** premi {{Cambia token}} e incolla un token nuovo creato su GitHub. L'app lo prova, lo salva e lo mette **cifrato** nel cloud: gli altri dispositivi lo prendono da soli alla prossima sincronizzazione. Poi **revoca il vecchio token** su GitHub (Settings → Developer settings → Tokens): da quel momento i vecchi codici QR non servono più a nulla. Usalo quando il token scade, se hai mostrato un codice a qualcuno o se perdi un dispositivo.
+
+## Rinnovare la cifratura
+Se pensi che qualcuno conosca la tua passphrase, premi {{Rinnova la cifratura…}}: scegli una passphrase nuova (almeno 12 caratteri; puoi anche incollare un token nuovo). L'app crea un cloud nuovo, ci ricarica dati e allegati, **controlla che si rileggano** e solo alla fine elimina il vecchio. Se qualcosa va storto non cambia nulla. Gli altri dispositivi mostrano un messaggio: premi **Scollega** e ricollegali con un nuovo codice QR e la nuova passphrase; le loro modifiche non ancora inviate non si perdono.
+
+>! **Importante.** Se dimentichi la passphrase i dati nel cloud non sono recuperabili (restano però sui dispositivi e nei backup). Chi ottiene QR **e** codice può avere il token (non le spese): in quel caso premi {{Cambia token}} e revoca il vecchio.
 
 # 18 Blocco con PIN e profili
 !(pin.jpg) Schermata di blocco
@@ -384,7 +397,9 @@ Da quel momento le modifiche partono pochi secondi dopo e arrivano sugli altri d
 1. In **Impostazioni → Sicurezza** premi {{Attiva il blocco con PIN}}, scegli un PIN da 4 a 6 cifre e ripetilo.
 2. Se il dispositivo lo permette, attiva **Sblocca con impronta / Face ID** (su Windows: Windows Hello). L'app usa il sensore del dispositivo e non vede né salva la tua impronta o il tuo volto. Su iPhone può comparire la richiesta di salvare una "passkey": conferma.
 3. In **Blocca dopo** scegli dopo quanto tempo fuori dall'app chiedere di nuovo il PIN: subito, 1, 5 o 15 minuti, oppure 1 ora.
-- Uscendo dall'app il contenuto viene coperto subito, così non si vede nell'elenco delle app aperte. Sul PC il lucchetto in alto blocca l'app all'istante.
+- **Blocco per inattività**: se l'app resta aperta senza tocchi né tasti (per esempio il PC lasciato acceso), si blocca da sola dopo lo stesso tempo, ma mai prima di 5 minuti, per non interrompere chi sta leggendo un grafico.
+- Con l'app bloccata nella pagina non resta nessun importo, nota o nome: anche la modalità lettura o la traduzione del browser non vedono nulla. Le finestre e i link aperti mentre è bloccata (per esempio il link di collegamento del telefono) aspettano lo sblocco.
+- Uscendo dall'app il contenuto viene coperto subito, così non si vede nell'elenco delle app aperte. Sul PC il lucchetto in alto (o **Blocca adesso**) blocca l'app all'istante, anche nelle altre schede aperte.
 - Dopo 5 PIN sbagliati l'app aspetta 30 secondi, e l'attesa raddoppia a ogni errore.
 - Il blocco va attivato su ogni dispositivo.
 - Il PIN è uno **schermo di riservatezza**: impedisce di vedere le spese a chi prende in mano il dispositivo, ma non cifra i dati salvati. Tieni bloccato anche il telefono o il PC.
@@ -392,14 +407,25 @@ Da quel momento le modifiche partono pochi secondi dopo e arrivano sugli altri d
 
 >! **PIN dimenticato?** Non si può recuperare: l'unico modo per rientrare è cancellare i dati da quel dispositivo (**PIN dimenticato?** nella schermata di blocco). Con la sincronizzazione attiva poi recuperi tutto ricollegandoti con token e passphrase.
 
+## Cosa è protetto e cosa no
+| Cosa | Protetto? |
+| Spese nel cloud (GitHub) | Sì: cifrate con la passphrase, GitHub non le legge |
+| Codice QR e link di collegamento | Sì: cifrati, servono anche il codice e la passphrase |
+| App bloccata con il PIN | Sì per chi prende in mano il dispositivo: nella pagina non resta nulla |
+| Backup scaricato con password | Sì: senza password non si apre |
+| Dati salvati sul telefono o sul PC | **No**: il PIN non li cifra. Chi usa gli strumenti per sviluppatori su un dispositivo sbloccato li può leggere. Tieni il blocco schermo del telefono e del PC |
+| File **Excel** e **CSV** | **No**: sono in chiaro, non mandarli a nessuno e non lasciarli in cartelle condivise |
+| Backup «senza password» e backup automatico nella cartella del PC | **No**: in chiaro |
+
 ## Profili
 Se più persone usano lo stesso telefono o PC, in **Impostazioni → Profili** premi {{＋ Nuovo profilo}}. Ogni profilo ha spese, sincronizzazione, aspetto e PIN separati e parte vuoto. Con più profili, in alto compare l'iniziale di chi sta usando l'app: toccala per cambiare profilo. Puoi farlo anche dalla schermata del PIN. Imposta un PIN su ogni profilo che vuoi tenere privato.
 
 # 19 Backup, spazio e ripristino
 ## Backup manuale
 - In **Impostazioni → Backup e ripristino**: **Backup completo** scarica un file .json con tutti i dati, le foto e i PDF; **Backup leggero** esclude le foto ed è molto più piccolo.
+- **Backup protetto da password** (proposto ogni volta): scrivi una password di almeno 8 caratteri (meglio 3-4 parole a caso), due volte, e premi {{Scarica protetto}}. Il file (`…_protetto.json`) si apre solo dall'app con quella password: puoi tenerlo su Drive o mandarlo per e-mail senza che altri vedano le spese. **Se dimentichi la password il file non si apre più**: scrivila in un posto sicuro. {{Scarica senza password}} crea il file in chiaro come prima.
 - In alto il badge indica quando hai fatto l'ultimo backup; toccalo per farne uno subito. Con la sincronizzazione attiva i dati hanno già una copia cifrata nel cloud, quindi l'avviso compare solo ogni 90 giorni.
-- **Importa backup** ripristina un file di backup: l'app chiede conferma prima di sostituire i dati attuali. Con la sincronizzazione attiva, la sostituzione vale anche per gli altri dispositivi, e le categorie del backup restano anche dopo la sincronizzazione.
+- **Importa backup** ripristina un file di backup: se è protetto chiede la password (se è sbagliata puoi riprovare, i dati non cambiano); poi chiede conferma prima di sostituire i dati attuali. Con la sincronizzazione attiva, la sostituzione vale anche per gli altri dispositivi, e le categorie del backup restano anche dopo la sincronizzazione.
 - Anche i backup vecchi o scritti a mano vengono letti: date come «5/3/2019» o «2019-3-5» e importi come «12,50» sono riconosciuti.
 - Se il browser non riesce a salvare (spazio pieno o archivio bloccato), l'app te lo dice e tiene una copia di riserva; se anche quella non riesce compare una barra rossa fissa **Modifiche NON salvate** finché il salvataggio non torna a funzionare: scarica subito un backup. Se hai Budget Flow aperto in due schede, le modifiche fatte in entrambe vengono unite.
 
@@ -408,7 +434,7 @@ Con Chrome o Edge sul computer l'app salva da sola una copia completa in una car
 1. Premi **Scegli la cartella** e la frequenza (ogni giorno o ogni settimana). Ci arrivi anche dal promemoria del backup con {{Salva da solo ogni settimana}}, o dall'ultimo passo della guida rapida.
 2. Quando il browser chiede il permesso scegli **Consenti sempre**.
 
-Vengono tenuti gli ultimi 12 file. Se il browser chiede di nuovo il permesso, compare un avviso con {{Salva il backup}}: basta un tocco. Sul telefono questa funzione non è disponibile: lì la sincronizzazione tiene la copia nel cloud.
+Vengono tenuti gli ultimi 12 file. Questi file **non** sono protetti da password (l'app non può chiederla a ogni salvataggio): scegli una cartella solo tua. Se il browser chiede di nuovo il permesso, compare un avviso con {{Salva il backup}}: basta un tocco. Sul telefono questa funzione non è disponibile: lì la sincronizzazione tiene la copia nel cloud.
 
 !!(backup_auto.jpg) Backup automatico sul computer
 
@@ -456,12 +482,14 @@ Colori, logo, nome, sfondo, riquadri e carattere sono uguali su tutti i tuoi dis
 # 21 Condividere l'app con altri
 Puoi mandare a chiunque l'indirizzo `aminewel27.github.io/budget-flow`: **nessuno vedrà le tue informazioni**. Le spese restano sul dispositivo di chi le inserisce; chi apre il link trova un'app vuota, tutta sua.
 - La sincronizzazione è personale: ognuno usa il proprio account GitHub e la propria passphrase.
-- Non dare mai a nessuno il tuo token, la tua passphrase o il codice QR di "Collega un altro dispositivo".
+- Non dare mai a nessuno il tuo token, la tua passphrase, il codice di collegamento o il codice QR di "Collega un altro dispositivo" (il QR da solo non basta, ma non serve a nessun altro).
 - Sullo stesso dispositivo usate **profili** separati, ognuno con il suo PIN (capitolo 18).
 
 # 22 Problemi e soluzioni
 | Problema | Soluzione |
 | Le spese del telefono non compaiono sul PC | In alto deve esserci ☁ ✓ su entrambi. Se vedi ☁ ✗ non sincronizzato, collega la sincronizzazione (capitolo 17) con lo stesso token e la stessa passphrase. Premi **⟳ Sincronizza ora** per forzare. |
+| «Token GitHub non valido, revocato o scaduto» | Il token è scaduto o l’hai revocato: in **Usa su più dispositivi → Sicurezza della sincronizzazione** premi {{Cambia token}} e incolla un token nuovo. Gli altri dispositivi lo prendono da soli. |
+| «Codice sbagliato» o «codice scaduto» collegando il telefono | Il codice vale 10 minuti e va scritto uguale a quello che vedi sull’altro dispositivo dopo {{Avanti: mostra il codice}}. Se è scaduto premi {{Nuovo codice}} e inquadra il nuovo QR. |
 | "Passphrase errata" collegando un dispositivo | Deve essere identica a quella del primo dispositivo, maiuscole e spazi compresi. |
 | Vedo una versione vecchia | Impostazioni → Controlla aggiornamenti → **Aggiorna ora**. Se non basta, chiudi l'app dalle app recenti e riaprila. |
 | Non trovo "Installa" su Android | Usa Chrome: menu ⋮ → **Installa app** (o Aggiungi a schermata Home → Installa, non "Crea scorciatoia"). |

@@ -6,7 +6,7 @@ const DEMO=require('../guide/demo').demo();
 let bad=0;const ok=(c,m)=>{console.log((c?'OK   ':'FAIL ')+m);if(!c)bad++};
 const DEV={pixel:devices['Pixel 7'],se:{...devices['iPhone SE'],viewport:{width:375,height:667},screen:{width:375,height:667}}};
 async function open(b,dev,theme,scale,data='demo'){
-  const c=await b.newContext({...DEV[dev],locale:'it-IT',timezoneId:'Europe/Rome'}),p=await c.newPage();
+  const c=await b.newContext({...DEV[dev],locale:'it-IT',timezoneId:'Europe/Rome',bypassCSP:true}),p=await c.newPage();   // S3: il test inietta funzioni di misura con addScriptTag (script inline): la CSP dell'app giustamente lo vieterebbe
   await p.clock.setFixedTime(new Date('2026-12-20T10:00:00'));
   p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));p.on('dialog',d=>d.accept());
   await p.goto('file://'+APP);await p.waitForFunction(()=>typeof state!=='undefined'&&state&&document.getElementById('boot').hidden);

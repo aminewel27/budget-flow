@@ -2,6 +2,14 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
+<!-- S3 · regole di sicurezza della pagina (CSP): il codice può arrivare solo da questo sito (e, su cdn.jsdelivr.net, SOLO dalle cartelle delle
+     versioni esatte dei 3 motori facoltativi: lettura scontrini tesseract.js 6.0.1 + core 6.0.0, PDF pdfjs-dist 4.10.38, QR qrcode-generator 1.4.4 con integrità;
+     giudice 73: provati davvero con i file npm, vedi dev/tests/t_g73_sicurezza.js). Se cambi versione di un motore cambia anche queste righe.
+     I dati possono andare solo a questo sito, ad api.github.com (sincronizzazione) e alla cartella dei dati della lingua italiana del motore di lettura. Gli script scritti qui dentro
+     sono permessi solo con la loro impronta: dopo averne cambiato uno lancia  node dev/tools/csp_hash.js .
+     frame-ancestors (chi può mostrare l'app dentro un riquadro) non funziona in un <meta>: GitHub Pages non permette intestazioni proprie. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-xjzA+vpkYYbBzPS+eSVMRl1Rv+GfxVv+0PkhpHxYJyg=' 'sha256-+nF4O5ddZgaBqyc3BDAQF8yqOFsOgS7Z1ximE+Xil94=' https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/ https://cdn.jsdelivr.net/npm/tesseract.js@v6.0.1/dist/ https://cdn.jsdelivr.net/npm/tesseract.js-core@v6.0.0/ https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/ https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://cdn.jsdelivr.net/npm/@tesseract.js-data/ita/; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0A0C13">
 <meta name="mobile-web-app-capable" content="yes">
@@ -13,8 +21,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- carattere caricato senza bloccare: se Google Fonts è lento o bloccato l'app si apre subito con il carattere di sistema -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;600;700;800&family=Red+Hat+Text:wght@400;500;600;700&display=optional" media="print" onload="this.media='all'">
-<script>/* aspetto di questo dispositivo, applicato subito per evitare lampi */try{var P=JSON.parse(localStorage.getItem('budget_flow_profiles_v1')||'null'),S=P&&P.cur&&P.cur!=='p0'?'_'+P.cur:'',L=JSON.parse(localStorage.getItem('budget_flow_local_v1'+S)||'{}')||{},H=document.documentElement;H.classList.add('booting');if(L.lock&&L.lock.hash)H.classList.add('lockPending');if(L.theme==='light'||L.theme==='dark')H.dataset.theme=L.theme;if(L.theme==='black'){H.dataset.theme='dark';H.dataset.black='1'}if(L.nav)H.dataset.nav=L.nav;if(L.scale)H.style.setProperty('--zoom',L.scale);if(L.density)H.dataset.density=L.density;if(L.motion)H.dataset.motion=L.motion;if(L.look){H.dataset.hero=L.look.hero||'';H.dataset.radius=L.look.radius||'';H.dataset.font=L.look.font||'';H.dataset.bg=L.look.bg||'';H.dataset.card=L.look.card||''}}catch(e){}</script>
+<link id="fontCss" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;600;700;800&family=Red+Hat+Text:wght@400;500;600;700&display=optional" media="print">
+<script>/* S3: l'app non si mostra dentro il riquadro di un altro sito (frame-ancestors non funziona nel <meta>) */if(window.top!==window.self){document.documentElement.style.setProperty('display','none','important');try{top.location.replace(location.href)}catch(e){}}
+/* carattere: si attiva quando è arrivato (prima era un onload="…" nell'HTML, vietato dalla CSP) */(function(){var f=document.getElementById('fontCss');if(!f)return;var on=function(){f.media='all'};if(f.sheet)on();else f.addEventListener('load',on)})();
+/* aspetto di questo dispositivo, applicato subito per evitare lampi */try{var P=JSON.parse(localStorage.getItem('budget_flow_profiles_v1')||'null'),S=P&&P.cur&&P.cur!=='p0'?'_'+P.cur:'',L=JSON.parse(localStorage.getItem('budget_flow_local_v1'+S)||'{}')||{},H=document.documentElement;H.classList.add('booting');if(L.lock&&L.lock.hash)H.classList.add('lockPending');if(L.theme==='light'||L.theme==='dark')H.dataset.theme=L.theme;if(L.theme==='black'){H.dataset.theme='dark';H.dataset.black='1'}if(L.nav)H.dataset.nav=L.nav;if(L.scale)H.style.setProperty('--zoom',L.scale);if(L.density)H.dataset.density=L.density;if(L.motion)H.dataset.motion=L.motion;if(L.look){H.dataset.hero=L.look.hero||'';H.dataset.radius=L.look.radius||'';H.dataset.font=L.look.font||'';H.dataset.bg=L.look.bg||'';H.dataset.card=L.look.card||''}}catch(e){}</script>
 <style>
 /* ================================================================
    Budget Flow — design system (tema chiaro e scuro)
@@ -161,6 +171,13 @@ label.f{display:grid;gap:6px;font-size:0.7812rem;font-weight:600;color:var(--mut
 .banner.errB{background:var(--neg-soft);border:1px solid var(--neg);position:sticky;top:8px;z-index:25}
 .qrWrap{display:grid;place-items:center;background:#fff;border-radius:var(--r-md);padding:14px;margin:6px auto 12px;width:max-content;max-width:100%}
 .qrWrap svg{width:min(260px,70vw);height:auto;display:block}
+.qrHold{position:relative;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.qrHold.veiled svg{filter:blur(9px)}
+.qrVeil{position:absolute;inset:0;display:none;place-items:center;text-align:center;font-weight:700;color:#1d1d3a;background:rgba(255,255,255,.55);border-radius:inherit}
+.qrHold.veiled .qrVeil{display:grid}
+.qrHold:focus-visible{outline:3px solid var(--accent,#5b5bd6);outline-offset:3px}
+.pairCode{font:700 clamp(22px,7vw,32px)/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-align:center;margin:10px 0;user-select:all}
+.syncSec{margin-top:12px}.syncSec summary{cursor:pointer;font-weight:600}
 .lockScr{position:fixed;inset:0;z-index:1000;background:var(--bg);display:grid;place-items:center;padding:24px 16px calc(24px + env(safe-area-inset-bottom));overflow:auto}
 .lockScr[hidden]{display:none}
 html.booting .top :is(button,a,input),html.booting .tabs :is(button,a),html.booting .fab{pointer-events:none}
@@ -1758,6 +1775,8 @@ html[data-hero="soft"] .hero h2 .mpBtn:focus-visible{outline-color:var(--accent)
 /* G72: selettore con testo «Grande»/«Molto grande» sul telefono: frecce a 44 px veri, «Dicembre 2026» intero (non «Dicembre 2…») */
 @media(max-width:400px){html.zoomBig .mpNav .navBtn.navBtn:not(#_):not(#_):not(#_){width:calc(44px / var(--zoom,1));height:calc(44px / var(--zoom,1));min-height:calc(44px / var(--zoom,1));min-width:calc(44px / var(--zoom,1))}
   html.zoomBig .mpYear{font-size:1rem;padding-inline:4px}}
+/* S1: messaggi dei backup protetti */
+.lockMsgInline{min-height:1.2em;margin:8px 0 0;color:var(--neg);font-size:0.875rem;font-weight:600}.lockMsgInline:empty{display:none}
 </style>
 <style id="userStyle"></style>
 </head>
@@ -1796,7 +1815,7 @@ html[data-hero="soft"] .hero h2 .mpBtn:focus-visible{outline-color:var(--accent)
     </div>
   </div>
 </div>
-<a class="skipLink" href="#main" onclick="event.preventDefault();const m=document.querySelector('main section.tab.active h2,main section.tab.active');if(m){m.tabIndex=-1;m.focus()}">Salta al contenuto</a>
+<a class="skipLink" href="#main">Salta al contenuto</a>
 <nav class="tabs" aria-label="Sezioni">
   <div class="brand navBrand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="25" r="16.5" fill="#FFD34E" stroke="#E9A000" stroke-width="2.4"/><circle cx="24" cy="25" r="12.4" fill="none" stroke="#E9A000" stroke-width="1.2" opacity=".55"/><circle cx="18.6" cy="23.2" r="2" fill="rgba(32,22,96,.78)"/><circle cx="29.4" cy="23.2" r="2" fill="rgba(32,22,96,.78)"/><circle cx="19.2" cy="22.5" r=".6" fill="#fff"/><circle cx="30" cy="22.5" r=".6" fill="#fff"/><path d="M20.2 28.4c2.1 2.3 5.5 2.3 7.6 0" fill="none" stroke="rgba(32,22,96,.78)" stroke-width="1.9" stroke-linecap="round"/><circle cx="15.4" cy="28" r="2.1" fill="#FF8FA8" opacity=".7"/><circle cx="32.6" cy="28" r="2.1" fill="#FF8FA8" opacity=".7"/><path d="M38.5 6.5l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9z" fill="#fff"/></svg></div><div><h1 class="appTitle">Budget Flow</h1><div class="sub appSub">Le tue finanze, semplici</div></div></div>
   <button data-tab="dash" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
@@ -2323,6 +2342,7 @@ html[data-hero="soft"] .hero h2 .mpBtn:focus-visible{outline-color:var(--accent)
       <button id="btnJsonLight">Backup leggero (senza foto)</button>
       <button id="btnImport2">Importa backup</button>
     </div>
+    <p class="muted small" id="bkNote" style="margin-top:12px">🔒 Quando scarichi il backup puoi <b>proteggerlo con una password</b>: chi trova il file non può leggerlo. I backup di prima, senza password, si importano come sempre. Il file Excel, il CSV e il backup automatico nella cartella <b>non sono protetti</b>.</p>
     <div class="abBox" id="abBox">
       <h4>Backup automatico in una cartella</h4>
       <p class="muted" id="abInfo"></p>
@@ -2341,8 +2361,8 @@ html[data-hero="soft"] .hero h2 .mpBtn:focus-visible{outline-color:var(--accent)
       <p class="muted">I dati vengono salvati in un <b>Gist segreto</b> del tuo account GitHub (gratuito), <b>cifrati con una passphrase</b> prima di lasciare il dispositivo: né GitHub né altri possono leggerli. Ripeti la stessa procedura su ogni dispositivo, con lo stesso token e la stessa passphrase.</p>
       <ol class="steps">
         <li>Accedi a GitHub (o crea un account gratuito).</li>
-        <li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Budget%20Flow" target="_blank" rel="noopener">Crea un token</a> con il solo permesso <b>gist</b> e scadenza <b>No expiration</b> (o lunga), poi copialo.</li>
-        <li>Incollalo qui sotto, scegli una passphrase (almeno 8 caratteri) e premi <b>Collega</b>.</li>
+        <li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Budget%20Flow" target="_blank" rel="noopener">Crea un token</a> con il solo permesso <b>gist</b> e una scadenza (consigliato <b>1 anno</b>: quando scade l'app te lo dice e lo cambi in un minuto con «Cambia token»), poi copialo.</li>
+        <li>Incollalo qui sotto, scegli una passphrase (per un cloud nuovo almeno 12 caratteri, meglio 4 parole a caso; per collegarti a uno esistente scrivi la stessa) e premi <b>Collega</b>.</li>
       </ol>
       <div class="formGrid">
         <input id="syncToken" type="password" placeholder="Token GitHub (ghp_…)" autocomplete="off" aria-label="Token GitHub">
@@ -2358,12 +2378,20 @@ html[data-hero="soft"] .hero h2 .mpBtn:focus-visible{outline-color:var(--accent)
         <button id="btnLinkDev">Collega un altro dispositivo</button>
         <button id="btnDisconnect">Scollega questo dispositivo</button>
       </div>
+      <details class="syncSec"><summary>Sicurezza della sincronizzazione</summary>
+        <p class="muted small">Il codice QR per collegare un altro dispositivo è cifrato e serve anche un codice da scrivere a mano e la passphrase. Se hai mostrato un codice a qualcuno o perso un dispositivo:</p>
+        <p class="muted small">Il codice QR delle versioni precedenti (fino alla 2026.12.72) conteneva il token in chiaro: se l’avevi fotografato, mostrato o mandato in chat, premi «Cambia token» una volta e poi revoca il vecchio token su GitHub.</p>
+        <div class="row">
+          <button id="btnTokChange">Cambia token</button>
+          <button id="btnRenew">Rinnova la cifratura…</button>
+        </div>
+      </details>
       <p class="muted" style="margin:12px 0 0">La sincronizzazione è automatica: le modifiche partono pochi secondi dopo averle fatte e gli altri dispositivi le ricevono entro circa 20 secondi mentre l'app è aperta (subito quando la riapri). Senza connessione le modifiche restano salvate sul dispositivo e partono da sole appena torna la rete.</p>
     </div>
   </div>
   <div class="card" id="secCard">
     <h3>Sicurezza: blocco dell'app</h3>
-    <p class="muted">Chiedi un PIN (o l'impronta / Face ID) ogni volta che apri Budget Flow su questo dispositivo, così chi prende in mano il telefono o il PC non vede le tue spese. Il PIN è uno schermo di riservatezza: non cifra i dati salvati sul dispositivo, quindi tieni bloccato anche il telefono.</p>
+    <p class="muted">Chiedi un PIN (o l'impronta / Face ID) ogni volta che apri Budget Flow su questo dispositivo, così chi prende in mano il telefono o il PC non vede le tue spese. Il PIN è uno schermo di riservatezza: non cifra i dati salvati sul dispositivo, quindi tieni bloccato anche il telefono. Con l'app bloccata nella pagina non resta nessun importo; si blocca da sola anche se resta aperta senza che nessuno la tocchi (almeno 5 minuti).</p>
     <div id="lockOffBox"><button class="primary" id="lockSet">Attiva il blocco con PIN</button></div>
     <div id="lockOnBox" hidden>
       <p class="okLine">✓ Blocco attivo su questo dispositivo</p>
@@ -2408,7 +2436,8 @@ html[data-hero="soft"] .hero h2 .mpBtn:focus-visible{outline-color:var(--accent)
   </div>
   <div class="card xlsCard">
     <div class="xlsHead"><span class="chip" style="--c:#16A34A"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg></span><div><h3>Scarica i tuoi dati in Excel</h3>
-      <p class="muted">Un file .xlsx completo e interattivo con tutte le informazioni, mese per mese. Si apre con Excel, LibreOffice, Google Sheets e Numbers.</p></div></div>
+      <p class="muted">Un file .xlsx completo e interattivo con tutte le informazioni, mese per mese. Si apre con Excel, LibreOffice, Google Sheets e Numbers.</p>
+      <p class="muted small" id="xlsNote">⚠ Il file Excel (e il CSV) <b>non è protetto da password</b>: chi lo apre vede tutte le spese. Per una copia protetta usa <b>Backup</b>, qui sopra.</p></div></div>
     <ul class="xlsList muted">
       <li><b>Indice</b> con i collegamenti a tutti i fogli e i totali generali</li>
       <li><b>Riepilogo</b> dei 12 mesi (scegli l'anno dal menu) con 3 grafici</li>
@@ -2894,18 +2923,103 @@ html[data-hero="soft"] .hero h2 .mpBtn:focus-visible{outline-color:var(--accent)
 <dialog id="linkDlg" aria-labelledby="linkTitle">
   <div class="sheet">
     <h3 id="linkTitle">Collega un altro dispositivo</h3>
-    <ol class="steps">
-      <li>Sul telefono (o sull'altro computer) <b>inquadra questo codice</b> con la fotocamera e apri il link.</li>
-      <li>Budget Flow si apre con il token già inserito: scrivi la <b>stessa passphrase</b> e premi <b>Collega</b>.</li>
-      <li>Se ti chiede cosa fare con i dati già presenti, scegli <b>OK = unisci</b> per non perdere nulla.</li>
-    </ol>
-    <div class="qrWrap" id="linkQr"></div>
-    <p class="muted" style="text-align:center">⚠ Il codice contiene il tuo token: mostralo solo ai tuoi dispositivi. La passphrase non è inclusa.</p>
+    <div id="linkStep1">
+      <ol class="steps">
+        <li>Sul telefono (o sull'altro computer) <b>inquadra questo codice</b> con la fotocamera e apri il link. Il codice è sfocato: <b>tieni premuto</b> il riquadro per mostrarlo.</li>
+        <li>Poi premi qui <b>Avanti</b>: comparirà un <b>codice di collegamento</b> da scrivere sull'altro dispositivo, insieme alla tua <b>stessa passphrase</b>.</li>
+        <li>Se ti chiede cosa fare con i dati già presenti, scegli <b>Unisci</b> per non perdere nulla.</li>
+      </ol>
+      <div class="qrWrap qrHold veiled" id="linkQrBox" tabindex="0" role="button" aria-label="Tieni premuto per mostrare il codice QR"><div id="linkQr"></div><span class="qrVeil" aria-hidden="true">Tieni premuto<br>per mostrare</span></div>
+      <p class="muted small" style="text-align:center">🔒 Il codice QR è cifrato: da solo (anche fotografato) non serve a nessuno. La passphrase non è mai inclusa.</p>
+    </div>
+    <div id="linkStep2" hidden>
+      <p>Sull'altro dispositivo scrivi questo <b>codice di collegamento</b>:</p>
+      <p class="pairCode num" id="linkCode" aria-live="polite"></p>
+      <p class="muted small" id="linkExp" style="text-align:center"></p>
+      <p class="muted small">⚠ Non mandare il codice insieme al link e non mostrarlo a nessuno. Le pagine web non possono impedire gli screenshot: non fotografare lo schermo.</p>
+    </div>
+    <div id="linkStep3" hidden>
+      <p>⏱ Il codice è scaduto (vale 10 minuti). Premi <b>Nuovo codice</b> per crearne un altro.</p>
+    </div>
     <div class="sheetBtns">
       <button id="linkCopy">Copia il link</button>
-      <button class="primary" id="linkClose">Fatto</button>
+      <button id="linkNew" hidden>Nuovo codice</button>
+      <button class="primary" id="linkNext">Avanti: mostra il codice</button>
+      <button id="linkClose">Fatto</button>
     </div>
   </div>
+</dialog>
+<dialog id="pairDlg" aria-labelledby="pairTitle">
+  <div class="sheet">
+    <h3 id="pairTitle">Collega questo dispositivo</h3>
+    <p class="muted">Scrivi il <b>codice di collegamento</b> che vedi sull'altro dispositivo (12 caratteri, dopo «Avanti») e la <b>passphrase</b> della sincronizzazione.</p>
+    <label class="f">Codice di collegamento<input id="pairCode" class="num" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="ABCD-EFGH-JKLM"></label>
+    <label class="f">Passphrase<input id="pairPass" type="password" autocomplete="current-password"></label>
+    <p id="pairMsg" class="muted" role="status" aria-live="polite"></p>
+    <div class="sheetBtns"><button id="pairCancel">Annulla</button><button class="primary" id="pairGo">Collega</button></div>
+  </div>
+</dialog>
+<dialog id="tokDlg" aria-labelledby="tokTitle">
+  <div class="sheet">
+    <h3 id="tokTitle">Cambia token GitHub</h3>
+    <div id="tokForm">
+      <ol class="steps">
+        <li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Budget%20Flow" target="_blank" rel="noopener">Crea un nuovo token</a> con il solo permesso <b>gist</b> e una scadenza (consigliato 1 anno).</li>
+        <li>Incollalo qui sotto e premi <b>Salva</b>: gli altri dispositivi lo ricevono da soli, cifrato, alla prossima sincronizzazione.</li>
+      </ol>
+      <input id="tokNew" type="password" placeholder="Nuovo token GitHub (ghp_… o github_pat_…)" autocomplete="off" aria-label="Nuovo token GitHub">
+    </div>
+    <div id="tokDone" hidden>
+      <p class="okLine">✓ Nuovo token salvato.</p>
+      <p>Ultimo passo: <a href="https://github.com/settings/tokens" target="_blank" rel="noopener"><b>revoca il vecchio token su GitHub</b></a>. Da quel momento i vecchi codici QR e chi avesse il vecchio token non possono più fare nulla.</p>
+      <p class="muted small">Apri l'app sugli altri dispositivi almeno una volta prima di revocarlo: se uno resta indietro, riceve comunque il token nuovo alla prima sincronizzazione.</p>
+    </div>
+    <p id="tokMsg" class="muted" role="status" aria-live="polite"></p>
+    <div class="sheetBtns"><button id="tokClose">Chiudi</button><button class="primary" id="tokSave">Salva il nuovo token</button></div>
+  </div>
+</dialog>
+<dialog id="renewDlg" aria-labelledby="renewTitle">
+  <div class="sheet">
+    <h3 id="renewTitle">Rinnova la cifratura</h3>
+    <p class="muted">Da usare se pensi che qualcuno conosca la tua passphrase (o abbia visto codice QR e codice di collegamento). I dati vengono ricaricati in un <b>nuovo cloud</b> cifrato con una <b>nuova passphrase</b> e il vecchio cloud viene eliminato. Gli altri dispositivi andranno ricollegati.</p>
+    <label class="f">Nuova passphrase (almeno 12 caratteri, meglio 4 parole a caso)<input id="renewPass" type="password" autocomplete="new-password"></label>
+    <label class="f">Ripeti la nuova passphrase<input id="renewPass2" type="password" autocomplete="new-password"></label>
+    <label class="f">Nuovo token GitHub (facoltativo)<input id="renewTok" type="password" autocomplete="off" placeholder="lascia vuoto per tenere quello di adesso"></label>
+    <p id="renewMsg" class="muted" role="status" aria-live="polite"></p>
+    <div class="sheetBtns"><button id="renewCancel">Annulla</button><button class="primary" id="renewGo">Rinnova</button></div>
+  </div>
+</dialog>
+
+<dialog id="bkDlg" aria-labelledby="bkTitle" aria-describedby="bkDesc">
+  <form class="sheet" id="bkForm" novalidate>
+    <h3 id="bkTitle">Backup completo</h3>
+    <p class="muted" id="bkDesc"><b>Proteggi il file con una password</b>: senza la password nessuno può leggerlo, nemmeno se lo trova nel telefono, nel computer o in una e-mail. Ti servirà per importarlo di nuovo.</p>
+    <div class="formGrid">
+      <label class="f">Password (almeno 8 caratteri: meglio 3-4 parole a caso)<input id="bkPass1" type="password" autocomplete="new-password" spellcheck="false"></label>
+      <label class="f">Ripeti la password<input id="bkPass2" type="password" autocomplete="new-password" spellcheck="false"></label>
+    </div>
+    <label class="f chk"><input type="checkbox" id="bkShow"> <span>Mostra la password</span></label>
+    <p class="muted small">⚠ Se dimentichi la password <b>il file non si può aprire</b> (nessuno può recuperarla). Scrivila in un posto sicuro. Il file Excel non è protetto.</p>
+    <p class="lockMsgInline" id="bkMsg" role="alert"></p>
+    <div class="sheetBtns">
+      <button type="button" id="bkCancel">Annulla</button>
+      <button type="button" id="bkPlain">Scarica senza password</button>
+      <button type="submit" class="primary" id="bkGo">Scarica protetto</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="bkInDlg" aria-labelledby="bkInTitle">
+  <form class="sheet" id="bkInForm" novalidate>
+    <h3 id="bkInTitle">Backup protetto da password</h3>
+    <p class="muted">Questo file è protetto. Scrivi la password scelta quando l'hai scaricato.</p>
+    <label class="f">Password del backup<input id="bkInPass" type="password" autocomplete="current-password" spellcheck="false"></label>
+    <p class="lockMsgInline" id="bkInMsg" role="alert"></p>
+    <div class="sheetBtns">
+      <button type="button" id="bkInCancel">Annulla</button>
+      <button type="submit" class="primary" id="bkInGo">Apri il backup</button>
+    </div>
+  </form>
 </dialog>
 
 <dialog id="styleDlg" aria-labelledby="styleTitle">
@@ -2950,7 +3064,7 @@ html[data-hero="soft"] .hero h2 .mpBtn:focus-visible{outline-color:var(--accent)
 <input id="eCamPicker" type="file" accept="image/*" capture="environment" hidden>
 <input id="importFile" type="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=2026.12.72"></script>
-<script>/* se lo script non è arrivato (aggiornamento a metà senza rete) */if(typeof APP_VERSION==="undefined"){var b=document.getElementById("boot");if(b){b.hidden=false;b.innerHTML='<p style="max-width:22em;text-align:center;line-height:1.5">Aggiornamento non completato: collegati a internet e riapri l’app. I tuoi dati sono al sicuro sul telefono.</p><button type="button" onclick="location.reload()" style="margin-top:12px">Riprova</button>'}addEventListener("online",function(){location.reload()})}</script>
+<script src="app.js?v=2026.12.73"></script>
+<script>/* se lo script non è arrivato (aggiornamento a metà senza rete) */if(typeof APP_VERSION==="undefined"){var b=document.getElementById("boot");if(b){b.hidden=false;b.innerHTML='<p style="max-width:22em;text-align:center;line-height:1.5">Aggiornamento non completato: collegati a internet e riapri l’app. I tuoi dati sono al sicuro sul telefono.</p><button type="button" style="margin-top:12px">Riprova</button>';b.querySelector("button").addEventListener("click",function(){location.reload()})}addEventListener("online",function(){location.reload()})}</script>
 </body>
 </html>

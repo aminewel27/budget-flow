@@ -1,10 +1,11 @@
 {
-  "version": "2026.12.72",
+  "version": "2026.12.73",
   "date": "26/12/2026",
   "notes": [
-    "Tocca il nome del mese (Home, Movimenti, Calendario, Analisi) per scegliere subito un mese, un anno o un giorno preciso; in Grafici e nella scheda Anno si sceglie l'anno",
-    "Analisi mostra solo i gruppi e le categorie in cui hai speso nel periodo: le voci a 0 € non compaiono (i totali restano uguali; Piani mostra ancora tutti i budget)",
-    "Movimenti: «Altre entrate» al posto di «Entrate» e la spesa appena aggiunta in cima al suo giorno; testi più chiari e titoli interi col testo grande",
-    "Excel: righe senza spese in grigio con «–», niente etichette a zero nei grafici; preparazione del file senza bloccare il telefono"
+    "Collegare un altro telefono è più sicuro: il codice QR è cifrato e sfocato (tieni premuto per mostrarlo); poi compare a parte un codice di 12 caratteri valido 10 minuti, da scrivere insieme alla tua passphrase. Una foto del QR da sola non serve a nessuno",
+    "Se in passato hai mostrato o fotografato il QR: Impostazioni › Sincronizzazione › «Cambia token», poi revoca il vecchio token su GitHub. Nuovo anche «Rinnova la cifratura» per cambiare passphrase senza perdere dati",
+    "Backup protetto da password (proposto ogni volta, almeno 8 caratteri); i backup vecchi si ripristinano come prima. Il file Excel resta non protetto",
+    "Con l'app bloccata dal PIN non resta nessuna cifra nella pagina; finestre e link aspettano lo sblocco; blocco anche dopo inattività e su tutte le schede aperte",
+    "Difese del sito più strette (CSP) e file malformati (CSV, Excel) gestiti senza bloccare l'app"
   ]
 }
