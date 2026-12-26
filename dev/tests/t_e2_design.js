@@ -47,16 +47,16 @@ const OLD=process.env.OLD||path.resolve(__dirname,'../../../old/index.html');
   },o);
   await small({loan:1,acc:1,goals:1});await p.waitForTimeout(150);
   // ---------- 1. Sto rispettando i budget? ----------
-  let r=await p.evaluate(()=>{const T=e=>e?e.textContent.replace(/\s+/g,' ').trim():'';const items=budItems();
+  let r=await p.evaluate(()=>{const T=e=>e?e.textContent.replace(/\s+/g,' ').trim():'';const all=budItems(),kk=x=>budState(x,true).k,items=all.filter(x=>x.v>.005||kk(x)==='over'||kk(x)==='risk');   // B2: in Domande solo i budget con spese (o a rischio)
     const rows=[...$('dqBudList').querySelectorAll('.bsRow')].map(x=>({hd:T(x.querySelector('.bsHd')),st:T(x.querySelector('.e2St')),now:!!x.querySelector('.e2Now'),fc:x.dataset.bud}));
     const exp=items.map(x=>{const f=x.f;let st;if(x.v>x.b+.005)st='Superato di '+euro(x.v-x.b);else if(f&&f.overDay&&!f.over){const pd=Math.max(0,(x.b-f.spent-f.fixedLeft)/Math.max(1,f.daysLeft));const rest=x.b-f.spent-f.fixedLeft;st=f.once?'Previsione':pd>=1?'Rallenta: al massimo '+euro(pd)+' al giorno':rest>.005?'Rallenta: restano solo':'Le spese già in programma ('+euro(f.fixedLeft)+') occupano tutto il budget'}else st='In linea';return{hd:x.ic+x.nm+euro(x.v)+' di '+euro(x.b),st,fc:x.fc}});
     const tips=buildTips().map(t=>t.text.replace(/<[^>]+>/g,''));
-    return{rows,exp,kpi:T($('dqKpis').children[0]),tips,head:T($('dqBudHead'))}});
-  ok('Domanda 1: una riga per budget (gruppi + categorie fuori dai gruppi), stessi importi di Piani',r.rows.length===r.exp.length&&r.rows.every((x,i)=>x.hd.replace(/\s/g,'')===r.exp[i].hd.replace(/\s/g,'')),r.rows.map(x=>x.hd).join(' | '));
+    return{rows,exp,kpi:T($('dqKpis').children[0]),tips,head:T($('dqBudHead')),nAll:all.length,okAll:all.filter(x=>kk(x)!=='over'&&kk(x)!=='risk').length,hid:all.length-items.length}});
+  ok('Domanda 1: una riga per budget con spese nel mese o a rischio (B2: Bar a 0 € nascosto), stessi importi di Piani',r.hid===1&&r.rows.length===r.exp.length&&r.rows.every((x,i)=>x.hd.replace(/\s/g,'')===r.exp[i].hd.replace(/\s/g,'')),r.rows.map(x=>x.hd).join(' | '));
   ok('Domanda 1: stato = superato di (speso−budget) / rallenta con la cifra degli avvisi / in linea',r.rows.every((x,i)=>x.st.replace(/\s/g,' ').startsWith(r.exp[i].st.replace(/\s/g,' '))),r.rows.map(x=>x.st).join(' | '));
   ok('Domanda 1: segno «dove dovresti essere oggi» nel mese in corso',r.rows.every(x=>x.now));
   {const rl=r.rows.filter(x=>x.st.startsWith('Rallenta: al massimo'));ok('Domanda 1: la cifra «al massimo X al giorno» è la stessa degli avvisi della Home',rl.every(x=>{const v=x.st.match(/al massimo ([\d.,]+\s*€)/)[1];return r.tips.some(t=>t.includes(v.replace(/\s/g,'\u00a0'))||t.includes(v))}),rl.map(x=>x.st).join(' | ')||'(nessun budget a rischio)')}
-  {const n=r.rows.filter(x=>x.st.startsWith('In linea')).length;ok('Domanda 1: casella «Budget rispettati?» = budget in linea su totale',r.kpi.includes(`${n} su ${r.rows.length}`),r.kpi)}
+  {const n=r.rows.filter(x=>x.st.startsWith('In linea')).length;ok('Domanda 1: casella «Budget rispettati?» = budget in linea su totale (B2: anche quelli a 0 € non mostrati)',r.okAll===n+r.hid&&r.kpi.includes(`${r.okAll} su ${r.nAll}`),r.kpi)}
   // Pizzeria (Cena fuori 100): 120 € > 100 → superato di 20
   ok('Domanda 1: Cena fuori superato di 20,00 € (120 € su 100 €)',r.rows.some(x=>x.hd.includes('Cena fuori')&&/^Superato di 20,00/.test(x.st)),r.rows.map(x=>x.st).join(' | '));
   // tocco su una riga → Movimenti filtrati sul gruppo e sul mese
@@ -124,7 +124,7 @@ const OLD=process.env.OLD||path.resolve(__dirname,'../../../old/index.html');
   await small({});
   r=await p.evaluate(()=>{y=2026;m=11;show('dom');const T=e=>e?e.textContent.replace(/\s+/g,' ').trim():'';
     const rows=[...$('dqBudList').querySelectorAll('.bsRow')].map(x=>({st:T(x.querySelector('.e2St')),now:!!x.querySelector('.e2Now'),fc:!!x.querySelector('.e2Fc')}));
-    const o={rows,day:T($('dqDay')),label:T($('dqLabel')),items:budItems().map(x=>[x.nm,x.v,x.b]),save:T($('dqSaveHead'))};y=2026;m=12;return o});
+    const o={rows,day:T($('dqDay')),label:T($('dqLabel')),items:budItems().filter(x=>x.v>.005||x.v>x.b).map(x=>[x.nm,x.v,x.b]),save:T($('dqSaveHead'))};y=2026;m=12;return o});
   ok('Mese passato: niente segno di oggi né previsione',r.rows.length>0&&r.rows.every(x=>!x.now&&!x.fc)&&r.day==='mese concluso'&&r.label==='Novembre 2026',r.day);
   ok('Mese passato: rispettato / superato con gli importi veri',r.rows.every((x,i)=>{const[n,v,bb]=r.items[i];return v>bb?x.st.startsWith('Superato di'):x.st.startsWith('Rispettato · avanzati')}),r.rows.map(x=>x.st).join(' | '));
   // ---------- archivio vuoto ----------
@@ -134,7 +134,7 @@ const OLD=process.env.OLD||path.resolve(__dirname,'../../../old/index.html');
   ok('Archivio vuoto: messaggi onesti',/almeno 2 mesi/.test(r.save)&&/un anno di spese/.test(r.yoy)&&/niente in programma/.test(r.n30),r.save+' | '+r.yoy);
   // ---------- archivio grande ----------
   r=await p.evaluate(d=>{state=normalize(d);idxValid=false;y=2026;m=12;const t0=performance.now();show('dom');const t1=performance.now();show('budget');const t2=performance.now();
-    const N=next30(),S=yoySummary(2026),items=budItems(),T=e=>e?e.textContent.replace(/\s+/g,' ').trim():'';show('dom');
+    const N=next30(),S=yoySummary(2026),items=budItems().filter(x=>x.v>.005||['over','risk'].includes(budState(x,true).k)),T=e=>e?e.textContent.replace(/\s+/g,' ').trim():'';show('dom');
     return{dom:t1-t0,bud:t2-t1,rows:$('dqBudList').querySelectorAll('.bsRow').length,items:items.length,out:N.out,sum:round2(N.items.filter(x=>x.out).reduce((s,x)=>s+x.amount,0)),pct:S.pct,kpi:T($('dqKpis').children[2]),rec:N.items.filter(x=>x.kind==='rec').map(x=>x.title)}},gen());
   ok('Archivio grande: una riga per budget, uscite = somma delle voci, casella anno = confronto',r.rows===r.items&&r.out===r.sum&&r.kpi.includes(Math.abs(r.pct)+'%'),JSON.stringify(r));
   ok('Archivio grande: le ricorrenti di gennaio ci sono (palestra il 1°, rata il 5, fibra il 10)',['abbonamento palestra','rata mutuo','fibra'].every(t=>r.rec.includes(t)),r.rec.join(','));

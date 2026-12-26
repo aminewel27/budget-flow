@@ -42,6 +42,7 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
+| **2026.12.72** | Selettore rapido di mese/anno/giorno toccando il nome del mese (anche in Grafici e Anno); Analisi senza gruppi e categorie a 0 €; Movimenti con «Altre entrate» e spesa nuova in cima; Excel con righe a zero in grigio e preparazione a pezzi senza blocchi; ritocchi di interfaccia |
 | **2026.12.71** | Grafica e interfaccia (3 esperti + giudice): telefono più leggibile (ricorrenti, gruppi, obiettivi, tocco 44 px, contrasto scuro), striscia dei giorni più facile da toccare, «Da guardare» ambra nel tema scuro, PC/tablet più ordinati, Excel più pulito (grafici, celle gialle, colonne raggruppate, nome del file) |
 | **2026.12.70** | Excel completo rifatto: Dashboard con anno e mese a scelta, tutto a formule (si aggiorna se cambi o aggiungi dati), fogli nuovi Mutui e prestiti con piano ricalcolabile, Conti, Spostamenti, Debiti, Prossimi 30 giorni; menu a tendina, grafici e stampa migliorati |
 | **2026.12.69** | Nuovo design, tappa 2: Analisi «Domande» (budget, dove risparmiare, anno scorso), Piani con cifra al giorno nei budget, obiettivi con data d'arrivo e «Prossimi 30 giorni» con il punto più basso del saldo; due colonne su PC |

@@ -1,10 +1,10 @@
 {
-  "version": "2026.12.71",
+  "version": "2026.12.72",
   "date": "26/12/2026",
   "notes": [
-    "Telefono: spese ricorrenti, gruppi di budget e obiettivi di nuovo leggibili; pulsanti più facili da toccare; nomi dei movimenti su due righe invece di tagliati",
-    "Striscia dei giorni nella Home: un tocco apre il giorno più vicino al dito; tema scuro con più contrasto e «Da guardare» in ambra",
-    "PC e tablet: frecce del mese accanto al nome, riepilogo 3+3, angoli coerenti con la scelta «piccoli/grandi», stampa delle finestre corretta",
-    "Excel: mesi abbreviati sotto i grafici, debito residuo più pulito, colonne da compilare tutte gialle, colonne di calcolo raggruppate, file «Budget Flow AAAA-MM-GG.xlsx»; Analisi e Piani si aprono più leggeri"
+    "Tocca il nome del mese (Home, Movimenti, Calendario, Analisi) per scegliere subito un mese, un anno o un giorno preciso; in Grafici e nella scheda Anno si sceglie l'anno",
+    "Analisi mostra solo i gruppi e le categorie in cui hai speso nel periodo: le voci a 0 € non compaiono (i totali restano uguali; Piani mostra ancora tutti i budget)",
+    "Movimenti: «Altre entrate» al posto di «Entrate» e la spesa appena aggiunta in cima al suo giorno; testi più chiari e titoli interi col testo grande",
+    "Excel: righe senza spese in grigio con «–», niente etichette a zero nei grafici; preparazione del file senza bloccare il telefono"
   ]
 }

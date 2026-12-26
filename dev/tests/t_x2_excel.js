@@ -74,7 +74,7 @@ const near=(a,b)=>Math.abs(a-b)<0.015;
   ok(['Movimenti','Riepilogo','Categorie','Dic 2026'].every(n=>by(n).printTitles),'stampa: intestazioni ripetute su ogni pagina (Movimenti, Riepilogo, Categorie, mesi)');
   ok(S.filter(s=>/^(Riepilogo|Categorie|Anni|Budget|Movimenti|Dic 2026)$/.test(s.name)).every(s=>s.frozen),'intestazioni bloccate nei fogli lunghi');
   ok(/<fgColor rgb="FF3B4FD8"\/>/.test(styles)&&/#,##0\.00\\ &quot;€&quot;/.test(styles)&&/dd\/mm\/yyyy/.test(styles),'stili: intestazioni indaco come l\'app, euro e date italiane');
-  ok(/<dxfs count="5">/.test(styles),'stili: 5 formati condizionali (negativo, oltre budget, righe alternate, OK, attenzione)');
+  ok(/<dxfs count="6">/.test(styles),'stili: 6 formati condizionali (negativo, oltre budget, righe alternate, OK, attenzione, riga a zero)');
   const dic=by('Dic 2026'),dicXml=unz.get(sheetPart('Dic 2026')).toString();
   ok(dic.types.includes('barChart')&&/operator="equal"><formula>"Attenzione"/.test(dicXml)&&/<hyperlink ref="A2" location="'Nov 2026'!A1"/.test(dicXml),'foglio del mese: barre per categoria, stato colorato, collegamento al mese prima');
   const chartXml=[...unz].filter(([k])=>/charts\/chart\d+\.xml$/.test(k)).map(([,v])=>v.toString());

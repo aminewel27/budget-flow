@@ -28,7 +28,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.71';
+const APP_VERSION='2026.12.72';
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -75,6 +75,8 @@ const itDate=d=>d.split('-').reverse().join('/');
 const itYm=k=>k?k.split('-').reverse().join('/'):'';
 const numIn=n=>n?String(n).replace('.',','):'';
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+// articolo davanti a un numero: «gli 8 budget», «gli 11 giorni», «gli 800 €», ma «i 5 budget» (G72)
+const artI=n=>/^(8|11(?![\d.]))/.test(String(n).trim())?'gli':'i';
 const pct1=p=>p.toFixed(1).replace('.',',')+'%';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const newId=()=>crypto.randomUUID?crypto.randomUUID():'id'+Date.now()+Math.random().toString(36).slice(2);
@@ -685,7 +687,7 @@ function renderSelects(){
 
 let heroFc=null,heroA;
 function renderDash(){
-  $('monthLabel').textContent=cap(new Date(y,m-1,1).toLocaleDateString('it-IT',{month:'long',year:'numeric'}));
+  setMonthTitle($('monthLabel'),cap(new Date(y,m-1,1).toLocaleDateString('it-IT',{month:'long',year:'numeric'})));
   const t=totalMonth(), sal=Number(state.salary[ym()]||0), extra=sum(incMonth()), inc=round2(sal+extra), saldo=inc-t;
   $('tot').textContent=euro(t);
   if(document.activeElement!==$('salary'))$('salary').value=numIn(sal);
@@ -718,7 +720,7 @@ function renderDash(){
   $('avgDay').textContent=isFuture?'—':euro(avgAll);
   const avgVar=$('avgDayVar');avgVar.hidden=isFuture||Math.abs(avgAll-avg)<.005;
   if(!avgVar.hidden)avgVar.textContent=`senza spese fisse ${euro(avg)}`;
-  $('avgDay').parentElement.title=`Tutto lo speso fino a oggi diviso i ${el} giorni trascorsi`+(avgVar.hidden?'':`; senza le spese fisse (mutuo, affitto, ricorrenti) la media è ${euro(avg)}`);
+  $('avgDay').parentElement.title=`Tutto lo speso fino a oggi diviso ${artI(el)} ${el} giorni trascorsi`+(avgVar.hidden?'':`; senza le spese fisse (mutuo, affitto, ricorrenti) la media è ${euro(avg)}`);
   // Proiezione: spese già fatte + andamento variabile (smussato con i 3 mesi precedenti, così un acquisto grosso
   // all'inizio del mese non falsa la stima) + ricorrenti ancora da registrare in questo mese
   if(isCurrent){
@@ -887,7 +889,7 @@ function renderBudget(){
 }
 
 function renderAnnual(){
-  $('yearLabel').textContent=year;
+  setMonthTitle($('yearLabel'),String(year),'y');   // G72: tocco sull'anno → elenco degli anni
   const curKey=todayStr().slice(0,7);
   let html='<tr><th>Mese</th><th>Spese</th><th>Stipendio</th><th>Altre entrate</th><th>Rimasto</th><th>% risparmio</th><th>Cedolino PDF</th></tr>';
   let ts=0,ti=0,tx=0;
@@ -956,7 +958,7 @@ let movRange=null;
 function renderMoves(){
   const q=$('search').value.toLowerCase().trim(), fc=$('fCat').value, global=q||fc;
   const rg=movRange&&!q&&movRange.fc===fc?movRange:null;if(!rg)movRange=null;
-  $('movNav').hidden=!!global;$('movMonth').textContent=cap(new Date(y,m-1,1).toLocaleDateString('it-IT',{month:'long',year:'numeric'}));
+  $('movNav').hidden=!!global;setMonthTitle($('movMonth'),cap(new Date(y,m-1,1).toLocaleDateString('it-IT',{month:'long',year:'numeric'})));
   const ask=q&&!fc?parseAsk(q):null;
   if(!q)warmSearch();
   $('askBox').hidden=!ask;
@@ -975,7 +977,7 @@ function renderMoves(){
   $('mtAll').textContent=perLbl;$('fCat').classList.toggle('on',!!fc);
   for(const bt of $('movPills').querySelectorAll('[data-mt]'))bt.setAttribute('aria-pressed',bt.dataset.mt===mt);
   // prima quello che è «in programma» (date future, dalla più vicina), poi i movimenti già fatti (dal più recente)
-  const arr=[...inc.map(e=>({e,inc:true})),...exp.map(e=>({e,inc:false}))].sort((a,b)=>{const fa=a.e.date>tdM,fb=b.e.date>tdM;return fa!==fb?(fa?-1:1):fa?byDateDesc(b.e,a.e):byDateDesc(a.e,b.e)});
+  const arr=[...inc.map(e=>({e,inc:true})),...exp.map(e=>({e,inc:false}))].sort((a,b)=>{const fa=a.e.date>tdM,fb=b.e.date>tdM;return fa!==fb?(fa?-1:1):fa?byDateDesc(b.e,a.e):byDateDesc(a.e,b.e)||(b.e.u||0)-(a.e.u||0)});   // G72 (scelta dell'utente): nello stesso giorno l'ultima aggiunta o modificata in cima, come nella Home
   const futN=arr.findIndex(x=>x.e.date<=tdM),nFut=futN<0?arr.length:futN,futExp=round2(arr.slice(0,nFut).reduce((a,x)=>x.inc?a:a+x.e.amount,0));
   movIds=arr.map(x=>x.e.id);
   const sExp=sum(exp),sInc=sum(inc);
@@ -1030,7 +1032,8 @@ function renderMoves(){
 }
 $('movPills').addEventListener('click',ev=>{const b=ev.target.closest('[data-mt]');if(!b)return;const v=b.dataset.mt;movType=movType===v?'':v;movLimit=MOV_PAGE;renderMoves()});
 
-const fmtMB=b=>b>=1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(b/1024))+' KB';
+// B3-3: niente «1 KB» per zero file e niente «10240,3 MB»: oltre i 1024 MB si scrive in GB
+const fmtMB=b=>!(b>0)?'0 KB':b>=1073741824?(b/1073741824).toFixed(1).replace('.',',')+' GB':b>=1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(b/1024))+' KB';
 let storageRun=0;
 async function renderStorage(){
   const run=++storageRun;
@@ -1778,7 +1781,7 @@ async function downloadJson(light){
   download(fname,JSON.stringify(out),'application/json');
   renderBackupBadge();renderBanner();
   // si dice dove cercare il file e a cosa serve (chi è poco pratico non lo sa)
-  toast((light?'Backup leggero scaricato':'Backup scaricato')+`: ${fname}, di solito nella cartella Download. Tienilo: serve a recuperare tutto`+(missing?` (${missing} allegati non presenti su questo dispositivo)`:''));
+  toast((light?'Backup leggero scaricato':'Backup scaricato')+`: ${fname}, di solito nella cartella Download. Tienilo: serve a recuperare tutto`+(missing?` (${missing} allegati non presenti su questo dispositivo)`:'')+'.');
 }
 $('importFile').addEventListener('change',async()=>{
   const f=$('importFile').files[0];
@@ -1820,9 +1823,9 @@ function exportCsv(){
 // ================================================================
 const XL={
   // testo sicuro per l'XML: via i caratteri di controllo e U+FFFE/U+FFFF (vietati in XML), poi le entità
-  esc:s=>String(s??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
+  esc:s=>(s=String(s??''),/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF&<>"]/.test(s))?s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])):s,
   // testo dentro un elemento (formule, valori, stringhe): le virgolette non vanno trasformate in &quot; (file più piccolo e più veloce)
-  escT:s=>String(s??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])),
+  escT:s=>(s=String(s??''),/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF&<>]/.test(s))?s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])):s,
   col(n){let s='';n++;while(n){const r=(n-1)%26;s=String.fromCharCode(65+r)+s;n=Math.floor((n-1)/26)}return s},
   ref:(c,r)=>XL.col(c)+(r+1),
   num:v=>Number.isInteger(v)?v:+v.toPrecision(12),   // valore salvato senza il rumore della virgola mobile
@@ -1869,8 +1872,8 @@ const XL_STYLES=(()=>{
     /*46 tan*/X({n:176}),/*47 inTan*/X({n:176,fi:3}),/*48 inMonth*/X({n:177,f:6,fi:3,b:1,al:C}),/*49 warn*/X({f:15}),/*50 headYm*/X({n:175,f:2,fi:2,al:C}),
     /*51 inYm*/X({n:175,fi:3,al:' horizontal="left"'}),/*52 monthF*/X({n:177,f:6,fi:6,b:7,al:C})];
   const dx=(font,fill)=>`<dxf>${font?`<font><b/><color rgb="FF${font}"/></font>`:''}${fill?`<fill><patternFill patternType="solid"><bgColor rgb="FF${fill}"/></patternFill></fill>`:''}</dxf>`;
-  // dxf: 0 negativo (rosso), 1 oltre il budget (rosso su rosa), 2 righe alternate, 3 OK (verde), 4 attenzione (ambra)
-  const dxfs=[dx('C62828'),dx('B42318','FDE7E4'),'<dxf><fill><patternFill patternType="solid"><bgColor rgb="FFF6F8FD"/></patternFill></fill></dxf>',dx('0E7C66','E3F5EF'),dx('8A5A00','FFF2CC')];
+  // dxf: 0 negativo (rosso), 1 oltre il budget (rosso su rosa), 2 righe alternate, 3 OK (verde), 4 attenzione (ambra), 5 riga a zero (testo grigio chiaro)
+  const dxfs=[dx('C62828'),dx('B42318','FDE7E4'),'<dxf><fill><patternFill patternType="solid"><bgColor rgb="FFF6F8FD"/></patternFill></fill></dxf>',dx('0E7C66','E3F5EF'),dx('8A5A00','FFF2CC'),'<dxf><font><color rgb="FFA3ABC4"/></font></dxf>'];
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="${nf.length}">${nf.map((f,i)=>`<numFmt numFmtId="${164+i}" formatCode="${XL.esc(f)}"/>`).join('')}</numFmts>
@@ -1892,6 +1895,8 @@ const XCF={
   zebraIf:(c0)=>`<cfRule type="expression" dxfId="2" priority="PRIO"><formula>AND(MOD(ROW(),2)=0,${c0}&lt;&gt;"")</formula></cfRule>`,
   bar:(h=XP.violet,a='<cfvo type="min"/><cfvo type="max"/>')=>`<cfRule type="dataBar" priority="PRIO"><dataBar>${a}<color rgb="FF${h}"/></dataBar></cfRule>`,
   text:(t,dxf)=>`<cfRule type="cellIs" dxfId="${dxf}" priority="PRIO" operator="equal"><formula>"${t}"</formula></cfRule>`,
+  // riga senza spese nel periodo scelto: testo grigio chiaro (come l'app, che in Analisi non mostra le voci a 0 €); segue i dati, non si nasconde nulla
+  zero:f=>`<cfRule type="expression" dxfId="5" priority="PRIO"><formula>${XL.esc(f)}</formula></cfRule>`,
 };
 
 class XSheet{
@@ -1914,7 +1919,7 @@ const XC={
   txPr:(sz=900,c=XP.muted,b=0)=>`<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${sz}" b="${b}"><a:solidFill><a:srgbClr val="${c}"/></a:solidFill><a:latin typeface="Calibri"/></a:defRPr></a:pPr><a:endParaRPr lang="it-IT"/></a:p></c:txPr>`,
   title:t=>`<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1200" b="1"/></a:pPr><a:r><a:rPr lang="it-IT" sz="1200" b="1"><a:solidFill><a:srgbClr val="${XP.ink}"/></a:solidFill><a:latin typeface="Calibri"/></a:rPr><a:t>${XL.esc(t)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/>`,
   // etichette dei dati (pos: outEnd per colonne/barre affiancate; vuoto per ciambella e serie impilate)
-  lbls:({fmt='#,##0 "€"',pos='',val=1,pct=0,sz=800,color=XP.ink}={})=>`<c:dLbls><c:numFmt formatCode="${XL.esc(fmt)}" sourceLinked="0"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>${XC.txPr(sz,color)}${pos?`<c:dLblPos val="${pos}"/>`:''}<c:showLegendKey val="0"/><c:showVal val="${val}"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="${pct}"/><c:showBubbleSize val="0"/></c:dLbls>`,
+  lbls:({fmt='#,##0 "€";-#,##0 "€";',pos='',val=1,pct=0,sz=800,color=XP.ink}={})=>`<c:dLbls><c:numFmt formatCode="${XL.esc(fmt)}" sourceLinked="0"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>${XC.txPr(sz,color)}${pos?`<c:dLblPos val="${pos}"/>`:''}<c:showLegendKey val="0"/><c:showVal val="${val}"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="${pct}"/><c:showBubbleSize val="0"/></c:dLbls>`,
   catAx:({pos='b',reverse=false,rot=0,skip=0}={})=>`<c:catAx><c:axId val="500"/><c:scaling><c:orientation val="${reverse?'maxMin':'minMax'}"/></c:scaling><c:delete val="0"/><c:axPos val="${pos}"/><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/><c:spPr><a:ln w="9525"><a:solidFill><a:srgbClr val="${XP.soft}"/></a:solidFill></a:ln></c:spPr>${rot?`<c:txPr><a:bodyPr rot="${rot}" vert="horz"/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="900"><a:solidFill><a:srgbClr val="${XP.muted}"/></a:solidFill></a:defRPr></a:pPr><a:endParaRPr lang="it-IT"/></a:p></c:txPr>`:XC.txPr()}<c:crossAx val="600"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/>${skip>1?`<c:tickLblSkip val="${skip}"/><c:tickMarkSkip val="${skip}"/>`:''}<c:noMultiLvlLbl val="0"/></c:catAx>`,
   // etichette ruotate solo se non ci stanno (più di 6 voci lunghe): i mesi brevi «Gen…Dic» restano dritti
   rot:cat=>cat.cache.length>6&&cat.cache.some(v=>String(v).length>4)?-2700000:0,
@@ -1942,14 +1947,21 @@ const XC={
   },
   doughnut(title,cat,s,colors){
     const pts=colors.map((c,i)=>`<c:dPt><c:idx val="${i}"/><c:bubble3D val="0"/><c:spPr><a:solidFill><a:srgbClr val="${c}"/></a:solidFill><a:ln w="12700"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln></c:spPr></c:dPt>`).join('');
-    return XC.wrap(title,`<c:doughnutChart><c:varyColors val="1"/><c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:v>${XL.esc(s.name)}</c:v></c:tx>${pts}${XC.lbls({fmt:'0%',val:0,pct:1,color:'FFFFFF',sz:800}).replace('<c:dLbls>','<c:dLbls>'+colors.map((c,i)=>XC.light(c)?`<c:dLbl><c:idx val="${i}"/><c:numFmt formatCode="0%" sourceLinked="0"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>${XC.txPr(800,XP.ink,1)}<c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="1"/><c:showBubbleSize val="0"/></c:dLbl>`:'').join(''))}<c:cat>${XC.strRef(cat.ref,cat.cache)}</c:cat><c:val>${XC.numRef(s.ref,s.cache)}</c:val></c:ser><c:firstSliceAng val="0"/><c:holeSize val="55"/></c:doughnutChart>`,'r');
+    return XC.wrap(title,`<c:doughnutChart><c:varyColors val="1"/><c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:v>${XL.esc(s.name)}</c:v></c:tx>${pts}${XC.lbls({fmt:'0%;;',val:0,pct:1,color:'FFFFFF',sz:800}).replace('<c:dLbls>','<c:dLbls>'+colors.map((c,i)=>XC.light(c)?`<c:dLbl><c:idx val="${i}"/><c:numFmt formatCode="0%;;" sourceLinked="0"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>${XC.txPr(800,XP.ink,1)}<c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="1"/><c:showBubbleSize val="0"/></c:dLbl>`:'').join(''))}<c:cat>${XC.strRef(cat.ref,cat.cache)}</c:cat><c:val>${XC.numRef(s.ref,s.cache)}</c:val></c:ser><c:firstSliceAng val="0"/><c:holeSize val="55"/></c:doughnutChart>`,'r');
   },
   pie(title,cat,s,colors){return XC.doughnut(title,cat,s,colors)},
 };
 
 // --- ZIP (con compressione nativa del browser se disponibile) ---
 const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
-const crc32=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC_T[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+/* B5-1: stesso CRC, 8 byte alla volta (tabelle «slicing-by-8»): molto più veloce sui fogli grandi */
+const CRC_T8=(()=>{const T=new Uint32Array(2048);T.set(CRC_T);for(let n=0;n<256;n++){let c=CRC_T[n];for(let k=1;k<8;k++){c=CRC_T[c&255]^(c>>>8);T[k*256+n]=c}}return T})();
+const crc32=u=>{const T=CRC_T8,n=u.length;let c=0xFFFFFFFF,i=0;
+  for(const e=n-7;i<e;i+=8){const a=c^(u[i]|u[i+1]<<8|u[i+2]<<16|u[i+3]<<24),b=u[i+4]|u[i+5]<<8|u[i+6]<<16|u[i+7]<<24;
+    c=T[1792+(a&255)]^T[1536+(a>>>8&255)]^T[1280+(a>>>16&255)]^T[1024+(a>>>24)]^T[768+(b&255)]^T[512+(b>>>8&255)]^T[256+(b>>>16&255)]^T[b>>>24]}
+  for(;i<n;i++)c=CRC_T[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+// B5-1: pausa di un attimo ogni ~40 ms di lavoro (esportazione Excel): il telefono resta reattivo e l'avviso «Preparo il file Excel…» si aggiorna
+const xlBreath=async t=>{if(Date.now()-t.at>40){await new Promise(r=>setTimeout(r,0));t.at=Date.now()}};
 async function deflate(u){
   if(typeof CompressionStream==='undefined')return null;
   try{return new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())}catch{return null}
@@ -1957,9 +1969,11 @@ async function deflate(u){
 async function zip(files){
   const enc=new TextEncoder(), parts=[], central=[];let off=0;
   // compressione di tutte le parti insieme (il browser lavora in parallelo): molto più veloce che una alla volta
-  const raws=files.map(([,text])=>enc.encode(text)), comps=await Promise.all(raws.map(deflate));
+  const raws=[],crcs=[],t={at:Date.now()};
+  for(const[,text]of files){const u=enc.encode(text);raws.push(u);crcs.push(crc32(u));await xlBreath(t)}   // B5-1: a pezzi, non tutto in un colpo
+  const comps=await Promise.all(raws.map(deflate));
   for(let fi=0;fi<files.length;fi++){
-    const name=files[fi][0], nm=enc.encode(name), raw=raws[fi], crc=crc32(raw), comp=comps[fi], data=comp||raw, method=comp?8:0;
+    const name=files[fi][0], nm=enc.encode(name), raw=raws[fi], crc=crcs[fi], comp=comps[fi], data=comp||raw, method=comp?8:0;
     const h=new DataView(new ArrayBuffer(30));
     h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,method,true);h.setUint16(10,0,true);h.setUint16(12,0x21,true);
     h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,raw.length,true);h.setUint16(26,nm.length,true);h.setUint16(28,0,true);
@@ -1985,8 +1999,8 @@ async function buildXlsx(sheets,userNames=[]){
   const files=[], ct=[], sst=[], sstIdx=new Map(), names=userNames.map(d=>`<definedName name="${d.name}">${XL.esc(d.ref)}</definedName>`);let sstRefs=0;
   const si=t=>{t=String(t);if(t.length>32767)t=t.slice(0,32767);sstRefs++;if(!sstIdx.has(t)){sstIdx.set(t,sst.length);sst.push(t)}return sstIdx.get(t)};   // Excel: massimo 32.767 caratteri per cella
   let chartN=0,drawN=0,tableN=0;
-  const sheetXml=[], act=Math.max(0,sheets.findIndex(s=>s.first));
-  sheets.forEach((sh,i)=>{
+  const sheetXml=[], act=Math.max(0,sheets.findIndex(s=>s.first)), brk={at:Date.now()};
+  for(let i=0;i<sheets.length;i++){const sh=sheets[i];   // B5-1: ciclo (non forEach) per poter fare una pausa tra un foglio e l'altro
     const rels=[], q=XL.q(sh.name);
     let rowsXml='',maxC=0,maxR=0;
     const nR=Math.max(sh.rows.length,sh.rowH.length);
@@ -2008,6 +2022,7 @@ async function buildXlsx(sheets,userNames=[]){
       });
       const h=sh.rowH[r];
       if(cells||h)rowsXml+=`<row r="${r+1}"${h?` ht="${h}" customHeight="1"`:''}>${cells}</row>`;
+      if((r&511)===511)await xlBreath(brk);   // B5-1: anche dentro i fogli lunghi (Movimenti)
     }
     // colonne raggruppate (struttura): pulsante «+/−» sopra le colonne; chiuse = nascoste finché non le apri
     const G=sh.group, inG=c=>G&&c>=G.from&&c<=G.to;
@@ -2053,7 +2068,8 @@ async function buildXlsx(sheets,userNames=[]){
     ct.push([`/xl/worksheets/sheet${i+1}.xml`,'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml']);
     if(rels.length)files.push([`xl/worksheets/_rels/sheet${i+1}.xml.rels`,`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`]);
     sheetXml.push(`<sheet name="${XL.esc(sh.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`);
-  });
+    await xlBreath(brk);
+  }
   const n=sheets.length;
   const head=[
     ['[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>${ct.map(([p,t])=>`<Override PartName="${p}" ContentType="${t}"/>`).join('')}</Types>`],
@@ -2210,8 +2226,8 @@ async function xlBook(onProgress){
     const rr=r+1;C.set(0,r,name,isOther?XS.muted:XS.text);
     for(let M=1;M<=12;M++){const L2=XL.col(M);
       C.set(M,r,vals[M-1],XS.moneyZ,isOther?`ROUND(Riepilogo!$F$${M+4}${r>=5?`-SUM(${L2}5:${L2}${r})`:''},2)`:sumMv(SP,`${MVc('E')},$A${rr}`,inMonth('$B$2',M)))}
-    const t=sum(vals);C.set(13,r,t,XS.money,`SUM(B${rr}:M${rr})`);
-    C.set(14,r,t/activeMonths,XS.money,`IFERROR(N${rr}/COUNTIF(Riepilogo!$F$5:$F$16,">0"),0)`);
+    const t=sum(vals);C.set(13,r,t,XS.moneyZ,`SUM(B${rr}:M${rr})`);
+    C.set(14,r,t/activeMonths,XS.moneyZ,`IFERROR(N${rr}/COUNTIF(Riepilogo!$F$5:$F$16,">0"),0)`);
     if(isOther){C.set(15,r,'',0);C.set(16,r,'',XS.pct);if(grp)C.set(18,r,'Altre categorie',XS.muted);return t}
     const b=state.budgets[name]||0;
     C.set(15,r,b||'',XS.money,budOf().replace(/\$A\$R/g,'$A'+rr));
@@ -2229,6 +2245,7 @@ async function xlBook(onProgress){
   // i sotto-limiti (colonna Tipo) non entrano nel totale, come nel foglio Budget e nell'app
   C.set(15,tr,sum(cats.map(c=>state.budgets[c]&&!isSub(c)?state.budgets[c]:0)),XS.moneyT,`SUMIFS(P5:P${tr},R5:R${tr},"<>Sotto-limite")`).set(16,tr,'',XS.labelT).set(17,tr,'',XS.labelT);
   if(grp)C.set(18,tr,'',XS.labelT);
+  C.cfRule(`A5:A${oR+1}`,XCF.zero('ROUND($N5,2)=0'));C.cfRule(`R5:S${oR+1}`,XCF.zero('ROUND($N5,2)=0'));   // categorie senza spese nell'anno scelto: in grigio
   if(cats.length){
     C.cfRule(`B5:M${oR}`,'<cfRule type="colorScale" priority="PRIO"><colorScale><cfvo type="min"/><cfvo type="max"/><color rgb="FFFFFFFF"/><color rgb="FFFFB3A3"/></colorScale></cfRule>');
     C.cfRule(`A5:A${oR+1}`,XCF.zebra);C.cfRule(`N5:S${oR+1}`,XCF.zebra);C.cfRule(`N5:N${oR}`,XCF.bar(XP.teal));
@@ -2303,9 +2320,9 @@ async function xlBook(onProgress){
     const cur=c?cv(c,bK):'', per=last12.map(k=>c?cv(c,k):''), avg=c?sum(per)/12:'';
     if(c){curT+=cur;avgT+=avg;if(b&&!sub)curB+=cur;curBy.set(c,{cur,per,avg})}
     if(c)BU.set(0,r,c,XS.text);BU.set(1,r,b||'',XS.inMoney);   // giallo = da compilare
-    BU.set(2,r,cur,XS.money,spentBud(MS0,rr));
+    BU.set(2,r,cur,XS.moneyZ,spentBud(MS0,rr));
     BU.set(3,r,b?cur/b:'',XS.pct,`IF(N($B${rr})>0,N($C${rr})/$B${rr},"")`);
-    BU.set(4,r,avg,XS.money,`IF($A${rr}="","",SUM(J${rr}:U${rr})/12)`);
+    BU.set(4,r,avg,XS.moneyZ,`IF($A${rr}="","",SUM(J${rr}:U${rr})/12)`);
     BU.set(5,r,c&&b?per.filter(v=>v>b).length:'',XS.int,`IF(AND($A${rr}<>"",N($B${rr})>0),COUNTIF(J${rr}:U${rr},">"&$B${rr}),"")`);
     if(grp){BU.set(6,r,sub?`Sotto-limite dentro «${grpOf(c).name}» (non si somma)`:'',XS.muted,
       `IF(AND(N($B${rr})>0,$H${rr}<>""),IF(SUMIFS(${gRange('B')},${gRange('A')},$H${rr})>0,"Sotto-limite dentro «"&$H${rr}&"» (non si somma)",""),"")`);
@@ -2330,8 +2347,8 @@ async function xlBook(onProgress){
       const cur=sum(cs.map(c=>curBy.get(c)?.cur||0)),per=last12.map((_,j)=>sum(cs.map(c=>curBy.get(c)?.per[j]||0)));
       if(g.budget>0){gBt+=g.budget;gCt+=cur}
       BU.set(0,r,g.name,XS.text);BU.set(1,r,g.budget>0?g.budget:'',XS.inMoney);
-      BU.set(2,r,cur,XS.money,`SUMIFS(${BR('C')},${BR('H')},$A${rr})`).set(3,r,g.budget>0?cur/g.budget:'',XS.pct,`IF(N($B${rr})>0,C${rr}/$B${rr},"")`)
-        .set(4,r,sum(cs.map(c=>curBy.get(c)?.avg||0)),XS.money,`SUMIFS(${BR('E')},${BR('H')},$A${rr})`)
+      BU.set(2,r,cur,XS.moneyZ,`SUMIFS(${BR('C')},${BR('H')},$A${rr})`).set(3,r,g.budget>0?cur/g.budget:'',XS.pct,`IF(N($B${rr})>0,C${rr}/$B${rr},"")`)
+        .set(4,r,sum(cs.map(c=>curBy.get(c)?.avg||0)),XS.moneyZ,`SUMIFS(${BR('E')},${BR('H')},$A${rr})`)
         .set(5,r,g.budget>0?per.filter(v=>v>g.budget+.005).length:'',XS.int,`IF(N($B${rr})>0,COUNTIF(J${rr}:U${rr},">"&($B${rr}+0.005)),"")`).set(6,r,cs.join(', '),XS.muted);
       per.forEach((v,j)=>{const L2=XL.col(9+j);BU.set(9+j,r,v,XS.money,`SUMIFS(${L2}$${bFirst}:${L2}$${bLast},$H$${bFirst}:$H$${bLast},$A${rr})`)});
     });
@@ -2340,10 +2357,12 @@ async function xlBook(onProgress){
       .set(2,ft,tC,XS.moneyT,`SUMIFS(${BR('C')},${BR('B')},">0",${BR('G')},"<>Sotto*")+SUMIFS(${GR('C')},${GR('B')},">0")`).set(3,ft,tB>0?tC/tB:'',XS.pctT,`IF(B${ft+1}>0,C${ft+1}/B${ft+1},"")`)
       .set(4,ft,'',XS.labelT).set(5,ft,'',XS.labelT).set(6,ft,'',XS.labelT);
     BU.set(0,ft+1,'Il totale complessivo è quello che usa l’app (quota del giorno): budget dei gruppi più i budget delle categorie fuori dai gruppi con budget. Speso: solo le spese coperte da un budget. I sotto-limiti non si sommano. Per spostare una categoria in un altro gruppo cambia la colonna H.',XS.muted);
+    BU.cfRule(`A${gFirst}:A${gLast}`,XCF.zero(`AND(N($B${gFirst})=0,ROUND(N($C${gFirst}),2)=0)`));   // gruppo senza budget e senza spese nel mese: in grigio
     BU.cfRule(`D${gFirst}:D${ft+1}`,XCF.over);BU.cfRule(`D${gFirst}:D${gLast}`,XCF.bar(XP.violet,'<cfvo type="num" val="0"/><cfvo type="num" val="1"/>'));BU.cfRule(`A${gFirst}:G${gLast}`,XCF.zebra);BU.height(gHead-1,30);
     names.push({name:'ElencoGruppi',ref:`Budget!$A$${gFirst}:$A$${gLast}`});
     dvList(BU,`H${bFirst}:H${bLast}`,'ElencoGruppi',{title:'Gruppo',msg:'Scegli il gruppo della categoria (vuoto = nessun gruppo)'});
   }
+  BU.cfRule(`A5:A${bt}`,XCF.zero('AND(N($B5)=0,ROUND(N($C5),2)=0)'));   // categoria senza budget e senza spese nel mese scelto: in grigio (resta nell'elenco: è la fonte dei menu)
   BU.cfRule(`D5:D${bt+1}`,XCF.over);
   BU.cfRule(`D5:D${bt}`,XCF.bar(XP.violet,'<cfvo type="num" val="0"/><cfvo type="num" val="1"/>'));
   BU.group={from:9,to:20,closed:true};   // dettaglio dei 12 mesi raggruppato e chiuso: il foglio si apre pulito (A-H)
@@ -2418,7 +2437,7 @@ async function xlBook(onProgress){
     const gt=4+rowsG.length;MC.set(0,gt,'Totale',XS.labelT).set(1,gt,'',XS.labelT);
     for(let c=2;c<=14;c++){const L2=XL.col(c);MC.set(c,gt,sum(MC.rows.slice(4,gt).map(r=>r[c].v)),XS.moneyT,`SUM(${L2}5:${L2}${gt})`)}
     MC.set(15,gt,'',XS.labelT);
-    MC.freeze={r:4,c:1};MC.height(3,30);MC.print.titles='$4:$4';MC.cfRule(`A5:P${gt}`,XCF.zebra);
+    MC.freeze={r:4,c:1};MC.height(3,30);MC.print.titles='$4:$4';MC.cfRule(`A5:B${gt}`,XCF.zero('ROUND(N($O5),2)=0'));MC.cfRule(`A5:P${gt}`,XCF.zebra);   // gruppo senza spese nell'anno: in grigio
     // spese di ogni mese divise per gruppo (colonne impilate, colori dei gruppi dell'app)
     const gcol=rowsG.map((g,i)=>{const gg=state.groups.find(x=>x.name===g.name);return gg&&/^#[0-9a-f]{6}/i.test(gg.color||'')?gg.color.slice(1,7).toUpperCase():g.other?XL_RANK[8]:XL_RANK[i%8]});
     MC.charts.push({from:[0,gt+2],to:[14,gt+24],xml:XC.bar('Spese di ogni mese per gruppo (anno scelto)',{ref:'Gruppi!$C$4:$N$4',cache:MS},
@@ -2495,7 +2514,7 @@ async function xlBook(onProgress){
       CO.set(7,r,tout,XS.money,g(`SUMIFS(${SPc('D')},${SPc('B')},$A${rr},${upTo(SPc('A'),rr)})`));
       CO.set(8,r,dbt,XS.money,g(`SUMIFS(${DBc('D')},${DBc('F')},$A${rr},${DBc('C')},"Devo",${upTo(DBc('A'),rr)})-SUMIFS(${DBc('D')},${DBc('F')},$A${rr},${DBc('C')},"Mi deve",${upTo(DBc('A'),rr)})`
         +`-SUMIFS(${DBc('D')},${DBc('H')},$A${rr},${DBc('C')},"Devo",${upTo(DBc('G'),rr)})+SUMIFS(${DBc('D')},${DBc('H')},$A${rr},${DBc('C')},"Mi deve",${upTo(DBc('G'),rr)})`));
-      CO.set(9,r,bal,XS.moneyT,g(`IF(TODAY()<$D${rr},0,N(C${rr})+E${rr}-F${rr}+G${rr}-H${rr}+I${rr})`));
+      CO.set(9,r,bal,a?XS.moneyT:XS.money,g(`IF(TODAY()<$D${rr},0,N(C${rr})+E${rr}-F${rr}+G${rr}-H${rr}+I${rr})`));   // righe libere senza bordo del totale: niente righe blu vuote
     });
     const cEnd=accs.length+CSP+1;
     CO.tables.push({name:'TabConti',ref:`A1:J${cEnd}`,columns:coh});CO.freeze={r:1};
@@ -2532,7 +2551,7 @@ async function xlBook(onProgress){
       const they=p?sum(op.filter(d=>d.dir==='they').map(d=>d.amount)):'',me=p?sum(op.filter(d=>d.dir==='me').map(d=>d.amount)):'';
       if(p)DB.set(10,r,p);
       DB.set(11,r,they,XS.money,`IF($K${rr}="","",SUMIFS($D:$D,$B:$B,$K${rr},$C:$C,"Mi deve",$G:$G,""))`).set(12,r,me,XS.money,`IF($K${rr}="","",SUMIFS($D:$D,$B:$B,$K${rr},$C:$C,"Devo",$G:$G,""))`)
-        .set(13,r,p?they-me:'',XS.moneyT,`IF($K${rr}="","",L${rr}-M${rr})`)});
+        .set(13,r,p?they-me:'',p?XS.moneyT:XS.money,`IF($K${rr}="","",L${rr}-M${rr})`)});
     const pe=people.length+PSP+1;
     DB.set(10,pe,'Totale',XS.labelT);['L','M','N'].forEach((L2,i)=>DB.set(11+i,pe,sum(DB.rows.slice(1,pe).map(r=>r?.[11+i]?.v)),XS.moneyT,`SUM(${L2}2:${L2}${pe})`));
     DB.set(10,pe+2,'«Mi deve»: hai prestato tu (o hai pagato anche la sua parte). «Devo»: ti hanno prestato. Quando vi saldate scrivi la data in «Saldato il».',XS.muted);
@@ -2694,7 +2713,7 @@ async function xlBook(onProgress){
       S.set(12,r,isSub(cat)?'sotto-limite':'',XS.muted,`IFERROR(IF(LEFT(INDEX(Budget!$G$${bFirst}:$G$${bLast},MATCH(H${rr},Budget!$A$${bFirst}:$A$${bLast},0)),5)="Sotto","sotto-limite",""),"")`);
     });
     const oc=10+ce.length;
-    S.set(7,oc,'Altre categorie',XS.muted).set(8,oc,0,XS.money,`ROUND($B$5-SUM(I11:I${oc}),2)`).set(9,oc,sp>0?0:'',XS.pct,`IF($B$5>0,I${oc+1}/$B$5,"")`);
+    S.set(7,oc,'Altre categorie',XS.muted).set(8,oc,0,XS.moneyZ,`ROUND($B$5-SUM(I11:I${oc}),2)`).set(9,oc,undefined,XS.pct,`IF(I${oc+1}*$B$5,I${oc+1}/$B$5,"")`);   // a zero: niente «0,0%»
     if(ce.length){
       S.cfRule(`L11:L${oc}`,XCF.text('Superato',1));S.cfRule(`L11:L${oc}`,XCF.text('Attenzione',4));S.cfRule(`L11:L${oc}`,XCF.text('OK',3));
       S.cfRule(`J11:J${oc}`,XCF.bar(XP.coral));
@@ -2817,7 +2836,7 @@ async function xlBook(onProgress){
       const r=t0+k, rr=r+1, x=topC[k];
       D.set(17,r,allOrd[k]?allOrd[k].h:0,XS.helper,cats.length?`IFERROR(SUMPRODUCT(LARGE(${CN}+ROW(${CN})/1E7,${k+1})),0)`:'0');
       D.set(18,r,x?x.i+1:0,XS.helper,cats.length?`IF($R${rr}<0.005,0,SUMPRODUCT((${CN}+ROW(${CN})/1E7=$R${rr})*ROW(${CN}))-${first}+1)`:'0');
-      D.set(1,r,k+1,XS.rank);
+      D.set(1,r,x?k+1:'',XS.rank,`IF($S${rr}=0,"",${k+1})`);   // posto vuoto (meno di 8 categorie con spese): niente numero
       box(D,2,4,r,x?x.c:'',XS.text,`IF($S${rr}=0,"",INDEX(${CA},$S${rr}))`);
       D.set(5,r,x?x.v:'',XS.money,`IF($S${rr}=0,"",INDEX(${CN},$S${rr}))`);
       D.set(6,r,x&&yTot>0?x.v/yTot:'',XS.pct,`IF(OR(F${rr}="",${cTot}=0),"",F${rr}/${cTot})`);
@@ -2825,7 +2844,7 @@ async function xlBook(onProgress){
     }
     const oRd=t0+top, oRest=Math.max(0,yTot-sum(topC.map(x=>x.v)));
     D.set(1,oRd,'',XS.rank);box(D,2,4,oRd,'Altre categorie',XS.text);
-    D.set(5,oRd,oRest,XS.money,`MAX(0,${cTot}-SUM(F${t0+1}:F${oRd}))`).set(6,oRd,yTot>0?oRest/yTot:'',XS.pct,`IF(${cTot}=0,"",F${oRd+1}/${cTot})`).set(7,oRd,oRest/nAct,XS.money,`F${oRd+1}/MAX(1,COUNTIF(Riepilogo!$F$5:$F$16,">0"))`);
+    D.set(5,oRd,oRest,XS.moneyZ,`MAX(0,${cTot}-SUM(F${t0+1}:F${oRd}))`).set(6,oRd,yTot>0&&oRest>0.005?oRest/yTot:'',XS.pct,`IF(OR(${cTot}=0,F${oRd+1}<0.005),"",F${oRd+1}/${cTot})`).set(7,oRd,oRest/nAct,XS.moneyZ,`F${oRd+1}/MAX(1,COUNTIF(Riepilogo!$F$5:$F$16,">0"))`);
     D.set(1,oRd+1,'',XS.labelT);box(D,2,4,oRd+1,'Totale dell’anno',XS.labelT);D.set(5,oRd+1,yTot,XS.moneyT,cTot).set(6,oRd+1,yTot>0?1:'',XS.pctT,`IF(${cTot}=0,"",1)`).set(7,oRd+1,yTot/nAct,XS.moneyT,`F${oRd+2}/MAX(1,COUNTIF(Riepilogo!$F$5:$F$16,">0"))`);
     D.cfRule(`F${t0+1}:F${oRd}`,XCF.bar(XP.coral));D.cfRule(`B${t0+1}:H${oRd+1}`,XCF.zebra);
     const dCat=[...topC.map(x=>x.c),...Array(top-topC.length).fill(''),'Altre categorie'], dVal=[...topC.map(x=>x.v),...Array(top-topC.length).fill(NaN),oRest];
@@ -2837,7 +2856,7 @@ async function xlBook(onProgress){
       bl.forEach((x,i)=>{
         const r=b0+i, rr=r+1;
         box(D,9,11,r,x.name,XS.text,`Budget!$A$${x.row}&""`);box(D,12,13,r,x.b,XS.money,`N(Budget!$B$${x.row})`);
-        D.set(14,r,x.sp,XS.money,`N(Budget!$C$${x.row})`).set(15,r,x.b>0?x.sp/x.b:'',XS.pct,`IF(M${rr}>0,O${rr}/M${rr},"")`);
+        D.set(14,r,x.sp,XS.moneyZ,`N(Budget!$C$${x.row})`).set(15,r,x.b>0?x.sp/x.b:'',XS.pct,`IF(M${rr}>0,O${rr}/M${rr},"")`);
       });
       box(D,9,11,bTotR,'Totale',XS.labelT);box(D,12,13,bTotR,bTotB,XS.moneyT,bTotF[0]);
       D.set(14,bTotR,bTotS,XS.moneyT,bTotF[1]).set(15,bTotR,bTotB>0?bTotS/bTotB:'',XS.pctT,`IF(M${bTotR+1}>0,O${bTotR+1}/M${bTotR+1},"")`);
@@ -3278,6 +3297,116 @@ on('btnAdd','click',addQuick);
 on('prevM','click',()=>goMonth(-1));on('movPrev','click',()=>goMonth(-1));on('movNext','click',()=>goMonth(1));
 on('nextM','click',()=>goMonth(1));
 on('btnToday','click',()=>setSel(todayStr()));
+// ---------- Selettore rapido di mese e giorno (B1, 2026.12.72) ----------
+// Un tocco sul nome del mese (Home, Movimenti › Lista e Calendario, Analisi › Domande) apre una finestra con i 12 mesi
+// dell'anno e la spesa di ciascuno, l'elenco degli anni e i giorni del mese. Le freccette ‹ › restano come prima.
+// Velocità: usa solo gli indici già pronti (monthExp per mese, byDate per giorno) e ricorda i totali dei mesi finché
+// i dati non cambiano (buildIndex crea un indice nuovo): aprirla non scorre tutte le spese.
+const MP={y:0,m:0,mode:'m',back:'m',opener:null,focus:null,kind:''};
+const mpTot=new Map();let mpIdx=null;
+function mpMonthTot(Y,M){ensureIdx();if(mpIdx!==monthExp){mpIdx=monthExp;mpTot.clear()}const k=ym(Y,M);let v=mpTot.get(k);if(v==null){v=totalMonth(Y,M);mpTot.set(k,v)}return v}
+function mpYears(){
+  ensureIdx();const T=new Date().getFullYear();let lo=T-2,hi=T+1;
+  for(const mp of[monthExp,monthInc])for(const k of mp.keys()){const Y=+k.slice(0,4);if(Y>=1970&&Y<=2100){if(Y<lo)lo=Y;if(Y>hi)hi=Y}}
+  lo=Math.min(lo,MP.y);hi=Math.max(hi,MP.y);
+  lo-=((hi-lo+1)%4?4-(hi-lo+1)%4:0);   // righe di 4 piene: gli anni in più vanno prima (i più vecchi)
+  return[lo,hi];
+}
+// titolo del mese nelle schede: il testo nel pulsante, il nome per i lettori di schermo dice cosa fa
+// kind: '' = mesi, anni e giorni; 'mnd' = mesi e anni (Analisi › Grafici, periodo Mese); 'y' = solo l'elenco degli anni (Grafici › Anno, scheda Anno)
+function setMonthTitle(h,txt,kind=''){const t=h.querySelector('.mpTxt'),b=h.querySelector('.mpBtn');if(!t){h.textContent=txt;return}
+  if(t.textContent!==txt){const cr=b.querySelector('.mpCaret'),i=txt.lastIndexOf(' ');   // G72: ultima parola e freccina insieme: la freccina non va mai a capo da sola
+    t.innerHTML=(i>0?esc(txt.slice(0,i+1)):'')+`<span class="mpEnd">${esc(txt.slice(i+1))}</span>`;if(cr)t.lastChild.appendChild(cr)}
+  b.dataset.mp=kind;
+  b.setAttribute('aria-label',txt+(kind==='y'?': scegli un altro anno':kind==='mnd'?': scegli un altro mese':': scegli un altro mese o un giorno'));b.title=kind==='y'?'Scegli un anno':kind==='mnd'?'Scegli un mese':'Scegli un mese o un giorno'}
+const MP_BTN='<button type="button" class="mpBtn" aria-haspopup="dialog" aria-controls="mpDlg"><span class="mpTxt"></span><svg class="i mpCaret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>';
+function mpRender(){
+  const g=$('mpGrid'),T=new Date(),tY=T.getFullYear(),tM=T.getMonth()+1,today=todayStr(),md=MP.mode;
+  for(const[id,v]of[['mpModeM',md!=='d'],['mpModeD',md==='d']]){$(id).classList.toggle('on',v);$(id).setAttribute('aria-pressed',v)}
+  $('mpModeM').parentElement.hidden=!!MP.kind;$('mpDlg').dataset.kind=MP.kind;$('mpYearBtn').tabIndex=MP.kind==='y'?-1:0;   // G72: in Grafici e Anno niente «Giorno»
+  $('mpTitle').textContent=MP.kind==='y'?'Scegli l\u2019anno':'Vai a…';$('mpToday').textContent=MP.kind==='y'?'Anno in corso':'Oggi';
+  $('mpWd').hidden=md!=='d';g.className='mpGrid'+(md==='d'?' days':md==='y'?' years':'');
+  const yb=$('mpYearBtn');$('mpPrev').style.visibility=$('mpNext').style.visibility=md==='y'?'hidden':'';
+  let html='',hint;
+  if(md==='m'){
+    $('mpYearTxt').textContent=MP.y;yb.setAttribute('aria-expanded','false');yb.setAttribute('aria-label',`Anno ${MP.y}: scegli un altro anno`);
+    $('mpPrev').setAttribute('aria-label','Anno precedente');$('mpNext').setAttribute('aria-label','Anno successivo');
+    for(let k=1;k<=12;k++){const v=mpMonthTot(MP.y,k),on=MP.y===y&&k===m,now=MP.y===tY&&k===tM,fut=MP.y>tY||(MP.y===tY&&k>tM);
+      html+=`<button type="button" data-k="${k}" class="${on?'on ':''}${now?'now ':''}${fut?'fut':''}" aria-label="${MONTHS[k-1]} ${MP.y}, ${v?'spesi '+euroInt(v):'nessuna spesa'}${now?', mese in corso':''}${on?', mostrato ora':''}"${now?' aria-current="date"':''}>${MONTHS[k-1].slice(0,3)}<small${v?'':' class="none"'}>${v?euroInt(v):'—'}</small></button>`}
+    hint=MP.kind?'Tocca un mese per aprirlo. Tocca l\u2019anno per cambiarlo.':'Tocca un mese per aprirlo. «Giorno» per scegliere una data precisa.';
+  }else if(md==='y'){
+    const[lo,hi]=mpYears();$('mpYearTxt').textContent=`${lo} – ${hi}`;yb.setAttribute('aria-expanded','true');yb.setAttribute('aria-label','Chiudi l\u2019elenco degli anni');
+    for(let Y=lo;Y<=hi;Y++){let v=0;for(let k=1;k<=12;k++)v+=mpMonthTot(Y,k);
+      html+=`<button type="button" data-k="${Y}" class="${Y===MP.y?'on ':''}${Y===tY?'now ':''}${Y>tY?'fut':''}" aria-label="${Y}, ${v?'spesi '+euroInt(v):'nessuna spesa'}${Y===tY?', anno in corso':''}"${Y===tY?' aria-current="date"':''}>${Y}<small${v?'':' class="none"'}>${v?euroInt(v):'—'}</small></button>`}
+    hint=MP.kind==='y'?'Tocca un anno per aprirlo.':'Scegli l\u2019anno, poi il mese.';
+    if(MP.kind==='y'){yb.removeAttribute('aria-expanded');yb.setAttribute('aria-label',`Anni ${lo} – ${hi}`)}
+  }else{
+    const ML=MONTHS[MP.m-1],dim=new Date(MP.y,MP.m,0).getDate(),off=(new Date(MP.y,MP.m-1,1).getDay()+6)%7,K=ym(MP.y,MP.m);
+    $('mpYearTxt').textContent=ML+' '+MP.y;yb.removeAttribute('aria-expanded');yb.setAttribute('aria-label',`${ML} ${MP.y}: scegli un altro mese`);
+    $('mpPrev').setAttribute('aria-label','Mese precedente');$('mpNext').setAttribute('aria-label','Mese successivo');
+    for(let d=1;d<=dim;d++){const ds=`${K}-${pad(d)}`,v=dayTotal(ds),on=ds===sel,now=ds===today,wd=WDAY[(off+d)%7];
+      html+=`<button type="button" data-k="${d}" class="${on?'on ':''}${now?'now ':''}${ds>today?'fut':''}" aria-label="${wd} ${d} ${ML.toLowerCase()} ${MP.y}${v?', spesi '+euroInt(v):''}${now?', oggi':''}${on?', giorno scelto':''}"${now?' aria-current="date"':''}${d===1&&off?` style="grid-column-start:${off+1}"`:''}>${d}<i${v?'':' class="no"'}></i></button>`}
+    hint='Il puntino indica i giorni con spese.';
+  }
+  g.innerHTML=html;$('mpHint').textContent=hint;
+  const bs=[...g.querySelectorAll('button[data-k]')];
+  const f=(MP.focus!=null&&bs.find(b=>b.dataset.k===String(MP.focus)))||bs.find(b=>b.classList.contains('on'))||bs.find(b=>b.classList.contains('now'))||bs[0];
+  bs.forEach(b=>b.tabIndex=b===f?0:-1);MP.focus=null;
+  if(md==='y'&&f)requestAnimationFrame(()=>f.scrollIntoView({block:'nearest'}));
+  return f;
+}
+function openMP(btn){
+  const d=$('mpDlg');if(!state||d.open)return;
+  MP.opener=btn||null;MP.kind=btn?.dataset.mp||'';MP.y=MP.kind==='y'?year:y;MP.m=m;MP.mode=MP.kind==='y'?'y':'m';MP.back='m';MP.focus=null;
+  const f=mpRender();d.showModal();if(f)f.focus();
+}
+// G72: scelto un anno (Grafici › Anno, scheda Anno): si apre quell'anno, come con le frecce
+function mpYearDone(Y){$('mpDlg').close();year=Y;if(curTab==='anno')renderAnnual();else renderGraphs()}
+function mpDone(date){$('mpDlg').close();movLimit=MOV_PAGE;setSel(date)}
+function mpPick(k){
+  k=+k;
+  if(MP.mode==='m'){const t=todayStr(),K=ym(MP.y,k);mpDone(t.slice(0,7)===K?t:K+'-01')}
+  else if(MP.mode==='y'&&MP.kind==='y')mpYearDone(k);
+  else if(MP.mode==='y'){MP.y=k;MP.mode=MP.back;MP.focus=MP.mode==='m'?(MP.y===y?m:null):null;mpRender()?.focus()}
+  else mpDone(`${ym(MP.y,MP.m)}-${pad(k)}`);
+}
+// spostamento con le frecce: oltre il bordo passa all'anno (mesi) o al mese (giorni) accanto
+function mpMove(delta){
+  const g=$('mpGrid'),a=document.activeElement,k=+a.dataset.k;
+  if(MP.mode==='m'){const t=MP.y*12+k-1+delta;if(t<1970*12||t>2100*12+11)return;MP.y=Math.floor(t/12);MP.focus=t%12+1}
+  else if(MP.mode==='d'){const dt=new Date(MP.y,MP.m-1,k+delta);if(dt.getFullYear()<1970||dt.getFullYear()>2100)return;MP.y=dt.getFullYear();MP.m=dt.getMonth()+1;MP.focus=dt.getDate()}
+  else{const bs=[...g.querySelectorAll('button[data-k]')],i=Math.max(0,Math.min(bs.length-1,bs.indexOf(a)+delta));MP.focus=bs[i].dataset.k}
+  mpRender()?.focus();
+}
+function mpShift(dl){
+  if(MP.mode==='m')MP.y=Math.max(1970,Math.min(2100,MP.y+dl));
+  else if(MP.mode==='d'){const dt=new Date(MP.y,MP.m-1+dl,1);if(dt.getFullYear()<1970||dt.getFullYear()>2100)return;MP.y=dt.getFullYear();MP.m=dt.getMonth()+1}
+  return mpRender();
+}
+{
+  const d=$('mpDlg'),g=$('mpGrid');
+  document.addEventListener('click',ev=>{const b=ev.target.closest?.('h2 .mpBtn');if(b)openMP(b)});
+  g.addEventListener('click',ev=>{const b=ev.target.closest('button[data-k]');if(b)mpPick(b.dataset.k)});
+  g.addEventListener('keydown',ev=>{
+    if(!ev.target.matches('button[data-k]')||ev.altKey||ev.ctrlKey||ev.metaKey)return;
+    const cols=MP.mode==='d'?7:4,bs=[...g.querySelectorAll('button[data-k]')],i=bs.indexOf(ev.target),K=ev.key;
+    const mv={ArrowLeft:-1,ArrowRight:1,ArrowUp:-cols,ArrowDown:cols}[K];
+    if(mv){ev.preventDefault();mpMove(mv)}
+    else if(K==='Home'||K==='End'){ev.preventDefault();const b=bs[K==='Home'?0:bs.length-1];bs[i].tabIndex=-1;b.tabIndex=0;b.focus()}
+    else if((K==='PageUp'||K==='PageDown')&&MP.mode!=='y'){ev.preventDefault();MP.focus=ev.target.dataset.k;const f=mpShift(K==='PageDown'?1:-1);(g.querySelector(`button[data-k="${MP.mode==='d'?Math.min(+ev.target.dataset.k,new Date(MP.y,MP.m,0).getDate()):ev.target.dataset.k}"]`)||f)?.focus()}
+  });
+  $('mpPrev').addEventListener('click',()=>mpShift(-1));$('mpNext').addEventListener('click',()=>mpShift(1));
+  $('mpYearBtn').addEventListener('click',()=>{if(MP.kind==='y')return;if(MP.mode==='y')MP.mode=MP.back;else if(MP.mode==='d'){MP.mode='m';MP.focus=MP.m}else{MP.back='m';MP.mode='y'}mpRender();});
+  $('mpModeM').addEventListener('click',()=>{if(MP.mode!=='m'){MP.focus=MP.mode==='d'?MP.m:null;MP.mode='m';mpRender()}});
+  $('mpModeD').addEventListener('click',()=>{if(MP.mode!=='d'){MP.mode='d';mpRender()}});
+  $('mpToday').addEventListener('click',()=>MP.kind==='y'?mpYearDone(new Date().getFullYear()):mpDone(todayStr()));
+  $('mpClose').addEventListener('click',()=>d.close());
+  d.addEventListener('click',ev=>{if(ev.target===d)d.close()});   // tocco fuori dalla finestra
+  // Tab resta nella finestra (il browser altrimenti esce verso la barra degli indirizzi)
+  d.addEventListener('keydown',ev=>{if(ev.key!=='Tab')return;const f=[...d.querySelectorAll('button:not([disabled])')].filter(b=>b.tabIndex>=0&&b.getClientRects().length&&getComputedStyle(b).visibility!=='hidden');
+    if(!f.length)return;const i=f.indexOf(document.activeElement);if(ev.shiftKey&&i<=0){ev.preventDefault();f[f.length-1].focus()}else if(!ev.shiftKey&&i===f.length-1){ev.preventDefault();f[0].focus()}});
+  d.addEventListener('close',()=>{const o=MP.opener;MP.opener=null;if(o&&o.isConnected&&o.offsetParent)o.focus();});
+}
 on('prevY','click',()=>{year--;renderAnnual()});
 on('nextY','click',()=>{year++;renderAnnual()});
 on('salary','change',ev=>{if(setMapValue('salary',ym(),ev.target.value,ev.target,'Stipendio'))render()});
@@ -3484,7 +3613,7 @@ function upcomingOn(date){
 }
 function renderCalTab(){
   const dim=new Date(y,m,0).getDate(), first=(new Date(y,m-1,1).getDay()+6)%7, today=todayStr();
-  $('calMonth').textContent=cap(new Date(y,m-1,1).toLocaleDateString('it-IT',{month:'long',year:'numeric'}));
+  setMonthTitle($('calMonth'),cap(new Date(y,m-1,1).toLocaleDateString('it-IT',{month:'long',year:'numeric'})));
   const me=expMonth(), mi=incMonth(), days=new Set(me.map(e=>e.date)).size;
   $('calSum').textContent=`Spese ${euro(sum(me))} · entrate ${euro(sum(mi)+(+state.salary[ym()]||0))} · ${days} ${days===1?'giorno':'giorni'} con spese`;
   let max=0;for(let d=1;d<=dim;d++)max=Math.max(max,dayTotal(`${ym()}-${pad(d)}`));
@@ -4928,14 +5057,17 @@ function oddSpends(Y,M){
     if(cats.has(e.category)&&!e.rec)(byCat.get(e.category)||byCat.set(e.category,[]).get(e.category)).push(e)}}
   const seen=new Set();
   for(const e of recent.sort((a,b)=>b.amount-a.amount)){
-    const n=oddNrm(e),prevN=n.length>=3?(byNote.get(n)||[]).filter(x=>x!==e&&x.date<e.date).sort((a,b)=>a.date<b.date?-1:1).slice(-6):[];
+    // B5-2: prima i controlli che non costano nulla (servono tutti per l'avviso: +25 € sul solito, almeno 100 € per la categoria,
+    // nome o categoria non già segnalati), poi gli storici. Stesso risultato, senza rifiltrare un anno di spese per ogni caffè
+    const n=oddNrm(e),prevN=n.length>=3&&e.amount>=25&&!seen.has(n)?(byNote.get(n)||[]).filter(x=>x!==e&&x.date<e.date).sort((a,b)=>a.date<b.date?-1:1).slice(-6):[];
     if(prevN.length>=3){const v=prevN.map(x=>x.amount),md=median(v),spread=median(v.map(x=>Math.abs(x-md)))/md;
       // solo importi di solito stabili (bollette, abbonamenti, rate): per negozi come Amazon le cifre variano sempre
       // stagionale: un anno fa, nello stesso periodo, era già così alta (riscaldamento, condizionatore) → niente avviso
       const ly=(byNote.get(n)||[]).some(x=>x!==e&&x.amount>=e.amount*.75&&Math.abs(+e.date.slice(0,4)*12+ +e.date.slice(5,7)-(+x.date.slice(0,4)*12+ +x.date.slice(5,7))-12)<=1);
       if(spread<=.15&&e.amount>=md*1.5&&e.amount-md>=25&&!ly&&!seen.has(n)){seen.add(n);out.push({e,kind:'note',usual:round2(md),n:prevN.length});continue}}
+    if(e.rec||e.amount<100||seen.has('c:'+e.category)||isFixedExp(e))continue;
     const prevC=(byCat.get(e.category)||[]).filter(x=>x!==e&&x.date<e.date);
-    if(!e.rec&&!isFixedExp(e)&&prevC.length>=8){const md=median(prevC.map(x=>x.amount)),mx=Math.max(...prevC.map(x=>x.amount));
+    if(prevC.length>=8){const md=median(prevC.map(x=>x.amount)),mx=Math.max(...prevC.map(x=>x.amount));
       if(e.amount>mx&&e.amount>=md*3&&e.amount>=100&&!seen.has('c:'+e.category)){seen.add('c:'+e.category);out.push({e,kind:'cat',usual:round2(md),max:round2(mx)})}}
   }
   oddSpends.memo={key,v:out};return out;
@@ -5020,7 +5152,7 @@ function buildTips(){
     const v=x.v.slice().reverse().map(euro).join(', ');   // dal mese più vecchio al più recente
     add({id:tid,kind:'tip',icon:x.up?'📏':'✂️',score:x.up?450:120,act:`Porta a ${euro(x.sugg)}`,text:x.up
       ?`Il budget <b>${esc(x.name)}</b> (${euro(x.b)}) è superato da 3 mesi (${v})${nowOver?' e anche questo mese':''}. Un budget realistico è <b>${euro(x.sugg)}</b>: così l'avviso torna utile, e puoi provare ad abbassarlo piano piano.`
-      :`Il budget <b>${esc(x.name)}</b> (${euro(x.b)}) negli ultimi 3 mesi l'hai usato poco (${v}). Portalo a <b>${euro(x.sugg)}</b>: i ${euro(x.b-x.sugg)} in più al mese puoi metterli da parte.`})}}catch(err){logError(err,'budget da aggiustare')}
+      :`Il budget <b>${esc(x.name)}</b> (${euro(x.b)}) negli ultimi 3 mesi l'hai usato poco (${v}). Portalo a <b>${euro(x.sugg)}</b>: ${artI(euro(x.b-x.sugg))} ${euro(x.b-x.sugg)} in più al mese puoi metterli da parte.`})}}catch(err){logError(err,'budget da aggiustare')}
   // a6) spese che arrivano una volta l'anno
   try{for(const x of yearlySpends().slice(0,2))add({id:`yr:${nrm(x.name)}:${x.when}`,kind:'tip',icon:'🗓️',score:x.inM<=2?800:300+x.amt/10,
     text:`<b>${esc(x.name)}</b> arriva una volta l'anno: circa <b>${euro(x.amt)}</b> ${aMon(x.when)}${x.inM===1?' (il mese prossimo)':` (tra ${x.inM} mesi)`}. ${x.inM===1?`Tieni da parte <b>${euro(x.amt)}</b> per il mese prossimo.`:`Metti da parte <b>${euro(x.per)} al mese</b> e non ti coglie di sorpresa.`}`})}catch(err){logError(err,'spese annuali')}
@@ -5296,7 +5428,9 @@ function monthStory(S){
   if(S.saved!=null&&!S.isCur){
     if(avgSave!=null){const d=round2(S.saved-avgSave);
       mood=S.saved<0?'è stato un mese pesante':d>=Math.max(20,Math.abs(avgSave)*.1)?'è andato bene':d<=-Math.max(20,Math.abs(avgSave)*.1)?'è andato meno bene del solito':'è andato nella media';
-      parts.push(`${S.saved>=0?`hai risparmiato <b>${euro(S.saved)}</b>`:`hai speso <b>${euro(-S.saved)}</b> più delle entrate`}, ${Math.abs(d)<5?'come la tua media':`<b class="${d>0?'pos':'neg'}">${euro(Math.abs(d))} ${d>0?'sopra':'sotto'}</b> la tua media di ${euro(avgSave)} al mese`}`)}
+      parts.push(`${S.saved>=0?`hai risparmiato <b>${euro(S.saved)}</b>`:`hai speso <b>${euro(-S.saved)}</b> più delle entrate`}, ${Math.abs(d)<5?'come la tua media':avgSave<0   // B3-6: media negativa: «sopra la tua media di −3.451 €» non si capiva
+        ?`<b class="${d>0?'pos':'neg'}">${euro(Math.abs(d))} ${d>0?'meglio':'peggio'}</b> del solito (nei mesi prima andavi sotto di ${euro(-avgSave)} al mese in media)`
+        :`<b class="${d>0?'pos':'neg'}">${euro(Math.abs(d))} ${d>0?'sopra':'sotto'}</b> la tua media di ${euro(avgSave)} al mese`}`)}
     else{mood=S.saved>=0?'è andato bene':'è stato un mese pesante';parts.push(S.saved>=0?`hai risparmiato <b>${euro(S.saved)}</b>`:`hai speso <b>${euro(-S.saved)}</b> più delle entrate`)}
   }else if(S.avg6){
     // mese in corso: le spese fisse (affitto, rate, bollette) arrivano in un giorno preciso; si confrontano solo le variabili, in proporzione ai giorni passati
@@ -5384,7 +5518,7 @@ function summaryImage(S){
     rr(70,yy+50,W-140,22,11,'#e6e3f3');rr(70,yy+50,Math.max(22,(W-140)*x.v/max),22,11,bucketColor(x.c));yy+=90}
   if(!top.length){font(500,32);g.fillStyle=MUT;g.fillText('Nessuna spesa registrata in questo mese.',70,yy+60);yy+=90}
   yy+=40;font(600,34);
-  if(S.budN&&S.n){g.fillStyle=S.over.length?NEG:POS;g.fillText(S.over.length?`Budget rispettati: ${S.budN-S.over.length} su ${S.budN}`:`✓ Tutti i ${S.budN} budget rispettati`,70,yy);yy+=60}
+  if(S.budN&&S.n){g.fillStyle=S.over.length?NEG:POS;g.fillText(S.over.length?`Budget rispettati: ${S.budN-S.over.length} su ${S.budN}`:`✓ Tutti ${artI(S.budN)} ${S.budN} budget rispettati`,70,yy);yy+=60}
   if(S.noSpend){g.fillStyle=MUT;g.fillText(`${S.noSpend} ${S.noSpend===1?'giorno':'giorni'} senza spese variabili`,70,yy)}
   g.fillStyle=MUT;font(500,26);g.fillText('Creato con Budget Flow',70,H-60);
   return c;
@@ -6773,11 +6907,13 @@ function goalInfo(g){
 function renderGoals(){
   const gs=state.goals;
   $('goalList').innerHTML=gs.length?gs.map(g=>{
-    const{saved,pct,plan,done}=goalInfo(g),col=catColor(g.name),mv=state.goalMoves.filter(x=>x.goal===g.id).sort(byDateDesc);
+    const{saved,pct,plan:plan0,done,rest}=goalInfo(g),col=catColor(g.name),mv=state.goalMoves.filter(x=>x.goal===g.id).sort(byDateDesc),eta=done?null:goalEta(g);
+    // B3-5: senza scadenza la riga 🗓️ dice già ritmo e mese d'arrivo: la frase sopra resta «Mancano X» (prima ripeteva lo stesso ritmo in mesi)
+    const plan=!done&&!g.deadline&&eta&&eta.rate>0?`Mancano ${euro(rest)}`:plan0;
     return`<div class="goal">
       <div class="gTop">${avatar(g.name,col)}<div class="gName"><b>${esc(g.name)}</b><span class="muted num">${euro(saved)} di ${euro(g.target)}${g.deadline?' · entro '+MONTHS[+g.deadline.slice(5)-1].toLowerCase()+' '+g.deadline.slice(0,4):''}</span></div><b class="num gPct ${done?'pos':''}">${Math.floor(pct)}%</b></div>
       <div class="gBar" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(g.name)}"><i style="width:${pct.toFixed(1)}%;background:${done?'var(--pos)':col}"></i></div>
-      <p class="muted gPlan${done?' done':''}">${esc(plan)}</p>${(et=>et&&et.txt?`<p class="gEta${et.late?' late':''}">🗓️ ${esc(et.txt)}</p>`:'')(done?null:goalEta(g))}${(adv=>adv?`<p class="gAdv">${esc(adv)}</p>`:'')(goalAdvice(g,{rest:g.target-saved,done}))}
+      <p class="muted gPlan${done?' done':''}">${esc(plan)}</p>${(et=>et&&et.txt?`<p class="gEta${et.late?' late':''}">🗓️ ${esc(et.txt)}</p>`:'')(eta)}${(adv=>adv?`<p class="gAdv">${esc(adv)}</p>`:'')(goalAdvice(g,{rest:g.target-saved,done}))}
       <div class="row"><button class="small primary" data-gadd="${g.id}" aria-label="Versa in ${esc(g.name)}">＋ Versa</button><button class="small" data-gsub="${g.id}"${saved>0?'':' disabled'} aria-label="Preleva da ${esc(g.name)}">− Preleva</button><span class="spacer"></span><button class="small ghost" data-gedit="${g.id}" aria-label="Modifica ${esc(g.name)}">Modifica</button><button class="small ghost del" data-gdel="${g.id}" aria-label="Elimina ${esc(g.name)}">Elimina</button></div>
       ${mv.length?`<details><summary>Movimenti (${mv.length})</summary>${mv.map(x=>`<div class="gm"><span class="muted num">${itDate(x.date)}</span><span>${esc(x.note||(x.amount>0?'Versamento':'Prelievo'))}</span><b class="num ${x.amount<0?'neg':'pos'}">${x.amount>0?'+':'−'}${euro(Math.abs(x.amount))}</b><button class="ghost small" data-gmdel="${x.id}" aria-label="Elimina movimento">✕</button></div>`).join('')}</details>`:''}
     </div>`}).join('')
@@ -6867,7 +7003,10 @@ const gKey=()=>hasGroups()&&!local.gDetail?bucketOf:(c=>c);
 function renderGraphs(){
   gMeasure();
   const P=gPeriod();
-  $('gLabel').textContent=P.label;
+  // G72 (scelta dell'utente): anche qui il titolo apre il selettore: «Mese» → mesi e anni (senza giorno), «Anno» → elenco degli anni.
+  // «Ultimi 12 mesi» finisce sempre oggi (niente frecce): resta testo semplice
+  {const gl=$('gLabel');if(gPer==='12'){if(gl.querySelector('.mpBtn')||gl.textContent!==P.label)gl.textContent=P.label}
+    else{if(!gl.querySelector('.mpBtn'))gl.innerHTML=MP_BTN;const b=gl.querySelector('.mpBtn');b.id='mpGraf';setMonthTitle(gl,P.label,gPer==='y'?'y':'mnd')}}
   document.querySelectorAll('#gPeriod button').forEach(b=>{const on=b.dataset.p===gPer;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
   $('gPrev').hidden=$('gNext').hidden=gPer==='12';
   const{exps,cats,spent}=gCtx(P),inc=round2(P.months.reduce((s2,[Y,M])=>s2+gInc(Y,M),0)), saved=round2(inc-spent);
@@ -6888,7 +7027,7 @@ function renderGraphs(){
     [inc?`Risparmiato (${pct1(saved/inc*100)})`:'Risparmiato',inc?euro(saved):'—',inc?(saved<0?'neg':'pos'):''],
     ['Media al giorno',days?euro(spentToDate/days):'—',''],
     [gPer==='m'?'Rispetto al mese prima':'Rispetto all’anno prima',d==null?'—':(d>0?'+':'')+d.toFixed(0)+'%',d==null?'':d>0?'neg':'pos'],
-    ['Categoria principale',top?esc(top[0]):'—','']
+    ['Categoria principale',top&&anaShow(top[1])?esc(top[0]):'—','']
   ].map(([a,b,c])=>`<div><span>${a}</span><b class="num ${c}" title="${b}">${b}</b></div>`).join('');
   const safe=(fn,n)=>{try{fn(P,cats,spent)}catch(err){logError(err,'grafico '+n)}};
   // i grafici chiusi non si disegnano: si disegnano quando li apri (toggleFold)
@@ -7065,10 +7204,11 @@ function gSave(P){
 function gStack(P){
   const id='gStack',W=gW(id),H=240,L=44,top=10,bottom=22,n=P.trend.length;
   const bk=gKey(),tot=Object.create(null);for(const[Y,M]of P.trend)for(const e of expMonth(Y,M)){const k=bk(e.category);tot[k]=(tot[k]||0)+e.amount}
-  const nT=Object.keys(tot).length,topC=Object.entries(tot).sort((a,b)=>b[1]-a[1]).slice(0,nT===6?6:5).map(e=>e[0]);   // 6 voci: tutte, niente «Altre» con una sola
+  // B2: in legenda e in tabella solo le voci con spese nel periodo (totale > 0); una voce a 0 € o in negativo per un rimborso non compare
+  const pos=Object.entries(tot).filter(e=>anaShow(e[1])),nT=pos.length,topC=pos.sort((a,b)=>b[1]-a[1]).slice(0,nT===6?6:5).map(e=>e[0]);   // 6 voci: tutte, niente «Altre» con una sola
   if(!topC.length){gEmpty(id,'Nessuna spesa in questo periodo.');$('gStackLeg').innerHTML='';gAvgLeg('gStackAvg',[]);return}
-  const keys=[...topC,...(nT>topC.length?['__altre']:[])],col=c=>c==='__altre'?'var(--faint)':bucketColor(c),fil=c=>c==='__altre'?'url(#pOther)':col(c),nm=c=>c==='__altre'?'Altre':c;
   const data=P.trend.map(([Y,M])=>{const o=Object.create(null);for(const e of expMonth(Y,M)){const k=bk(e.category),c=topC.includes(k)?k:'__altre';o[c]=(o[c]||0)+e.amount}return o});
+  const keys=[...topC,...(data.some(o=>anaShow(o.__altre||0))?['__altre']:[])],col=c=>c==='__altre'?'var(--faint)':bucketColor(c),fil=c=>c==='__altre'?'url(#pOther)':col(c),nm=c=>c==='__altre'?'Altre':c;
   const sa=gAvgOf(P,(Y,M)=>totalMonth(Y,M));gAvgLeg('gStackAvg',[sa&&{...sa,label:'Media spese',cls:''}]);
   gTable(id,['Mese',...keys.map(nm)],P.trend.map(([Y,M],i)=>[`${MONTHS[M-1]} ${Y}`,ym(Y,M),...keys.map(k=>round2(data[i][k]||0))]));
   const hi=gNice(Math.max(sa?sa.v:0,...data.map(o=>Object.values(o).reduce((a,b)=>a+b,0)))),ph=H-top-bottom,Yv=v=>top+ph*(1-v/hi),gw=(W-L)/n,bw=Math.max(6,Math.min(34,gw*.6));
@@ -7507,15 +7647,19 @@ function renderYoY(){
   const Y=year,py=Y-1,nowD=new Date(),cur=Y===nowD.getFullYear();
   $('yoyTitle').textContent=`${Y} contro ${py}: dove spendi di più o di meno`;
   $('yoyHint').textContent=cur?`Dal 1° gennaio al ${itDate(todayStr()).replace(/\/\d+$/,'')}, a confronto con lo stesso periodo del ${py}.`:`Anno intero ${Y} a confronto con il ${py}.`;
-  const rows=yoyRows(Y);
-  if(!rows){$('yoyList').innerHTML=`<div class="empty">Servono spese in entrambi gli anni (${py} e ${Y}) per il confronto.</div>`;return}
+  const all=yoyRows(Y);
+  if(!all){$('yoyList').innerHTML=`<div class="empty">Servono spese in entrambi gli anni (${py} e ${Y}) per il confronto.</div>`;return}
+  // B2: solo le voci con spese nel periodo di quest'anno; quelle a 0 € (spese solo l'anno prima) sono contate in una riga sotto
+  const rows=all.filter(r=>anaShow(r.a)),gone=all.filter(r=>!anaShow(r.a)&&anaShow(r.b)),goneB=round2(gone.reduce((s2,r)=>s2+r.b,0));
+  const goneTxt=gone.length?`<p class="muted yoyGone">${gone.length===1?'Una voce':gone.length+' voci'} senza spese nel ${Y}${cur?' finora':''} non ${gone.length===1?'compare':'compaiono'} qui (nel ${py}: ${euro(goneB)}).</p>`:'';
+  if(!rows.length){$('yoyList').innerHTML=`<div class="empty">Nessuna spesa nel ${Y}${cur?' finora':''} da confrontare con il ${py}.</div>`+goneTxt;return}
   const mx=Math.max(...rows.map(r=>Math.max(r.a,r.b)),1);
   const g=k=>state.groups.find(x=>x.name===k);
   $('yoyList').innerHTML=rows.map(r=>{const gg=g(r.k),icon=gg?groupIcon(gg):catIcon(r.k),col=bucketColor(r.k),pc=r.b?Math.round(r.d/r.b*100):null;
     return`<div class="yoyRow"><span class="av" style="--c:${col}" aria-hidden="true">${esc(icon)}</span><span class="grow"><b>${esc(r.k)}</b>
       <span class="muted num">${Y}: ${euro(r.a)} · ${py}: ${euro(r.b)}${r.drv?' · '+esc(r.drv):''}</span>
       <div class="yoyBar" aria-hidden="true"><i style="width:${(r.b/mx*100).toFixed(1)}%;background:var(--line2)"></i></div><div class="yoyBar" aria-hidden="true"><i style="width:${(r.a/mx*100).toFixed(1)}%;background:${col}"></i></div></span>
-      <span class="delta num ${r.d>0?'neg':r.d<0?'pos':''}">${r.d>0?'+':r.d<0?'−':''}${euro(Math.abs(r.d))}${pc!=null&&r.d?`<br><small>${r.d>0?'+':''}${pc}%</small>`:r.b?'':'<br><small>nuova</small>'}</span></div>`}).join('');
+      <span class="delta num ${r.d>0?'neg':r.d<0?'pos':''}">${r.d>0?'+':r.d<0?'−':''}${euro(Math.abs(r.d))}${pc!=null&&r.d?`<br><small>${r.d>0?'+':''}${pc}%</small>`:r.b?'':'<br><small>nuova</small>'}</span></div>`}).join('')+goneTxt;
 }
 
 // =====================================================================
@@ -9151,7 +9295,7 @@ function lnPreview(){
   const pl=loanPlan({...f,ev:lnEvToPlan(f)}),r=pl.rows,r1=r[0];if(!r1){pv.textContent=pl.err||'';return}
   const it=sumC(r,'int'),ft=sumC(r,'fee'),ex=sumC(r,'extra');
   let h=`<div class="lnEq num"><span class="muted">Rata</span> ${lnSplitTxt(r1,false)}</div>
-    <p class="muted">Interessi della 1ª rata: ${euro(f.P)} × ${lnPct(f.tan)} ÷ 12 = ${euro(r1.int)}. Solo i ${euro(r1.cap)} di capitale abbassano il debito.</p>
+    <p class="muted">Interessi della 1ª rata: ${euro(f.P)} × ${lnPct(f.tan)} ÷ 12 = ${euro(r1.int)}. Solo ${artI(euro(r1.cap))} ${euro(r1.cap)} di capitale abbassano il debito.</p>
     <p class="lnSpan"><b>Inizio</b> ${esc(lnDay(loanDate(f,1)))} · <b>Fine</b> ${esc(lnDay(loanDate(f,r.length)))} · ${r.length} rate</p>
     <p class="muted">In tutto: capitale ${euro(f.P)} + interessi ${euro(it)}${ft?` + spese ${euro(ft)}`:''} = ${euro(round2(f.P+it+ft))}${ex?` (di cui ${euro(ex)} versati a parte)`:''}.</p>`;
   for(const x of r.filter(x=>x.adj)){const nx=r[x.k];
@@ -9163,7 +9307,7 @@ function lnPreview(){
     const ord=[...r.slice(Math.max(0,Math.min(r.length-1,pk))),...r.slice(0,Math.max(0,Math.min(r.length-1,pk))).reverse()];   // prima la rata di adesso, poi le seguenti, poi le passate
     const hit=ord.find(x=>same(x.tot,f.bank)),hitNoFee=f.fee>0&&!hit&&ord.find(x=>same(x.rata,f.bank));
     h+=hit?`<p class="pos">✓ Coincide con la rata della banca${hit===cur?(cur.k>1?' (rata attuale)':''):hit.k>1?` (rata di ${esc(lnMonth(loanDate(f,hit.k)))})`:''}.</p>`
-      :hitNoFee?`<p class="pos">✓ Coincide con la rata della banca${hitNoFee===cur?(cur.k>1?' (rata attuale)':''):hitNoFee.k>1?` (rata di ${esc(lnMonth(loanDate(f,hitNoFee.k)))})`:''}: la banca la indica senza i ${euro(f.fee)} di spese di incasso, che si aggiungono (in tutto ${euro(hitNoFee.tot)}).</p>`
+      :hitNoFee?`<p class="pos">✓ Coincide con la rata della banca${hitNoFee===cur?(cur.k>1?' (rata attuale)':''):hitNoFee.k>1?` (rata di ${esc(lnMonth(loanDate(f,hitNoFee.k)))})`:''}: la banca la indica senza ${artI(euro(f.fee))} ${euro(f.fee)} di spese di incasso, che si aggiungono (in tutto ${euro(hitNoFee.tot)}).</p>`
       :`<p class="warnTxt">La banca chiede ${euro(f.bank)}, il calcolo dà ${euro(cur.tot)}${cur.fee?` (${euro(cur.rata)} + ${euro(cur.fee)} di spese)`:''}: ${f.bank>cur.tot?euro(round2(f.bank-cur.tot))+' in più':euro(round2(cur.tot-f.bank))+' in meno'}. Controlla tasso, durata, spese di incasso e versamenti (se la banca ha abbassato la rata, il versamento va su «Ricalcola la rata», non su «Accorcia la durata»), oppure aggiungi «Debito residuo della banca».</p>`}
   if(pl.err)h+=`<p class="err">${esc(pl.err)}</p>`;
   pv.innerHTML=h;
@@ -9335,7 +9479,7 @@ function renderBudSum(){
   const overs=items.filter(x=>x.v>x.b+.005),overTot=round2(overs.reduce((s,x)=>s+x.v-x.b,0));
   const day=$('bsDay');day.hidden=!a;
   if(a){
-    const extra=[a.planned+a.upcoming>0?`già tolti ${euro(a.planned+a.upcoming)} di spese in programma`:'',overs.length?`compresi i ${euro(overTot)} oltre su ${overs.map(x=>esc(x.nm)).join(', ')}`:''].filter(Boolean).join(' · ');
+    const extra=[a.planned+a.upcoming>0?`già tolti ${euro(a.planned+a.upcoming)} di spese in programma`:'',overs.length?`compresi ${artI(euro(overTot))} ${euro(overTot)} oltre su ${overs.map(x=>esc(x.nm)).join(', ')}`:''].filter(Boolean).join(' · ');
     day.innerHTML=a.rem>0
       ?`<b class="num">${euroInt(a.per)}</b><span>al giorno puoi ancora spendere fino al ${dim}, restando nei budget<small class="num">${euro(a.rem)} rimasti ${a.daysLeft>1?`per ${a.nd} ${a.nd===1?'giorno':'giorni'}, da domani`:'per oggi, ultimo giorno del mese'}${extra?' · '+extra:''}</small></span>`
       :`<b class="num neg">0 €</b><span>al giorno: i budget del mese sono già tutti usati<small class="num">sei oltre di ${euro(-a.rem)}${extra?' · '+extra:''}</small></span>`;
@@ -9521,9 +9665,12 @@ function yoyFig(S){
     g+=`<rect x="${(cx-bw/2).toFixed(1)}" y="${(x.d>=0?mid-h:mid).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" class="${x.d>0?'up':'dn'}"><title>${MONTHS[i]}: ${S.Y} ${euro(x.a)} · ${S.py} ${euro(x.b)} (${x.d>0?'+':x.d<0?'−':''}${euro(Math.abs(x.d))})</title></rect>`}
   return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Differenza mese per mese tra ${S.Y} e ${S.py}">${g}</svg>`;
 }
+// B2 · scheda Analisi: una voce (gruppo o categoria) si mostra solo se nel periodo c'è una spesa: totale netto dei rimborsi > 0.
+// A 0 € (o in negativo per un rimborso) non compare nelle righe, barre e legende; i totali restano gli stessi di prima.
+function anaShow(v){return v>.005}
 function renderDom(){
   const t=new Date(),isCur=isCurYM(),dim=new Date(y,m,0).getDate(),Ml=MONl(m-1);
-  $('dqLabel').textContent=cap(Ml)+' '+y;
+  setMonthTitle($('dqLabel').closest('h2'),cap(Ml)+' '+y);
   $('dqDay').textContent=isCur?`giorno ${t.getDate()} di ${dim}`:(y<t.getFullYear()||(y===t.getFullYear()&&m<t.getMonth()+1))?'mese concluso':'mese futuro';
   // 1) budget
   const items=budItems(),st=items.map(x=>({x,s:budState(x,isCur)}));
@@ -9537,18 +9684,24 @@ function renderDom(){
     const fut=!isCur&&(y>t.getFullYear()||(y===t.getFullYear()&&m>t.getMonth()+1));
     k1=`${okN} su ${items.length}`;k1s=over.length||risk.length?`${over.length+risk.length} da tenere d’occhio`:isCur?'tutti in linea':fut?'mese non ancora iniziato':'tutti rispettati';k1c=over.length?'neg':risk.length?'warnTxt':'pos';
     const parts=[];
-    if(okN)parts.push(fut?`Il mese non è ancora iniziato: ${okN===1?'il budget è ancora tutto da usare':`i ${okN} budget sono ancora tutti da usare`}.`:`${isCur?'Sei in linea':'Hai rispettato'} su ${okN} ${okN===1?'budget':'budget'}.`);
+    if(okN)parts.push(fut?`Il mese non è ancora iniziato: ${okN===1?'il budget è ancora tutto da usare':`${artI(okN)} ${okN} budget sono ancora tutti da usare`}.`:`${isCur?'Sei in linea':'Hai rispettato'} su ${okN} ${okN===1?'budget':'budget'}.`);
     if(over.length)parts.push(`${nm(over)} ${over.length===1?(isCur?'è già oltre':'è andato oltre'):(isCur?'sono già oltre':'sono andati oltre')}.`);
     if(risk.length)parts.push(risk.length>2?`${risk.map(z=>`<b>${esc(z.x.nm)}</b>`).join(', ').replace(/, ([^,]*)$/,' e $1')} li supererai prima di fine mese se continui così.`
       :`${risk.map(z=>`<b>${esc(z.x.nm)}</b> lo supererà verso il ${z.x.f.overDay}`).join(', ')} se continui così.`);
     $('dqBudHead').innerHTML=parts.join(' ');
-    $('dqBudList').innerHTML=budRowsHtml(items,isCur,true)+budLegend(isCur)+`<p class="e2Hint muted">Tocca un budget per vederne le spese.</p><span class="e2Acts"><button type="button" class="small" data-e2-plan="bud">Cambia i budget in Piani</button></span>`;
+    // B2: si vedono solo i budget con una spesa nel mese (netto dei rimborsi > 0), più quelli a rischio per le spese già in programma;
+    // i budget a 0 € restano nel conto «x su y» (un budget non toccato è rispettato) e in Piani, dove servono per pianificare
+    const shown=st.filter(z=>anaShow(z.x.v)||z.s.k==='over'||z.s.k==='risk'),hid=st.length-shown.length;
+    const hidTxt=hid?`<p class="e2Hint muted dqHid">${hid===1?'Un budget':hid+' budget'} senza spese a ${Ml} non ${hid===1?'compare':'compaiono'} qui: ${hid===1?'resta':'restano'} nel conto «${okN} su ${items.length}» e in Piani.</p>`:'';
+    $('dqBudList').innerHTML=(shown.length?budRowsHtml(shown.map(z=>z.x),isCur,true)+budLegend(isCur)+`<p class="e2Hint muted">Tocca un budget per vederne le spese.</p>`+hidTxt
+      :`<div class="empty">Nessuna spesa nei budget a ${Ml} ${y}: ${items.length===1?'il budget è ancora a 0 €':`${artI(items.length)} ${items.length} budget sono ancora a 0 €`}.</div>`)
+      +`<span class="e2Acts"><button type="button" class="small" data-e2-plan="bud">Cambia i budget in Piani</button></span>`;
   }
   // 2) risparmio
   // risparmio e anno scorso si ricalcolano solo se cambiano i dati, il giorno o il mese guardato (tornare su Domande non li rifà)
   const mk=[hrGen,changeSeq,todayStr(),y,m,state.expenses.length].join('|');if(renderDom.k!==mk||renderDom.st!==state){renderDom.k=mk;renderDom.st=state;renderDom.S2=saveIdeas(y,m);renderDom.S3=yoySummary(y)}
   const S2=renderDom.S2;let k2,k2s,k2c='pos';
-  const rows2=S2.list.map(x=>`<div class="e2Idea e2Tap" data-e2-mov="${esc(x.c)}" role="button" tabindex="0" title="Vedi le spese di ${esc(x.c)}"><div class="e2IdT"><b>${esc(x.c)}</b><span class="muted num">${S2.isCur?'previsto':'speso'} ${euroInt(x.proj)} · di solito ${euroInt(x.avg)}</span><span class="muted">${x.n} ${x.n===1?'spesa':'spese'}${S2.isCur?' finora':''} contro ${Math.round(x.nU)} di solito in un mese</span></div>${sparkSvg(x.spark,catColor(x.c))}<div class="e2IdV"><b class="num pos">−${euroInt(x.save)}</b><small class="muted">possibili</small></div></div>`).join('')
+  const rows2=S2.list.map(x=>`<div class="e2Idea e2Tap" data-e2-mov="${esc(x.c)}" role="button" tabindex="0" title="Vedi le spese di ${esc(x.c)}"><div class="e2IdT"><b>${esc(x.c)}</b><span class="muted num">${S2.isCur?'previsto':'speso'} ${euroInt(x.proj)} · di solito ${euroInt(x.avg)}</span><span class="muted">${x.n} ${x.n===1?'spesa':'spese'}${S2.isCur?' finora':''} contro ${Math.round(x.nU)} di solito in un mese</span></div>${sparkSvg(x.spark,catColor(x.c))}<div class="e2IdV"><b class="num pos">${euroInt(x.save)}</b><small class="muted">da risparmiare</small></div></div>`).join('')
     +S2.other.map(o=>`<div class="e2Idea e2Tap" ${o.act} role="button" tabindex="0"><div class="e2IdT"><b>${esc(o.name)}</b><span class="muted num">${o.html}</span></div><span></span><div class="e2IdV"><b class="num">${o.big}</b><small class="muted">${o.bigL}</small></div></div>`).join('');
   const nIdeas=S2.list.length+S2.other.length;
   if(S2.list.length){k2='~\u00a0'+euroInt(S2.tot);k2s=`${S2.isCur?'questo mese':'a '+Ml}, su ${S2.list.length} ${S2.list.length===1?'voce':'voci'}`}
@@ -9569,7 +9722,7 @@ function renderDom(){
     $('dqYoyBig').innerHTML=`<b class="num ${k3c}">${S3.d>0?'+':S3.d<0?'−':''}${euroInt(Math.abs(S3.d))}</b>`;
     $('dqYoyHead').innerHTML=`${S3.cur?`spesi dal 1° gennaio a oggi rispetto allo stesso giorno del ${S3.py}`:`spesi nel ${S3.Y} rispetto al ${S3.py}`} (${euro(S3.a)} contro ${euro(S3.b)}${S3.pct!=null?`, ${S3.pct>0?'+':S3.pct<0?'−':''}${Math.abs(S3.pct)}%`:''}).`;
     $('dqYoyFig').hidden=false;$('dqYoyFig').innerHTML=yoyFig(S3);
-    const top=(S3.rows||[]).filter(r=>Math.abs(r.d)>=1).slice(0,6);
+    const top=(S3.rows||[]).filter(r=>anaShow(r.a)&&Math.abs(r.d)>=1).slice(0,6);   // B2: solo le voci con spese quest'anno
     $('dqYoyRows').innerHTML=`<p class="e2Leg muted"><span><i class="lDn"></i>speso meno del ${S3.py}</span><span><i class="lUp"></i>speso di più</span>${S3.cur?`<span>${Ml}: fino a oggi</span>`:''}</p>`
       +(top.length?`<div class="e2YoyRows">${top.map(r=>`<div><span>${esc(r.k)}</span><b class="num ${r.d>0?'neg':'pos'}">${r.d>0?'+':'−'}${euroInt(Math.abs(r.d))}</b></div>`).join('')}</div>`:'');
   }

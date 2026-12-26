@@ -14,7 +14,7 @@ npx playwright install chromium
 node dev/tests/run_all.js
 ```
 
-- Esegue 31 gruppi di test con Chromium, su telefono (Pixel 7) e su PC:
+- Esegue 37 gruppi di test con Chromium, su telefono (Pixel 7) e su PC:
 - I test `t_x1_excel.js`, `t_x2_excel.js` e `t_g69_excel.js` scaricano il file Excel dall'app, lo controllano con `xlsx_check.js` (regole di Microsoft Excel) e lo ricalcolano con LibreOffice (`soffice`): se manca, quella parte salta con un avviso.
   - funzioni principali;
   - schede;
@@ -27,6 +27,7 @@ node dev/tests/run_all.js
 - Ci mette circa 1 minuto. Alla fine scrive `TUTTO OK`, oppure quali test sono falliti e perché.
 - Per provare un'altra copia dell'app: `APP=/percorso/index.html node dev/tests/run_all.js`.
 - Ogni file `t_*.js` si può lanciare anche da solo.
+- Misure di velocità (non fanno parte della suite): `dev/tests/b3_bench.js` (lavoro del processore per azione) e `dev/tests/b5_bench.js` (dal gesto al disegno: schede, mesi, aggiunta, ricerca, scorrimento, sincronizzazione, Excel, backup, memoria, avvio). Uso: `MODE=phone|pc DATA=11k|30k|small RUNS=5 node dev/tests/b5_bench.js`.
 
 ## Guida PDF: `dev/guide`
 

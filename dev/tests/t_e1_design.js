@@ -135,13 +135,19 @@ const OLD=process.env.OLD||path.resolve(__dirname,'../../../old/index.html');
       ['periodo da Analisi (movRange)',`goMonth(1);$('search').value='';$('fCat').value='g:g_spesa';movRange={from:'2026-10-01',to:'2026-12-20',fc:'g:g_spesa',label:'Ottobre–dicembre'}`],
       ['«Mostra tutto l’archivio»',`$('moves').querySelector('[data-mov-all]')?.click()`],['In programma aperto',`$('search').value='';$('fCat').value='';movRange=null;local.futOpen=1`],
       ['«Mostra altri»',`local.futOpen=0;$('search').value='';$('fCat').value='Bar e caffè';renderMoves();$('moves').querySelector('[data-more]')?.click()`]];
-    for(const[n,js]of cases){const out=[];for(const q of P)out.push(await q.evaluate(js=>{eval(js);renderMoves();return{ids:movIds.join(),dom:[...$('moves').querySelectorAll('.item')].map(x=>x.dataset.id).join(),sum:$('movSummary').textContent,
+    for(const[n,js]of cases){const out=[];for(const q of P)out.push(await q.evaluate(js=>{eval(js);renderMoves();
+      // G72 (scelta dell'utente): nello stesso giorno l'ultima aggiunta/modificata va in cima; si confrontano gli stessi movimenti per giorno
+      // (elenco completo in ordine fisso; voci mostrate senza l'ultimo giorno della pagina, che può essere tagliato in punti diversi)
+      const D=new Map([...state.expenses,...state.incomes].map(e=>[e.id,e.date])),srt=a=>a.slice().sort((x,y)=>(D.get(y)||'').localeCompare(D.get(x)||'')||(x<y?-1:x>y?1:0));
+      const dom=[...$('moves').querySelectorAll('.item')].map(x=>x.dataset.id),last=D.get(dom[dom.length-1]);
+      return{ids:srt(movIds).join(),dom:srt(dom.filter(i=>D.get(i)!==last)).join()+'#'+dom.length,sum:$('movSummary').textContent,
       all:!!$('moves').querySelector('[data-mov-all]'),more:$('moves').querySelector('[data-more]')?.textContent||''}},js));
       ok(`Filtri come prima: ${n}`,out[0].ids===out[1].ids&&out[0].dom===out[1].dom&&out[0].sum===out[1].sum&&out[0].all===out[1].all&&out[0].more===out[1].more,`${out[0].ids.split(',').filter(Boolean).length} movimenti, ${out[0].dom.split(',').filter(Boolean).length} mostrati · ${out[0].sum.slice(0,60)}`)}
     // selezione multipla: stessi movimenti selezionati con il tocco lungo + maiuscolo
     {const out=[];for(const q of P)out.push(await q.evaluate(()=>{$('search').value='';$('fCat').value='';movRange=null;local.futOpen=0;renderMoves();$('btnSel').click();const it=[...$('moves').querySelectorAll('.item')];
-      it[2].click();it[5].dispatchEvent(new MouseEvent('click',{bubbles:true,shiftKey:true}));const r=[...selIds].sort().join();stopSel();return r}));
-     ok('Selezione multipla: stessi movimenti selezionati (Seleziona, tocco, maiuscolo+tocco)',out[0]===out[1]&&out[0].split(',').length>=2,out[0].split(',').length+' selezionati')}
+      it[2].click();it[5].dispatchEvent(new MouseEvent('click',{bubbles:true,shiftKey:true}));const r=[...selIds].sort().join(),want=it.slice(2,6).map(x=>x.dataset.id).sort().join();stopSel();return r===want?r.split(',').length:'diverso: '+r+' / '+want}));
+     // G72: l'ordine dentro il giorno è cambiato di proposito; si controlla che la selezione dal 3° al 6° movimento mostrato prenda proprio quelli, come prima
+     ok('Selezione multipla: stessi movimenti selezionati (Seleziona, tocco, maiuscolo+tocco)',out[0]===out[1]&&out[0]>=2,JSON.stringify(out))}
     // ---------- ELENCO DI FUNZIONI: ogni comando della versione vecchia, nello stesso stato, è ancora nella pagina e raggiungibile ----------
     const STATES=[['Home','dash',`show('dash');render()`,'#dash'],['Pannello +','add',`show('dash');render();openAdd(undefined,true)`,'#quickAdd'],['Movimenti','mov',`closeAdd(true);show('mov');$('search').value='';$('fCat').value='';movRange=null;local.futOpen=1;renderMoves()`,'#mov']];
     const collect=(q,js,root)=>q.evaluate(async([js,root])=>{eval(js);await new Promise(r=>setTimeout(r,400));

@@ -77,14 +77,16 @@ const READ=()=>{
         set.add((e.id?'#'+e.id:'')+'|'+e.tagName+'|'+at+'|'+(e.getAttribute('aria-label')||e.textContent||'').replace(/\s+/g,' ').replace(/[\d.,]+/g,'N').trim().slice(0,40)+(vis?'':' [nascosto]'))})}
       return[...set].sort()};
     for(const [w,h,touch] of [[412,915,1],[1366,768,0]]){
-      const pn=await open(b,{w,h,touch,theme:'light'}),nw=await pn.evaluate(LIST);await pn.context().close();
+      const pn=await open(b,{w,h,touch,theme:'light'}),nw=await pn.evaluate(LIST);
+      // B2: in Analisi › Domande i budget senza spese nel mese (nell'archivio d'esempio: Animali a dicembre) non compaiono più, per scelta dell'utente
+      const b2Hid=await pn.evaluate(()=>typeof anaShow==='function'?budItems().filter(x=>!anaShow(x.v)).map(x=>x.nm):[]);await pn.context().close();
       const c=await b.newContext({viewport:{width:w,height:h},isMobile:!!touch,hasTouch:!!touch});const po=await c.newPage();po.app=OLD;
       await po.clock.setFixedTime(new Date('2026-12-20T10:00:00'));po.on('dialog',d=>d.accept());
       await po.addInitScript(()=>{localStorage.setItem('budget_flow_local_v1',JSON.stringify({theme:'light',tourDone:1,subLimSeen:1,orgAsked:1,migSalute:1}))});
       await po.goto('file://'+OLD);await po.waitForFunction(()=>typeof state!=='undefined'&&state&&document.getElementById('boot').hidden);await po.waitForTimeout(800);
       await po.evaluate(d=>{document.querySelectorAll('dialog[open]').forEach(x=>x.close());state=normalize(d);idxValid=false;applyTheme();render()},demo());
       const od=await po.evaluate(LIST);await c.close();
-      const miss=od.filter(x=>!nw.includes(x));
+      const miss=od.filter(x=>!nw.includes(x)&&!(/^\|DIV\|data-bud\+.*data-e2-mov\|/.test(x)&&b2Hid.some(n=>x.includes(n+'N € di'))));
       ok(!miss.length,`G6 ${w}px: tutti i ${od.length} comandi e pulsanti di prima ci sono ancora`+(miss.length?' — mancano: '+miss.slice(0,5).join(' ; '):''))}
   }else console.log('(G6 saltato: copia vecchia non presente)');
   await b.close();

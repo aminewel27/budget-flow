@@ -110,6 +110,13 @@ header.top{position:sticky;top:0;z-index:15;display:flex;align-items:center;gap:
   .iconBtn{width:40px;height:40px}
 }
 @media(max-width:380px){header.top .brand h1{display:none}header.top{padding:10px 12px}}
+/* B3-1: telefono con testo «Grande»/«Molto grande»: fuori dalla Home il titolo della scheda («Movimenti», «Impostazioni») non va tagliato;
+   il promemoria del backup in regola (solo informativo) resta nella Home e in Impostazioni › Backup, quello da aggiornare (giallo) resta sempre */
+@media(max-width:460px){html.zoomBig body:not([data-tab="dash"]) #backupBadge:not(.warn):not(.err){display:none}}
+/* G72: anche il promemoria giallo, fuori dalla Home, diventa solo «⚠» (stesso pulsante, stesso nome per i lettori di schermo): «Movimenti» resta intero */
+@media(max-width:460px){html.zoomBig body:not([data-tab="dash"]) #backupBadge.warn{font-size:0;min-width:calc(44px / var(--zoom,1));justify-content:center}
+  html.zoomBig body:not([data-tab="dash"]) #backupBadge.warn::before{content:"⚠";font-size:.875rem}
+  html.zoomBig body[data-tab="dati"] #backupBadge.warn{display:none}}   /* in Impostazioni c'è già il riquadro Backup */
 
 main{max-width:var(--content-max);margin:0 auto;padding:4px 24px 32px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
 
@@ -615,6 +622,8 @@ select.sugg{box-shadow:0 0 0 3px var(--accent-soft);transition:box-shadow .3s}
 .gch .dseg{stroke:var(--surface);stroke-width:2}
 .donutWrap{display:flex;flex-wrap:wrap;gap:16px;align-items:center}.donutWrap>.donut{flex:0 0 160px;max-width:170px}.donutWrap>.gLeg{flex:1 1 240px}
 @media(max-width:560px){.donutWrap{grid-template-columns:1fr}.donutWrap .donut{max-width:220px;margin:0 auto;width:100%}}
+/* B3-4: periodo senza spese: il messaggio prende tutta la larghezza (non una colonna di 160 px con una parola per riga) */
+.donutWrap>.donut:has(>.empty){flex:1 1 100%;max-width:none;margin:0}
 .donut .ctr1{font-size:0.7188rem;fill:var(--muted)}.donut .ctr2{font-size:1.0625rem;font-weight:700;fill:var(--text)}
 .gLeg{display:grid;gap:6px;min-width:0}
 .gLeg .r{display:grid;grid-template-columns:12px minmax(70px,1fr) auto auto;gap:8px;align-items:center;font-size:0.8438rem;padding:3px 6px;border-radius:8px}
@@ -989,8 +998,9 @@ button.item.swBack{transition:transform .2s ease}
 .remSw{display:flex;align-items:center;gap:8px;font-weight:600}.remSw input{width:20px;height:20px;min-height:0;margin:0;padding:0;flex:none;box-shadow:none}#remHour{width:auto;min-width:120px}
 #moves,#dayList,#calDayList,#hrList{overflow-x:clip}
 /* liste lunghe: le righe fuori dallo schermo non vengono impaginate finché non ci arrivi */
-#moves>.item,#moves>.dayHead{content-visibility:auto;contain-intrinsic-size:auto 58px}
-#moves>.dayHead{contain-intrinsic-size:auto 40px}
+/* G72 (B5-3): la misura di riserva vale per il contenuto, senza imbottitura (riga 58,5 px = 40 + 18; intestazione 23,5 = 20 + 4): barra di scorrimento stabile */
+#moves>.item,#moves>.dayHead{content-visibility:auto;contain-intrinsic-size:auto 40px}
+#moves>.dayHead{contain-intrinsic-size:auto 20px}
 body.selMode .item::before{content:"";flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--border-strong);box-sizing:border-box;transition:background .12s,border-color .12s}
 body.selMode .item .l{flex:1}
 body.selMode .item.selected{background:var(--accent-soft)}
@@ -1552,6 +1562,7 @@ html[data-hero="soft"] .heroInfo{background:var(--surface-2);border-color:var(--
 .e2Tap:hover{background:color-mix(in srgb,var(--surface-2) 70%,transparent)}.e2Tap:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .e2Idea.e2Tap{padding-inline:4px}
 .e2Hint{margin:8px 0 4px;font-size:0.7812rem}
+.yoyGone{margin:10px 2px 0;font-size:0.7812rem}   /* B2: voci senza spese quest’anno, contate e non mostrate */
 .e2Sp{width:80px;height:26px}.e2Sp polyline{fill:none;stroke:var(--faint);stroke-width:1.6;stroke-linejoin:round}
 @media(max-width:400px){.e2Sp{display:none}.e2Idea{grid-template-columns:minmax(0,1fr) auto}.e2Idea>span:empty{display:none}}
 .e2Tot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin-top:12px;padding:12px 14px;border-radius:var(--radius-sm);background:var(--pos-soft);color:var(--pos);font-weight:700}
@@ -1689,6 +1700,64 @@ html[data-theme="dark"] .tipItem.alert{background:#4A3D2C;box-shadow:inset 0 0 0
 html[data-theme="dark"] .tipItem.alert .ta .ghost{box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 28%,transparent)}
 @media(prefers-color-scheme:dark){html:not([data-theme="light"]) .tipItem.alert{background:#4A3D2C;box-shadow:inset 0 0 0 1px color-mix(in srgb,#F7E463 45%,transparent)}
   html:not([data-theme="light"]) .tipItem.alert .ta .ghost{box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 28%,transparent)}}
+/* B1 (2026.12.72): il nome del mese è un pulsante che apre il selettore rapido (mesi, anni, giorni). Stesso aspetto del titolo, freccina discreta */
+h2 .mpBtn{all:unset;box-sizing:border-box;display:inline;position:relative;cursor:pointer;border-radius:8px;color:inherit;font:inherit;line-height:inherit;-webkit-tap-highlight-color:transparent;text-decoration:none}
+h2 .mpBtn.mpBtn.mpBtn:not(#_):not(#_){min-height:0;min-width:0;padding:0}   /* più forte della regola «44 px» del telefono: il tocco lo allarga ::after */
+h2 .mpBtn{overflow-wrap:normal}h2 .mpBtn .mpEnd{white-space:nowrap}   /* G72: la freccina resta attaccata all'anno (non va a capo da sola) */
+h2 .mpBtn::after{content:"";position:absolute;inset:-10px 0}   /* area di tocco ≥ 44 px senza allargare il titolo */
+h2 .mpBtn .mpCaret{width:.8em;height:.8em;margin-left:.2em;vertical-align:-.05em;opacity:.6;stroke-width:2.6;transition:transform .15s,opacity .15s}
+h2 .mpBtn:hover .mpCaret{opacity:1;transform:translateY(1px)}
+h2 .mpBtn:hover .mpTxt{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent)}
+h2 .mpBtn:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.hero h2 .mpBtn:focus-visible{outline-color:#fff}
+html[data-hero="soft"] .hero h2 .mpBtn:focus-visible{outline-color:var(--accent)}
+.mpDlg{max-width:420px}
+.mpDlg .sheet{padding:18px 18px 16px}
+.mpTop{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.mpTop h3{margin:0!important;flex:1;min-width:0}
+.mpTop .seg button{padding:6px 14px}
+.mpNav{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.mpNav .navBtn{flex:none}
+.mpYear{flex:1;min-width:0;justify-content:center;background:transparent;border-color:transparent;box-shadow:none;font-size:1.0625rem;font-weight:700;gap:4px}
+.mpYear span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mpYear .mpCaret{width:16px;height:16px;opacity:.6;transition:transform .15s}
+.mpYear[aria-expanded="true"] .mpCaret{transform:rotate(180deg)}
+.mpDlg[data-kind="y"] .mpYear{pointer-events:none}.mpDlg[data-kind="y"] .mpYear .mpCaret{display:none}   /* G72: solo anni: il titolo dell'elenco non è un comando */
+.mpGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.mpGrid.days{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.mpWd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:4px;text-align:center;font-size:.75rem;font-weight:600;color:var(--faint)}
+.mpWd[hidden]{display:none}
+.mpGrid button{flex-direction:column;gap:2px;min-height:56px;padding:6px 2px;border-radius:var(--r-xs,10px);background:var(--surface-2);border:1px solid transparent;box-shadow:none;font-weight:600;min-width:0;line-height:1.15}
+.mpGrid button:hover{background:var(--surface-3);border-color:var(--border-strong)}
+.mpGrid button small{font-size:.6875rem;font-weight:500;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.mpGrid button small.none{color:var(--faint)}
+.mpGrid.days button{min-height:44px;padding:4px 0;background:transparent}
+.mpGrid.days button:hover{background:var(--surface-2)}
+.mpGrid.days button i{display:block;width:5px;height:5px;border-radius:50%;background:var(--accent);opacity:.75}
+.mpGrid.days button i.no{visibility:hidden}
+.mpGrid button.now{border-color:var(--accent);color:var(--accent-text)}
+.mpGrid button.on,.mpGrid.days button.on{background:var(--grad);color:#fff;border-color:transparent;box-shadow:var(--shadow-accent)}
+.mpGrid button.on.now{box-shadow:var(--shadow-accent),0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
+.mpGrid button.on small{color:inherit;opacity:.85}
+.mpGrid button.on i{background:currentColor}
+.mpGrid button.fut:not(.on):not(.now){color:var(--muted)}
+.mpGrid:not(.days):not(.years) button{min-height:56px!important}
+.mpGrid.years button{min-height:48px!important}
+.mpHint{font-size:.75rem;margin:10px 2px 0;min-height:1em}
+.mpDlg .sheetBtns{margin-top:12px}
+@media(max-width:640px){.mpDlg{max-width:none}.mpDlg .sheetBtns button{flex:1 1 0}.mpDlg .sheetBtns .push{margin-right:0}}
+@media(max-width:360px){.mpGrid{gap:4px}.mpGrid button small{font-size:.625rem}}
+@media(min-width:761px){.hero #monthLabel{min-width:8.8em}}   /* la freccina in più: «mese dopo» resta ferma anche con «Settembre»/«Novembre» */
+@media(max-width:400px){.hero>.monthNav{gap:4px}h2 .mpBtn .mpCaret{width:.65em;margin-left:.1em}}   /* telefono stretto (360 px): nome del mese e freccina su una riga */
+/* G72: telefono stretto con testo «Grande»/«Molto grande»: frecce e «Oggi» a 44 px veri (non ingranditi), così «Oggi» resta sulla riga del mese */
+@media(max-width:400px){html.zoomBig .hero>.monthNav .navBtn.navBtn:not(#_):not(#_):not(#_){width:calc(44px / var(--zoom,1));height:calc(44px / var(--zoom,1));min-height:calc(44px / var(--zoom,1));min-width:calc(44px / var(--zoom,1))}
+  html.zoomBig .hero>.monthNav #btnToday#btnToday:not(#_):not(#_){min-height:calc(44px / var(--zoom,1));min-width:calc(44px / var(--zoom,1));padding-inline:calc(8px / var(--zoom,1))}
+  html.zoomBig .hero>.monthNav{gap:calc(4px / var(--zoom,1))}
+  html.zoomBig .hero #monthLabel{font-size:calc(1rem / var(--zoom,1));overflow-wrap:normal}}   /* il nome del mese alla misura del testo normale: su una riga */
+@media(prefers-reduced-motion:reduce){h2 .mpBtn .mpCaret,.mpYear .mpCaret{transition:none}}
+/* G72: selettore con testo «Grande»/«Molto grande» sul telefono: frecce a 44 px veri, «Dicembre 2026» intero (non «Dicembre 2…») */
+@media(max-width:400px){html.zoomBig .mpNav .navBtn.navBtn:not(#_):not(#_):not(#_){width:calc(44px / var(--zoom,1));height:calc(44px / var(--zoom,1));min-height:calc(44px / var(--zoom,1));min-width:calc(44px / var(--zoom,1))}
+  html.zoomBig .mpYear{font-size:1rem;padding-inline:4px}}
 </style>
 <style id="userStyle"></style>
 </head>
@@ -1797,7 +1866,7 @@ html[data-theme="dark"] .tipItem.alert .ta .ghost{box-shadow:inset 0 0 0 1px col
   <div class="card hero">
     <div class="monthNav">
       <button class="navBtn" id="prevM" aria-label="Mese precedente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-      <h2 id="monthLabel" aria-live="polite"></h2>
+      <h2 id="monthLabel" aria-live="polite"><button id="mpHome" type="button" class="mpBtn" aria-haspopup="dialog" aria-controls="mpDlg"><span class="mpTxt"></span><svg class="i mpCaret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
       <button class="navBtn" id="nextM" aria-label="Mese successivo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
       <button class="small" id="btnToday">Oggi</button>
       <div class="spacer"></div>
@@ -2001,7 +2070,7 @@ html[data-theme="dark"] .tipItem.alert .ta .ghost{box-shadow:inset 0 0 0 1px col
   <div class="card">
     <div class="monthNav calHead">
       <button class="navBtn" data-mn="-1" aria-label="Mese precedente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-      <h2 id="calMonth"></h2>
+      <h2 id="calMonth"><button id="mpCal" type="button" class="mpBtn" aria-haspopup="dialog" aria-controls="mpDlg"><span class="mpTxt"></span><svg class="i mpCaret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
       <button class="navBtn" data-mn="1" aria-label="Mese successivo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
       <button class="small" id="calToday">Oggi</button>
       <div class="spacer"></div>
@@ -2035,7 +2104,7 @@ html[data-theme="dark"] .tipItem.alert .ta .ghost{box-shadow:inset 0 0 0 1px col
   <div class="card dqHead">
     <div class="monthNav">
       <button class="navBtn" id="dqPrev" aria-label="Mese precedente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-      <h2 aria-live="polite"><span id="dqLabel"></span> <small class="muted" id="dqDay"></small></h2>
+      <h2 aria-live="polite"><button id="mpDq" type="button" class="mpBtn" aria-haspopup="dialog" aria-controls="mpDlg"><span id="dqLabel" class="mpTxt"></span><svg class="i mpCaret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button> <small class="muted" id="dqDay"></small></h2>
       <button class="navBtn" id="dqNext" aria-label="Mese successivo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
     </div>
     <div class="dqKpis" id="dqKpis"></div>
@@ -2057,7 +2126,7 @@ html[data-theme="dark"] .tipItem.alert .ta .ghost{box-shadow:inset 0 0 0 1px col
   <div class="card">
     <div class="monthNav gHead">
       <button class="navBtn" id="gPrev" aria-label="Periodo precedente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-      <h2 id="gLabel" aria-live="polite"></h2>
+      <h2 id="gLabel" aria-live="polite"><button id="mpGraf" type="button" class="mpBtn" data-mp="mnd" aria-haspopup="dialog" aria-controls="mpDlg"><span class="mpTxt"></span><svg class="i mpCaret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
       <button class="navBtn" id="gNext" aria-label="Periodo successivo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
       <div class="spacer"></div>
       <div class="seg" id="gPeriod" role="group" aria-label="Periodo dei grafici">
@@ -2179,7 +2248,7 @@ html[data-theme="dark"] .tipItem.alert .ta .ghost{box-shadow:inset 0 0 0 1px col
   <div class="card">
     <div class="monthNav" style="margin-bottom:12px">
       <button class="navBtn" id="prevY" aria-label="Anno precedente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-      <h2 id="yearLabel" class="num"></h2>
+      <h2 id="yearLabel" class="num"><button id="mpAnno" type="button" class="mpBtn" data-mp="y" aria-haspopup="dialog" aria-controls="mpDlg"><span class="mpTxt"></span><svg class="i mpCaret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
       <button class="navBtn" id="nextY" aria-label="Anno successivo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
       <div class="spacer"></div>
       <button class="small" id="psRead" title="Scegli un cedolino (PDF o foto): leggo netto e mese con l'AI sul dispositivo">📄 Leggi un cedolino</button>
@@ -2213,7 +2282,7 @@ html[data-theme="dark"] .tipItem.alert .ta .ghost{box-shadow:inset 0 0 0 1px col
   <div class="card">
     <div class="monthNav movNav" id="movNav">
       <button class="navBtn" id="movPrev" aria-label="Mese precedente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-      <h2 id="movMonth" aria-live="polite"></h2>
+      <h2 id="movMonth" aria-live="polite"><button id="mpMov" type="button" class="mpBtn" aria-haspopup="dialog" aria-controls="mpDlg"><span class="mpTxt"></span><svg class="i mpCaret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
       <button class="navBtn" id="movNext" aria-label="Mese successivo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
     </div>
     <div class="row movSearch">
@@ -2226,7 +2295,7 @@ html[data-theme="dark"] .tipItem.alert .ta .ghost{box-shadow:inset 0 0 0 1px col
     <div id="askBox" class="askBox" hidden aria-live="polite"></div>
     <div class="movStats" id="movStats" hidden>
       <div><span>Spese</span><b class="num money" id="msExp"></b></div>
-      <div><span>Entrate</span><b class="num money pos" id="msInc"></b></div>
+      <div title="Entrate registrate come movimenti (rimborsi, regali…); lo stipendio è nella Home"><span>Altre entrate</span><b class="num money pos" id="msInc"></b></div>
       <div><span id="msAvgL">Media/giorno</span><b class="num money" id="msAvg"></b></div>
     </div>
     <div class="muted num" id="movSummary" aria-live="polite"></div>
@@ -2410,7 +2479,7 @@ html[data-theme="dark"] .tipItem.alert .ta .ghost{box-shadow:inset 0 0 0 1px col
       <select id="startTab" style="width:auto;min-width:160px" aria-label="Scheda all'apertura"></select></div>
     <div class="setRow col"><div class="setLbl"><b>Home: cosa vedere e in che ordine</b><span class="muted">Solo questo dispositivo · in ogni scheda puoi anche usare il pulsante <b>✥</b> in alto e trascinare i riquadri</span></div>
       <button class="small" id="homeEdit2" style="justify-self:start">✎ Apri “Personalizza la Home”</button><div class="dashParts" id="dashParts"></div></div>
-    <p class="muted" style="margin:12px 0 0">Per cambiare colore e simbolo di una singola categoria, tocca la sua icona nella scheda <b>Budget</b>.</p>
+    <p class="muted" style="margin:12px 0 0">Per cambiare colore e simbolo di una singola categoria, tocca la sua icona nella scheda <b>Piani</b> (Categorie e budget mensili).</p>
   </div>
   <div class="card">
     <h3>App su telefono e computer</h3>
@@ -2469,6 +2538,24 @@ html[data-theme="dark"] .tipItem.alert .ta .ghost{box-shadow:inset 0 0 0 1px col
 </section>
 </main>
 
+<!-- Selettore rapido di mese e giorno (tocco sul nome del mese in Home, Movimenti, Calendario, Analisi › Domande) -->
+<dialog id="mpDlg" class="mpDlg" aria-labelledby="mpTitle">
+  <div class="sheet">
+    <div class="mpTop">
+      <h3 id="mpTitle">Vai a…</h3>
+      <div class="seg" role="group" aria-label="Scegli per"><button type="button" id="mpModeM" aria-pressed="true" class="on">Mese</button><button type="button" id="mpModeD" aria-pressed="false">Giorno</button></div>
+    </div>
+    <div class="mpNav">
+      <button type="button" class="navBtn" id="mpPrev" aria-label="Anno precedente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+      <button type="button" class="mpYear" id="mpYearBtn" aria-expanded="false"><span id="mpYearTxt"></span><svg class="i mpCaret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button type="button" class="navBtn" id="mpNext" aria-label="Anno successivo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    </div>
+    <div class="mpWd" id="mpWd" aria-hidden="true" hidden><span>L</span><span>M</span><span>M</span><span>G</span><span>V</span><span>S</span><span>D</span></div>
+    <div class="mpGrid" id="mpGrid" role="group"></div>
+    <p class="mpHint muted" id="mpHint"></p>
+    <div class="sheetBtns"><button type="button" class="push" id="mpToday">Oggi</button><button type="button" id="mpClose">Chiudi</button></div>
+  </div>
+</dialog>
 <!-- ================= MODALE ================= -->
 <dialog id="modal" aria-labelledby="mTitle">
   <div class="sheet">
@@ -2863,7 +2950,7 @@ html[data-theme="dark"] .tipItem.alert .ta .ghost{box-shadow:inset 0 0 0 1px col
 <input id="eCamPicker" type="file" accept="image/*" capture="environment" hidden>
 <input id="importFile" type="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=2026.12.71"></script>
+<script src="app.js?v=2026.12.72"></script>
 <script>/* se lo script non è arrivato (aggiornamento a metà senza rete) */if(typeof APP_VERSION==="undefined"){var b=document.getElementById("boot");if(b){b.hidden=false;b.innerHTML='<p style="max-width:22em;text-align:center;line-height:1.5">Aggiornamento non completato: collegati a internet e riapri l’app. I tuoi dati sono al sicuro sul telefono.</p><button type="button" onclick="location.reload()" style="margin-top:12px">Riprova</button>'}addEventListener("online",function(){location.reload()})}</script>
 </body>
 </html>

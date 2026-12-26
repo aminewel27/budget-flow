@@ -43,7 +43,10 @@ async function open(b,file){
     // Movimenti: si confrontano le voci (HTML completo di ogni movimento, nello stesso ordine), il riepilogo e i giorni con i totali;
     // cambiano di proposito la barretta dei giorni, la cornice e le ricorrenti in arrivo dentro «In programma»
     {const T=e=>e?e.textContent.replace(/\s+/g,' ').trim():'';
-     o.mov=[...$('moves').querySelectorAll('.item')].map(i=>i.outerHTML.replace(/\s+/g,' ')).join('')+'|'+$('movSummary').textContent+'|'+[...$('moves').querySelectorAll('.dayHead')].map(T).join('§')+'|'+[...$('moves').querySelectorAll('.more,[data-mov-all],[data-mov-add],.empty')].map(T).join('§')}
+     // G72 (scelta dell'utente): dentro lo stesso giorno l'ordine è cambiato di proposito (ultima aggiunta/modificata in cima): si confrontano le voci di ogni giorno in ordine fisso
+     const grp=[];for(const e of $('moves').children){if(e.matches('.dayHead')||!grp.length)grp.push([]);if(e.matches('.item'))grp[grp.length-1].push(e.outerHTML.replace(/\s+/g,' '))}
+     if($('moves').querySelector('[data-more]')&&grp.length)grp[grp.length-1]=[String(grp[grp.length-1].length)];   // pagina tagliata: l'ultimo giorno si confronta solo nel numero di voci
+     o.mov=grp.map(g=>g.sort().join('')).join('¦')+'|'+$('movSummary').textContent+'|'+[...$('moves').querySelectorAll('.dayHead')].map(T).join('§')+'|'+[...$('moves').querySelectorAll('.more,[data-mov-all],[data-mov-add],.empty')].map(T).join('§')}
     // D2 (giudice): il disegno dei grafici cambia di proposito (tacche tonde, «Altre» a righe, 8 voci nella ciambella).
     // Di ogni <svg> si confrontano ancora l'etichetta (aria-label) e il totale al centro della ciambella; della legenda della ciambella
     // le prime 7 voci (nome, importo, percentuale), uguali in tutte e due le versioni; i numeri dei grafici restano nelle tabelle «Vedi i numeri in tabella».
@@ -54,7 +57,8 @@ async function open(b,file){
     // In Piani cambiano il riepilogo dei budget (barra con il segno di oggi, frase «in linea / rallenta / superato», quota del giorno in cima),
     // si aggiungono «Prossimi 30 giorni» e la riga 🗓️ della data d'arrivo degli obiettivi: tutto il resto di Piani si confronta per intero;
     // del riepilogo si confrontano ancora titolo, numero di righe e, riga per riga, nome, speso «di» budget, percentuale della barra e sotto-limiti superati.
-    const noDom=h=>h.replace('<button data-sub="dom" aria-pressed="false">Domande</button>','');
+    // G72 (scelta dell'utente): il titolo di Grafici e di Anno è un pulsante che apre il selettore; si confronta il suo testo
+    const noDom=h=>h.replace('<button data-sub="dom" aria-pressed="false">Domande</button>','').replace(/<button id="mp(?:Graf|Anno)"[^>]*>([^]*?)<\/button>/g,(x,t)=>t.replace(/<[^>]*>/g,''));
     const PI=()=>{const c=$('budget').cloneNode(true),T=e=>e?e.textContent.replace(/\s+/g,' ').trim():'';
       const bs=c.querySelector('#budSum'),num=t=>t.replace(/[^\d,]/g,'').replace(',','.');
       // stato: «superato di X» (vecchia: «Budget superato di X», nuova: «Superato di X») oppure la previsione a fine mese (vecchia: nel testo, nuova: data-proj)
