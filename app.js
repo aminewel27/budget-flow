@@ -28,7 +28,12 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.73';
+const APP_VERSION='2026.12.74';
+/* giudice 74 · pagina e codice di versioni diverse (succede una volta, al passaggio da una versione precedente: il service worker
+   VECCHIO cancella il codice vecchio mentre la pagina vecchia lo sta ancora chiedendo, e su GitHub Pages arriva il codice nuovo).
+   Una sola ricarica (per versione, ricordata nella scheda) rimette insieme pagina e codice della stessa versione. */
+try{const m=/[?&]v=([^&#]+)/.exec(document.currentScript?.src||''),K='bf_mixed_reload';
+  if(m&&decodeURIComponent(m[1])!==APP_VERSION&&navigator.serviceWorker?.controller&&sessionStorage.getItem(K)!==APP_VERSION){sessionStorage.setItem(K,APP_VERSION);location.reload()}}catch{}
 const SCHEMA=1;
 // Profili: più persone sullo stesso dispositivo, ognuna con dati, sincronizzazione, aspetto e PIN separati.
 // Il profilo "Principale" (p0) usa i nomi di sempre: chi ha già dei dati non deve fare nulla.
@@ -86,6 +91,10 @@ let localSeq=0;   // cresce a ogni scrittura delle preferenze locali: le memorie
 const writeJSON=(k,v)=>{localSeq++;try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}};
 // Orologio monotono: due modifiche nello stesso millisecondo hanno comunque marche diverse
 let clock=0;const now=()=>clock=Math.max(Date.now(),clock+1);
+/* R2-3: marca per la MODIFICA (o il ripristino con «Annulla») di una voce che esiste già: sempre dopo la sua marca e la sua lapide.
+   Con l'orologio di un dispositivo indietro (o di un altro avanti) una modifica o un'eliminazione aveva una marca più vecchia
+   della voce e, alla sincronizzazione, l'unione la annullava in silenzio. L'orologio dell'app non viene trascinato avanti. */
+const nowFor=x=>{const t=now(),u=Math.max(+x?.u||0,x&&state?.tomb?+state.tomb[x.id]||0:0);return u>=t?u+1:t};
 
 /* Importi all'italiana o all'inglese: "12,50" "12.50" "1.250" "1.250,30" "1,250.30" "€ 7" */
 const MAX_AMT=1e6;   // oltre è quasi sempre un errore di battitura (e romperebbe i riquadri)
@@ -97,7 +106,7 @@ function parseNum(v){
   else if(lc>-1) s=s.slice(0,lc).replace(/,/g,'')+'.'+s.slice(lc+1);
   else if(/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,'');
   if(!/^-?\d*\.?\d+$/.test(s))return NaN;
-  return round2(Number(s));
+  const n=round2(Number(s));return Number.isFinite(n)?n:NaN;   // R7: 400 cifre → Infinity: non è un importo
 }
 
 // Registro degli errori: se qualcosa va storto resta traccia (Impostazioni → Diagnostica) e l'utente viene avvisato
@@ -189,6 +198,11 @@ let state, y=T0.getFullYear(), m=T0.getMonth()+1, sel=todayStr(), lastDay=sel, y
 let byDate=new Map(), incByDate=new Map();
 let local=readJSON(LOCAL_KEY)||{};
 let sync=readJSON(SYNC_KEY);
+/* R2-4: «Rinnova la cifratura» interrotto (app chiusa o ricaricata a metà): il collegamento salvato puntava già al cloud NUOVO
+   mentre il vecchio esisteva ancora e gli altri dispositivi continuavano a usarlo, senza alcun errore (dati divisi in due cloud).
+   Ora si torna al collegamento di prima (vecchio cloud intatto: «non è cambiato nulla») e il cloud nuovo a metà si elimina. */
+let renewLeft=null;
+if(sync&&sync.renewOld&&typeof sync.renewOld==='object'&&sync.renewOld.gistId){renewLeft={ids:[sync.gistId,sync.pdfGistId].filter(x=>x&&x!==sync.renewOld.gistId&&x!==sync.renewOld.pdfGistId),token:sync.token};sync=sync.renewOld;writeJSON(SYNC_KEY,sync)}
 
 const LIST_KEYS=['loans','expenses','incomes','recurring','goals','goalMoves','groups','accounts','transfers','debts','docs'];   // elenchi con id: il ripristino di un backup li sostituisce anche sugli altri dispositivi (mutui compresi)
 const KNOWN_KEYS=['loans','expenses','incomes','recurring','goals','goalMoves','groups','accounts','transfers','debts','docs','catGroup','cats','salary','budgets','payslips','prefs','catStyle','stamps','tomb','meta','schema','okIds'];
@@ -212,16 +226,20 @@ function cleanCat(c){const s=String(c??'').slice(0,80);return s.trim()&&s!=='__p
 function normalize(src){
   const s=src&&typeof src==='object'?{...src}:{};
   const num=v=>Number.isFinite(+v)?+v:0;
+  const fin=v=>{v=+v;return Number.isFinite(v)&&Math.abs(v)<1e13?v:NaN};   // R7: «1e309», 400 cifre, Infinity → scartati (prima passavano come ∞ e diventavano null in backup e sincronizzazione)
   const seen=new Set();
-  const uid=id=>{id=String(id||'');if(!id||seen.has(id))id=newId();seen.add(id);return id};
+  /* R2-2: id mancante o ripetuto → id nuovo DETERMINISTICO (stesso risultato a ogni apertura e su ogni dispositivo):
+     con un id a caso ogni caricamento creava un id diverso e, unendo due dispositivi, la stessa spesa compariva due o tre volte */
+  const uid=(id,x)=>{id=String(id??'');if(!id){try{id='n'+fp(JSON.stringify(x))}catch{id='n0'}}
+    if(seen.has(id)){let k=1;while(seen.has(id+'-d'+k))k++;id+='-d'+k}seen.add(id);return id};
   const list=(arr,fn)=>(Array.isArray(arr)?arr:[]).filter(x=>x&&typeof x==='object').map(fn).filter(Boolean);
   const receipt=r=>r&&typeof r==='object'&&/^img_[\w-]+$/.test(r.fid)
     ?{receipt:{fid:r.fid,size:num(r.size),...(r.pdf?{pdf:1}:{}),...(typeof r.data==='string'&&(r.data.startsWith('data:image/')||r.data.startsWith('data:application/pdf'))?{data:r.data}:{})}}:{};
   // "...rest" conserva i campi aggiunti da versioni future dell'app: una versione vecchia non li cancella
   // etichetta (evento), conto di pagamento e divisione con altri: facoltativi
-  const extras=({tag,acc,split})=>({...(tag&&String(tag).trim()?{tag:String(tag).replace(/\s+/g,' ').trim().slice(0,30)}:{}),
+  const extras=({tag,acc,split})=>({...(tag&&String(tag).trim()?{tag:String(tag).replace(/\s+/g,' ').trim().slice(0,30).trim()}:{}),
     ...(acc&&/^[\w-]{1,60}$/.test(acc)?{acc}:{}),
-    ...(split&&typeof split==='object'&&String(split.person||'').trim()&&+split.total>0?{split:{person:String(split.person).trim().slice(0,30),total:round2(+split.total),paid:split.paid==='them'?'them':'me'}}:{})});
+    ...(split&&typeof split==='object'&&String(split.person||'').trim()&&fin(split.total)>0?{split:{person:String(split.person).trim().slice(0,30).trim(),total:round2(+split.total),paid:split.paid==='them'?'them':'me'}}:{})});
   // backup vecchi o scritti a mano: «2019-3-5», «05/03/2019», «2019-03-05T10:00», «12,50»
   const fixD=d=>{d=String(d??'').trim();let m;if(DATE_RE.test(d))return d;
     if((m=d.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?:[T ].*)?$/)))return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
@@ -229,46 +247,46 @@ function normalize(src){
   const fixA=v=>typeof v==='string'?parseNum(v):v==null?NaN:v;   // importo mancante: la riga si scarta, non diventa una spesa da 0 €
   for(const k of['expenses','incomes'])if(Array.isArray(s[k])&&s[k].some(e=>e&&(typeof e.amount==='string'||e.amount==null||!DATE_RE.test(e.date))))s[k]=s[k].map(e=>e&&typeof e==='object'?{...e,date:fixD(e.date),amount:fixA(e.amount)}:e);
   if(s.salary&&typeof s.salary==='object'&&Object.keys(s.salary).some(k=>!YM_RE.test(k)||typeof s.salary[k]==='string'))s.salary=Object.fromEntries(Object.entries(s.salary).map(([k,v])=>[k.replace(/^(\d{4})-(\d)$/,'$1-0$2'),fixA(v)]));
-  const expenses=list(s.expenses,({rec,receipt:rc,tag,acc,split,...e})=>DATE_RE.test(e.date)&&Number.isFinite(+e.amount)
-    ?{...e,id:uid(e.id),date:fixDay(e.date),amount:round2(+e.amount),category:cleanCat(e.category),note:String(e.note||'').slice(0,2000),u:num(e.u),
+  const expenses=list(s.expenses,({rec,receipt:rc,tag,acc,split,...e})=>DATE_RE.test(e.date)&&Number.isFinite(fin(e.amount))
+    ?{...e,id:uid(e.id,e),date:fixDay(e.date),amount:round2(+e.amount),category:cleanCat(e.category),note:String(e.note||'').slice(0,2000),u:num(e.u),
       ...(rec?{rec:String(rec)}:{}),...receipt(rc),...extras({tag,acc,split})}:null);
-  const incomes=list(s.incomes,({tag,acc,split,...e})=>DATE_RE.test(e.date)&&+e.amount>0
-    ?{...e,id:uid(e.id),date:fixDay(e.date),amount:round2(+e.amount),note:String(e.note||''),u:num(e.u),...extras({tag,acc})}:null);
+  const incomes=list(s.incomes,({tag,acc,split,...e})=>DATE_RE.test(e.date)&&fin(e.amount)>0
+    ?{...e,id:uid(e.id,e),date:fixDay(e.date),amount:round2(+e.amount),note:String(e.note||''),u:num(e.u),...extras({tag,acc})}:null);
   const accounts=list(s.accounts,a=>String(a.name||'').trim()
-    ?{...a,id:uid(a.id),name:String(a.name).replace(/\s+/g,' ').trim().slice(0,30),icon:String(a.icon||'').slice(0,8),
-      initial:Number.isFinite(+a.initial)?round2(+a.initial):0,since:DATE_RE.test(a.since)?a.since:'2000-01-01',order:Number.isFinite(+a.order)?+a.order:0,u:num(a.u)}:null);
-  const transfers=list(s.transfers,t=>DATE_RE.test(t.date)&&+t.amount>0&&t.from&&t.to&&t.from!==t.to
-    ?{...t,id:uid(t.id),date:t.date,amount:round2(+t.amount),from:String(t.from),to:String(t.to),note:String(t.note||'').slice(0,80),u:num(t.u)}:null);
-  const debts=list(s.debts,d=>DATE_RE.test(d.date)&&+d.amount>0&&String(d.person||'').trim()
-    ?{...d,id:uid(d.id),date:d.date,amount:round2(+d.amount),person:String(d.person).replace(/\s+/g,' ').trim().slice(0,30),dir:d.dir==='me'?'me':'they',
+    ?{...a,id:uid(a.id,a),name:String(a.name).replace(/\s+/g,' ').trim().slice(0,30).trim(),icon:String(a.icon||'').slice(0,8),
+      initial:Number.isFinite(fin(a.initial))?round2(+a.initial):0,since:DATE_RE.test(a.since)?a.since:'2000-01-01',order:Number.isFinite(+a.order)?+a.order:0,u:num(a.u)}:null);
+  const transfers=list(s.transfers,t=>DATE_RE.test(t.date)&&fin(t.amount)>0&&t.from&&t.to&&t.from!==t.to
+    ?{...t,id:uid(t.id,t),date:t.date,amount:round2(+t.amount),from:String(t.from),to:String(t.to),note:String(t.note||'').slice(0,80),u:num(t.u)}:null);
+  const debts=list(s.debts,d=>DATE_RE.test(d.date)&&fin(d.amount)>0&&String(d.person||'').trim()
+    ?{...d,id:uid(d.id,d),date:d.date,amount:round2(+d.amount),person:String(d.person).replace(/\s+/g,' ').trim().slice(0,30).trim(),dir:d.dir==='me'?'me':'they',
       note:String(d.note||'').slice(0,80),acc:d.acc?String(d.acc):'',exp:d.exp?String(d.exp):'',settled:DATE_RE.test(d.settled)?d.settled:'',settleAcc:d.settleAcc?String(d.settleAcc):'',u:num(d.u)}:null);
   const docFile=f=>f&&typeof f==='object'&&/^pdf_[\w-]+$/.test(f.fid)?{file:{fid:f.fid,size:num(f.size),name:String(f.name||'documento').slice(0,80),
     mime:/^(application\/pdf|image\/(jpeg|png|webp))$/.test(f.mime)?f.mime:'application/pdf',...(typeof f.data==='string'&&f.data.startsWith('data:')?{data:f.data}:{})}}:{};
   const docs=list(s.docs,({file,...d})=>String(d.title||'').trim()
-    ?{...d,id:uid(d.id),title:String(d.title).replace(/\s+/g,' ').trim().slice(0,60),type:DOC_T[d.type]?d.type:'altro',date:DATE_RE.test(d.date)?d.date:'',
+    ?{...d,id:uid(d.id,d),title:String(d.title).replace(/\s+/g,' ').trim().slice(0,60).trim(),type:DOC_T[d.type]?d.type:'altro',date:DATE_RE.test(d.date)?d.date:'',
       expiry:DATE_RE.test(d.expiry)?d.expiry:'',exp:d.exp?String(d.exp):'',note:String(d.note||'').slice(0,200),u:num(d.u),...docFile(file)}:null);
-  const recurring=list(s.recurring,r=>+r.amount>0&&YM_RE.test(r.start)
-    ?{...r,id:uid(r.id),day:Math.min(31,Math.max(1,parseInt(r.day)||1)),amount:round2(+r.amount),category:cleanCat(r.category),
+  const recurring=list(s.recurring,r=>fin(r.amount)>0&&YM_RE.test(r.start)
+    ?{...r,id:uid(r.id,r),day:Math.min(31,Math.max(1,parseInt(r.day)||1)),amount:round2(+r.amount),category:cleanCat(r.category),
       note:String(r.note||''),start:r.start,end:YM_RE.test(r.end)?r.end:'',u:num(r.u)}:null);
   // mutui e prestiti: dati del contratto + anticipi e cambi di tasso (k = numero della rata)
   const lTan=v=>Math.min(30,Math.max(0,Math.round((+v||0)*1000)/1000));
-  const loans=list(s.loans,l=>+l.P>0&&+l.n>=1&&DATE_RE.test(l.start)
-    ?{...l,id:uid(l.id),name:String(l.name||'').replace(/\s+/g,' ').trim().slice(0,40)||'Mutuo',icon:String(l.icon||'').slice(0,8),
-      P:round2(+l.P),tan:lTan(l.tan),n:Math.min(600,Math.max(1,Math.round(+l.n))),start:l.start,fee:+l.fee>0?Math.min(100,round2(+l.fee)):0,bank:+l.bank>0?round2(+l.bank):0,
-      ev:(Array.isArray(l.ev)?l.ev:[]).filter(e=>e&&+e.k>=1&&(e.t==='extra'?+e.amount>0:e.t==='tasso'?Number.isFinite(+e.tan):e.t==='saldo'&&e.res!==''&&e.res!=null&&Number.isFinite(+e.res)&&+e.res>=0)).slice(0,80)
+  const loans=list(s.loans,l=>fin(l.P)>0&&+l.n>=1&&DATE_RE.test(l.start)
+    ?{...l,id:uid(l.id,l),name:String(l.name||'').replace(/\s+/g,' ').trim().slice(0,40).trim()||'Mutuo',icon:String(l.icon||'').slice(0,8),
+      P:round2(+l.P),tan:lTan(l.tan),n:Math.min(600,Math.max(1,Math.round(+l.n))),start:l.start,fee:fin(l.fee)>0?Math.min(100,round2(+l.fee)):0,bank:fin(l.bank)>0?round2(+l.bank):0,
+      ev:(Array.isArray(l.ev)?l.ev:[]).filter(e=>e&&+e.k>=1&&(e.t==='extra'?fin(e.amount)>0:e.t==='tasso'?Number.isFinite(+e.tan):e.t==='saldo'&&e.res!==''&&e.res!=null&&Number.isFinite(fin(e.res))&&+e.res>=0)).slice(0,80)
         .map(e=>e.t==='extra'?{t:'extra',k:Math.round(+e.k),amount:round2(+e.amount),mode:e.mode==='durata'?'durata':'rata'}
           :e.t==='tasso'?{t:'tasso',k:Math.round(+e.k),tan:lTan(e.tan)}:{t:'saldo',k:Math.round(+e.k),res:round2(+e.res)}),
       u:num(l.u)}:null);
-  const goals=list(s.goals,g=>String(g.name||'').trim()&&+g.target>0
-    ?{...g,id:uid(g.id),name:String(g.name).trim().slice(0,40),target:round2(+g.target),deadline:YM_RE.test(g.deadline)?g.deadline:'',u:num(g.u)}:null);
-  const goalMoves=list(s.goalMoves,mv=>DATE_RE.test(mv.date)&&Number.isFinite(+mv.amount)&&+mv.amount&&mv.goal
-    ?{...mv,id:uid(mv.id),goal:String(mv.goal),date:mv.date,amount:round2(+mv.amount),note:String(mv.note||''),u:num(mv.u)}:null);
+  const goals=list(s.goals,g=>String(g.name||'').trim()&&fin(g.target)>0
+    ?{...g,id:uid(g.id,g),name:String(g.name).trim().slice(0,40).trim(),target:round2(+g.target),deadline:YM_RE.test(g.deadline)?g.deadline:'',u:num(g.u)}:null);
+  const goalMoves=list(s.goalMoves,mv=>DATE_RE.test(mv.date)&&Number.isFinite(fin(mv.amount))&&+mv.amount&&mv.goal
+    ?{...mv,id:uid(mv.id,mv),goal:String(mv.goal),date:mv.date,amount:round2(+mv.amount),note:String(mv.note||''),u:num(mv.u)}:null);
   const groups=list(s.groups,g=>String(g.name||'').trim()
-    ?{...g,id:uid(g.id),name:String(g.name).trim().slice(0,30),icon:String(g.icon||'').slice(0,8),color:HEX_RE.test(g.color)?g.color:'',
-      budget:+g.budget>0?round2(+g.budget):0,order:Number.isFinite(+g.order)?+g.order:0,u:num(g.u)}:null);
+    ?{...g,id:uid(g.id,g),name:String(g.name).trim().slice(0,30).trim(),icon:String(g.icon||'').slice(0,8),color:HEX_RE.test(g.color)?g.color:'',
+      budget:fin(g.budget)>0?round2(+g.budget):0,order:Number.isFinite(+g.order)?+g.order:0,u:num(g.u)}:null);
   const catGroup=Object.create(null);
   if(s.catGroup&&typeof s.catGroup==='object')for(const[k,v]of Object.entries(s.catGroup))if(k&&typeof v==='string'&&/^[\w-]{1,60}$/.test(v))catGroup[k]=v;
-  const posMap=(o,keyOk)=>{const r=Object.create(null);if(o&&typeof o==='object')for(const[k,v]of Object.entries(o))if(keyOk(k)&&+v>0)r[k]=round2(+v);return r};
+  const posMap=(o,keyOk)=>{const r=Object.create(null);if(o&&typeof o==='object')for(const[k,v]of Object.entries(o))if(keyOk(k)&&fin(v)>0)r[k]=round2(+v);return r};
   const numMap=o=>{const r={};if(o&&typeof o==='object')for(const[k,v]of Object.entries(o))if(Number.isFinite(+v))r[k]=+v;return r};
   const salary=posMap(s.salary,k=>YM_RE.test(k)), budgets=posMap(s.budgets,k=>!!k);
   const payslips={};
@@ -294,12 +312,12 @@ function normalize(src){
   return dedupeGroups({...extra,loans,expenses,incomes,recurring,goals,goalMoves,groups,accounts,transfers,debts,docs,catGroup,cats,salary,budgets,payslips,prefs,catStyle,stamps:numMap(s.stamps),tomb:numMap(s.tomb),meta});
 }
 
-const stamp=(map,k)=>{state.stamps[map+':'+k]=now()};
+const stamp=(map,k)=>{const K=map+':'+k;state.stamps[K]=Math.max(now(),(+state.stamps[K]||0)+1)};   // R2-3: sempre dopo la marca precedente
 /* quando è cambiata la cifra di un budget (id «g:…» o «c:…»): serve ai consigli di fine mese per non giudicare
    un budget appena cambiato con i mesi in cui valeva un'altra cifra. Sta nelle preferenze, quindi passa con la sincronizzazione e il backup */
 function markBud(id){const o={},lim=Date.now()-400*864e5;for(const[k,v]of Object.entries(state.prefs.budSince||{}))if(v>lim)o[k]=v;o[id]=now();state.prefs.budSince=o;stamp('prefs','budSince')}
 const budSince=id=>{const o=state.prefs&&state.prefs.budSince;return o&&Object.prototype.hasOwnProperty.call(o,id)?+o[id]||0:0};
-const tombstone=id=>{state.tomb[id]=now()};
+const tombstone=(id,x)=>{state.tomb[id]=x?nowFor(x):now()};   // R2-3: con la voce eliminata, la lapide è sempre più recente della voce
 
 // ---------- Persistenza locale ----------
 /* I dati stanno in IndexedDB (molto più capiente e veloce di localStorage, che ha un limite di ~5 MB).
@@ -328,10 +346,14 @@ async function flushSave(){
         const rv=readRev();
         if(rv&&myRev&&rv!==myRev){const o=await idb.kv.get('state');if(o&&typeof o==='object'){state=normalize(mergeStates(state,normalize(o)));idxValid=false;setTimeout(()=>{try{render()}catch{}},0)}}
         // copia di riserva (anche di un'altra scheda): si UNISCE prima di cancellarla, mai buttata
-        {const lsc=readJSON(KEY);if(lsc&&typeof lsc==='object'){state=normalize(mergeStates(state,normalize(lsc)));idxValid=false}}
+        let lsRaw=null;try{lsRaw=localStorage.getItem(KEY)}catch{}
+        {let lsc=null;try{lsc=lsRaw&&JSON.parse(lsRaw)}catch{}if(lsc&&typeof lsc==='object'){state=normalize(mergeStates(state,normalize(lsc)));idxValid=false}}
         await idb.kv.put('state',state);
         myRev=Date.now().toString(36)+Math.random().toString(36).slice(2,6);try{localStorage.setItem(REV_KEY,myRev)}catch{}
-        clearEmergency();try{if(localStorage.getItem(KEY)!==null)localStorage.removeItem(KEY)}catch{}
+        // R2-1: la copia d'emergenza si toglie solo se nel frattempo non ci sono modifiche nuove (altrimenti è l'unica copia di quelle)
+        if(!savePending)clearEmergency();
+        // R2-6: si toglie la copia di riserva solo se è quella appena unita (un'altra scheda può averne scritta una nuova nel frattempo)
+        try{const cur=localStorage.getItem(KEY);if(cur!==null&&cur===lsRaw)localStorage.removeItem(KEY)}catch{}
         saveFail=0;flushSave.lsWarned=0;setUnsaved(false);bc?.postMessage('saved');return;
       }catch(err){logError(err,'salvataggio archivio');if(!flushSave.warned){flushSave.warned=1;toast('L\u2019archivio del browser non ha salvato: uso una copia di riserva. Fai un backup appena puoi.')}}
       // l'archivio principale resta IndexedDB: al prossimo salvataggio si riprova; intanto c'è la copia di riserva
@@ -349,7 +371,7 @@ function retrySave(){saveFail++;clearTimeout(retrySave.t);retrySave.t=setTimeout
 const EMERG_PFX=KEY+'_pending', EMERG_KEY=EMERG_PFX+'_'+Math.random().toString(36).slice(2,8);
 const emergKeys=()=>{const r=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&(k===EMERG_PFX||k.startsWith(EMERG_PFX+'_')))r.push(k)}}catch{}return r};
 function emergencySave(){
-  if(!savePending||!state)return;
+  if(!(savePending||saving)||!state)return;   // R2-1: anche a salvataggio IN CORSO (la scrittura in IndexedDB può non finire se la scheda viene chiusa)
   try{localStorage.setItem(EMERG_KEY,JSON.stringify(state))}catch(err){setUnsaved(true);logError(err,'copia d\u2019emergenza')}
   flushSave();
 }
@@ -487,10 +509,10 @@ let recIds=new Set();
 let healthMemo=null,nsMemo=null,stripTyp=null,suspMemo=null,recMemo=null;   // calcoli della Dashboard: si rifanno quando cambiano i dati
 function buildIndex(){
   byDate=new Map();incByDate=new Map();monthExp=new Map();monthInc=new Map();catCount=new Map();recIds=new Set();
-  const add=(map,e)=>{let d=map.get(e.date);if(!d){d={total:0,items:[]};map.set(e.date,d)}d.total+=e.amount;d.items.push(e)};
+  const add=(map,e,i)=>{let d=map.get(e.date);if(!d){d={total:0,items:[],pos:[]};map.set(e.date,d)}d.total+=e.amount;d.items.push(e);d.pos.push(i)};   // pos: posto nell'elenco (R5)
   const push=(map,k,e)=>{let a=map.get(k);if(!a)map.set(k,a=[]);a.push(e)};
-  for(const e of state.expenses){add(byDate,e);push(monthExp,e.date.slice(0,7),e);catCount.set(e.category,(catCount.get(e.category)||0)+1);if(e.id.startsWith('r_'))recIds.add(e.id)}
-  for(const e of state.incomes){add(incByDate,e);push(monthInc,e.date.slice(0,7),e)}
+  {let i=0;for(const e of state.expenses){add(byDate,e,i++);push(monthExp,e.date.slice(0,7),e);catCount.set(e.category,(catCount.get(e.category)||0)+1);if(e.id.startsWith('r_'))recIds.add(e.id)}}
+  {let i=0;for(const e of state.incomes){add(incByDate,e,i++);push(monthInc,e.date.slice(0,7),e)}}
   idxValid=true;idxN=state.expenses.length+'/'+state.incomes.length;healthMemo=null;nsMemo=null;stripTyp=null;suspMemo=null;recMemo=null;
   // solo spese aggiunte in coda (aggiunta rapida): le parole imparate e il testo per le domande si aggiornano, senza rifare tutto
   if(idxAppend&&state.expenses.length===idxAppend.n+1&&state.expenses[idxAppend.n]?.id===idxAppend.id&&learnArr===state.expenses&&state.expenses.length>=learnN){if(askNotes!=null)for(let i=idxAppend.n;i<state.expenses.length;i++)askNotes+=' | '+nrmNote(state.expenses[i])}
@@ -642,13 +664,16 @@ function goMonth(delta){
 // ---------- Render ----------
 // Contenitori ricostruiti a ogni render in cui conservare focus e testo digitato
 const KEEP_FOCUS=['annualTable','budgetList'];
+/* R7: il campo si ritrova dai suoi data-* (es. data-g-budget="id del gruppo"), non dalla posizione: se mentre scrivi arriva
+   dalla sincronizzazione un gruppo o una categoria nuova sopra, prima il testo digitato finiva nel campo di un ALTRO gruppo */
+const focusKey=el=>{const d=Object.entries(el.dataset);return d.length?el.tagName+JSON.stringify(d.sort()):''};
 function render(){
   if(!state)return;
   if(BF_LOCKED){LKS.later=true;return}   // S1: bloccata col PIN: si ridisegna allo sblocco (nessun importo nella pagina)
   const a=document.activeElement;let keep=null;
   for(const id of KEEP_FOCUS){
     const c=$(id);
-    if(c.contains(a)){keep={id,i:[...c.querySelectorAll('input,button,a')].indexOf(a),v:a.tagName==='INPUT'?a.value:null};break}
+    if(c.contains(a)){keep={id,k:focusKey(a),i:[...c.querySelectorAll('input,button,a')].indexOf(a),v:a.tagName==='INPUT'?a.value:null};break}
   }
   // l'indice si ricostruisce solo quando i dati cambiano (prima: a ogni cambio di scheda o di mese, con tutte le cache)
   if(!idxValid||idxN!==state.expenses.length+'/'+state.incomes.length)buildIndex();
@@ -661,7 +686,7 @@ function render(){
   if(selOn)safe(drawSel,'selezione');
   safe(renderBackupBadge,'backup');safe(renderBanner,'avviso');safe(renderDemo,'benvenuto');safe(renderSyncHint,'avviso sincronizzazione');safe(renderSync,'sincronizzazione');safe(renderInstall,'installazione');
   if(keep){
-    const el=[...$(keep.id).querySelectorAll('input,button,a')][keep.i];
+    const L=[...$(keep.id).querySelectorAll('input,button,a')],el=keep.k?L.find(x=>focusKey(x)===keep.k):L[keep.i];   // R7: stesso campo (stesso gruppo o categoria), non «il terzo campo»
     if(el){if(keep.v!=null&&el.tagName==='INPUT')el.value=keep.v;el.focus()}
   }
 }
@@ -965,7 +990,10 @@ function renderMoves(){
   if(!q)warmSearch();
   $('askBox').hidden=!ask;
   const qa=q.replace('.',',');
-  const match=qa===q?e=>{if(!q)return true;return searchText(e).includes(q)}:e=>{const t=searchText(e);return t.includes(q)||t.includes(qa)};
+  // R3-7: un importo scritto come lo mostra l'app («12,50», «3,00», «1.250», «1.250,00») trova le spese di quell'importo
+  // (prima nel testo di ricerca c'era solo «12,5»: «12,50» non trovava niente). Il resto della ricerca resta com'era.
+  const qN=/^\d{1,3}(\.\d{3})+(,\d{1,2})?$|^\d+[.,]\d{1,2}$/.test(q)?parseNum(q):NaN,byAmt=e=>qN===qN&&Math.abs(Math.abs(e.amount)-qN)<.005;
+  const match=qa===q?e=>{if(!q)return true;return searchText(e).includes(q)||byAmt(e)}:e=>{const t=searchText(e);return t.includes(q)||t.includes(qa)||byAmt(e)};
   let exp,inc;
   if(ask)({exp,inc}=renderAsk(ask));
   else{const inG=fc.startsWith('g:')?new Set(groupCats(fc.slice(2))):null;
@@ -1080,7 +1108,7 @@ async function freeSpace(){
     if(!old.length){toast('Nessuna foto più vecchia del periodo scelto');return}
     const kb=old.reduce((s,e)=>s+(e.receipt.size||0),0);
     if(!confirm(`Eliminare DEFINITIVAMENTE ${old.length} foto di scontrini (${fmtMB(kb)})?\nLe spese restano, senza foto. Consiglio: scarica prima un backup completo.`))return;
-    for(const e of old){await idb.del(e.receipt.fid).catch(()=>{});delete e.receipt;e.u=now()}
+    for(const e of old){await idb.del(e.receipt.fid).catch(()=>{});delete e.receipt;e.u=nowFor(e)}
     save();toast(`Eliminate ${old.length} foto`);
   }
   renderStorage();
@@ -1100,7 +1128,7 @@ async function recompressPhotos(){
       if(out.size<(r.size||Infinity)*.85){
         const fid=`img_${e.id}_${Date.now()}`;
         await idb.put(fid,out.data);await idb.del(r.fid).catch(()=>{});
-        saved+=(r.size||0)-out.size;e.receipt={fid,size:out.size};e.u=now();
+        saved+=(r.size||0)-out.size;e.receipt={fid,size:out.size};e.u=nowFor(e);
       }
     }catch{}
     await new Promise(res=>setTimeout(res,0));   // lascia respirare l'interfaccia
@@ -1209,6 +1237,19 @@ function addCategory(raw,{reuse=false}={}){
   save();toast(`Categoria "${name}" aggiunta`);
   return name;
 }
+/* R3-4: preferenze che ricordano una categoria per nome: «spese necessarie» della sfida senza spese (needCats), data del cambio
+   di budget (budSince «c:nome») e budget fotografati alla chiusura del mese (closed[mese].b «c:nome»). Con la rinomina seguono
+   il nome nuovo (prima la categoria rinominata tornava «extra» nella sfida e il mese chiuso perdeva il suo budget di allora);
+   con l'unione o l'eliminazione il nome vecchio sparisce. */
+function catPrefsMove(old,name){
+  const P=state.prefs;if(!P)return;
+  if(Array.isArray(P.needCats)&&P.needCats.includes(old)){P.needCats=[...new Set(P.needCats.map(c=>c===old?name:c).filter(Boolean))].sort();stamp('prefs','needCats')}
+  const ko='c:'+old,kn=name?'c:'+name:null;
+  if(P.budSince&&ownKey(P.budSince,ko)){const o={...P.budSince};if(kn&&!ownKey(o,kn))o[kn]=o[ko];delete o[ko];P.budSince=o;stamp('prefs','budSince')}
+  if(P.closed&&typeof P.closed==='object'){let ch=false;const c2={};
+    for(const[k,v]of Object.entries(P.closed)){if(v&&v.b&&ownKey(v.b,ko)){const b={...v.b};if(kn&&!ownKey(b,kn))b[kn]=b[ko];delete b[ko];c2[k]={...v,b};ch=true}else c2[k]=v}
+    if(ch){P.closed=c2;stamp('prefs','closed')}}
+}
 function renameCategory(old,raw){
   const[name,err]=validCatName(raw,old);
   if(!name)return err;
@@ -1220,6 +1261,7 @@ function renameCategory(old,raw){
   if(state.budgets[old]!=null){state.budgets[name]=state.budgets[old];delete state.budgets[old];stamp('budgets',old);stamp('budgets',name)}
   if(state.catStyle[old]){state.catStyle[name]=state.catStyle[old];delete state.catStyle[old];stamp('catStyle',old);stamp('catStyle',name)}
   if(state.catGroup[old]){state.catGroup[name]=state.catGroup[old];delete state.catGroup[old];stamp('catGroup',old);stamp('catGroup',name)}
+  catPrefsMove(old,name);
   state.tomb['cat:'+old]=now();stamp('cats',name);
   save();toast(`"${old}" rinominata in "${name}"`);
   return'';
@@ -1233,6 +1275,7 @@ function deleteCategory(name,moveTo){
   if(state.budgets[name]!=null){delete state.budgets[name];stamp('budgets',name)}
   if(state.catStyle[name]){delete state.catStyle[name];stamp('catStyle',name)}
   if(state.catGroup[name]){delete state.catGroup[name];stamp('catGroup',name)}
+  catPrefsMove(name,null);
   state.cats=state.cats.filter(c=>c!==name);state.tomb['cat:'+name]=now();
   save();toast(`Categoria "${name}" eliminata`+(moveTo?`: spese spostate in "${moveTo}"`:''));
 }
@@ -1359,11 +1402,11 @@ function removeItem(id,silent){
   const{e,kind}=findItem(id);if(!e)return;
   const i=state[kind].indexOf(e);
   const linked=state.debts.filter(d=>d.exp===id&&!d.settled);
-  state[kind].splice(i,1);tombstone(id);
-  if(linked.length){state.debts=state.debts.filter(d=>!linked.includes(d));linked.forEach(d=>tombstone(d.id))}
+  state[kind].splice(i,1);tombstone(id,e);
+  if(linked.length){state.debts=state.debts.filter(d=>!linked.includes(d));linked.forEach(d=>tombstone(d.id,d))}
   idxValid=false;if(curTab==='dash')tipsLater=true;   // come dopo un'aggiunta: i consigli si aggiornano 60 ms dopo (il gesto finisce prima); da altre schede si ricalcolano al ritorno
   save();
-  if(!silent)toast(kind==='incomes'?'Entrata eliminata':'Spesa eliminata',{label:'Annulla',fn:()=>{if(state[kind].some(x=>x.id===e.id))return;e.u=now();state[kind].splice(i,0,e);for(const d of linked){d.u=now();state.debts.push(d)}idxValid=false;save()}});
+  if(!silent)toast(kind==='incomes'?'Entrata eliminata':'Spesa eliminata',{label:'Annulla',fn:()=>{if(state[kind].some(x=>x.id===e.id))return;e.u=nowFor(e);state[kind].splice(i,0,e);for(const d of linked){d.u=nowFor(d);state.debts.push(d)}idxValid=false;save()}});
 }
 function openEdit(id){
   const{e,kind}=findItem(id);if(!e)return;
@@ -1397,15 +1440,15 @@ function saveExpense(){
   if(!DATE_RE.test(date)){invalid($('eDate'),'Inserisci una data valida');return}
   const before=JSON.parse(JSON.stringify(e)),debtsBefore=state.debts.filter(d=>d.exp===e.id&&!d.settled).map(d=>({...d}));
   // spesa divisa: se cambi la tua parte, cambia in proporzione anche quella dell'altra persona (e il totale)
-  if(e.split&&e.amount>0&&Math.abs(amount-e.amount)>.004){const f=amount/e.amount;e.split.total=round2(e.split.total*f);for(const d of state.debts)if(d.exp===e.id&&!d.settled){d.amount=round2(d.amount*f);d.u=now()}}
-  Object.assign(e,{date,amount,note:$('eNote').value.trim(),u:now()});
+  if(e.split&&e.amount>0&&Math.abs(amount-e.amount)>.004){const f=amount/e.amount;e.split.total=round2(e.split.total*f);for(const d of state.debts)if(d.exp===e.id&&!d.settled){d.amount=round2(d.amount*f);d.u=nowFor(d)}}
+  Object.assign(e,{date,amount,note:$('eNote').value.trim(),u:nowFor(e)});
   const tg=$('eTag').value.replace(/\s+/g,' ').trim().slice(0,30);if(tg)e.tag=tg;else delete e.tag;
   if(!$('eAcc').hidden){if($('eAcc').value)e.acc=$('eAcc').value;else delete e.acc}
   // spesa divisa pagata da te: la parte dell'altra persona segue il conto e la data della spesa
-  if(e.split?.paid==='me')for(const d of state.debts)if(d.exp===e.id&&!d.settled&&(d.acc!==e.acc||d.date!==e.date)){if(e.acc)d.acc=e.acc;else delete d.acc;d.date=e.date;d.u=now()}
+  if(e.split?.paid==='me')for(const d of state.debts)if(d.exp===e.id&&!d.settled&&(d.acc!==e.acc||d.date!==e.date)){if(e.acc)d.acc=e.acc;else delete d.acc;d.date=e.date;d.u=nowFor(d)}
   idxValid=false;
   if(kind==='expenses'&&$('eCat').value&&$('eCat').value!==NEW_CAT)e.category=$('eCat').value;   // un campo vuoto non cancella mai la categoria
-  closeModal();if(curTab==='dash')tipsLater=true;save();toast(kind==='incomes'?'Entrata aggiornata':'Spesa aggiornata',{label:'Annulla',fn:()=>{const x=state[kind].find(v=>v.id===before.id);if(!x)return;for(const k of Object.keys(x))if(!(k in before))delete x[k];Object.assign(x,before,{u:now()});for(const b of debtsBefore){const d=state.debts.find(v=>v.id===b.id);if(d)Object.assign(d,b,{u:now()})}idxValid=false;save();toast('Modifica annullata')}});
+  closeModal();if(curTab==='dash')tipsLater=true;save();toast(kind==='incomes'?'Entrata aggiornata':'Spesa aggiornata',{label:'Annulla',fn:()=>{const x=state[kind].find(v=>v.id===before.id);if(!x)return;for(const k of Object.keys(x))if(!(k in before))delete x[k];Object.assign(x,before,{u:nowFor(x)});for(const b of debtsBefore){const d=state.debts.find(v=>v.id===b.id);if(d)Object.assign(d,b,{u:nowFor(d)})}idxValid=false;save();toast('Modifica annullata')}});
 }
 function duplicateExpense(){
   const{e,kind}=findItem($('eId').value);if(!e)return;
@@ -1452,10 +1495,10 @@ function saveRec(){
   if(start<'2000-01')return invalid($('rStart'),'Mese di partenza non valido');
   if(!state.cats.includes($('rCat').value))return invalid($('rCat'),'Scegli la categoria');
   const data={day,amount,category:$('rCat').value,note:$('rNote').value.trim(),start,end,u:now()};
-  if(editingRec){const r=state.recurring.find(x=>x.id===editingRec);if(r){Object.assign(r,data);
+  if(editingRec){const r=state.recurring.find(x=>x.id===editingRec);if(r){Object.assign(r,data,{u:nowFor(r)});
     const pre=`r_${r.id}_`,out=state.expenses.filter(e=>e.id.startsWith(pre)&&(e.id.slice(pre.length)<start||(end&&e.id.slice(pre.length)>end)));
     if(out.length&&confirm(`Ci sono ${out.length} ${out.length===1?'spesa già registrata':'spese già registrate'} da questa regola fuori dal nuovo periodo (${out.map(e=>itYm(e.date.slice(0,7))).join(', ')}).\nLe tolgo?`)){
-      for(const e of out)tombstone(e.id);state.expenses=state.expenses.filter(e=>!out.includes(e));idxValid=false}}}
+      for(const e of out)tombstone(e.id,e);state.expenses=state.expenses.filter(e=>!out.includes(e));idxValid=false}}}
   else state.recurring.push({id:newId(),...data});
   const wasEdit=!!editingRec;
   resetRecForm();
@@ -1465,7 +1508,7 @@ function saveRec(){
 function deleteRec(id){
   const i=state.recurring.findIndex(x=>x.id===id);if(i<0)return;
   if(!confirm('Eliminare questa spesa ricorrente?\nLe spese già registrate restano; non ne verranno create di nuove.'))return;
-  state.recurring.splice(i,1);tombstone(id);
+  tombstone(id,state.recurring[i]);state.recurring.splice(i,1);
   if(editingRec===id)resetRecForm();
   save();toast('Spesa ricorrente eliminata');
 }
@@ -1586,7 +1629,8 @@ function parseReceiptText(text){
   let date='';
   const tomorrow=isoDate((n0=>new Date(n0.getFullYear(),n0.getMonth(),n0.getDate()+1))(new Date()));
   for(const l of lines){
-    const mt=l.match(/\b(\d{1,2})\s?[\/.\-]\s?(\d{1,2})\s?[\/.\-]\s?(\d{4}|\d{2})\b/);
+    let mt=l.match(/\b(\d{1,2})\s?[\/.\-]\s?(\d{1,2})\s?[\/.\-]\s?(\d{4}|\d{2})\b/);
+    if(!mt){const q=l.match(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/);if(q)mt=[q[0],q[3],q[2],q[1]]}   // R4: anche 2026-11-12 (alcune casse e le ricevute online)
     if(!mt)continue;
     const Y=mt[3].length===2?2000+ +mt[3]:+mt[3], iso=`${Y}-${pad(+mt[2])}-${pad(+mt[1])}`, dt=new Date(iso+'T12:00:00');
     if(!isNaN(dt)&&dt.getDate()===+mt[1]&&Y>=2000&&iso<=tomorrow){date=iso;break}
@@ -1747,12 +1791,12 @@ async function attachToExisting(file){
   let img;try{img=await compressImage(file)}catch(err){toast(err.message);return}
   const r={fid:`img_${e.id}_${Date.now()}`,size:img.size};
   try{await idb.put(r.fid,img.data)}catch{r.data=img.data}
-  e.receipt=r;e.u=now();save();renderEditReceipt(e);toast('Foto allegata');
+  e.receipt=r;e.u=nowFor(e);save();renderEditReceipt(e);toast('Foto allegata');
 }
 function removeReceipt(){
   const{e}=findItem($('eId').value);if(!e?.receipt)return;
   if(!confirm('Rimuovere la foto dello scontrino da questa spesa?'))return;
-  delete e.receipt;e.u=now();
+  delete e.receipt;e.u=nowFor(e);
   if(sync){sync.pdfDirty=true;writeJSON(SYNC_KEY,sync)}
   save();renderEditReceipt(e);toast('Foto rimossa');
 }
@@ -1770,17 +1814,25 @@ async function download(name,content,type){
   a.href=url;a.download=name;document.body.append(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
+/* R5: stesso testo di JSON.stringify(o) per un oggetto di dati semplice (come una copia dello stato); le liste lunghe si scrivono
+   a pezzi con una pausa ogni ~25 ms. Va usata su una COPIA (structuredClone): durante le pause l'app può cambiare i dati */
+async function jsonAsync(o){
+  if(o===null||typeof o!=='object'||Array.isArray(o)||typeof o.toJSON==='function')return JSON.stringify(o);
+  const out=[];let t=performance.now();
+  for(const k of Object.keys(o)){const v=o[k];
+    if(Array.isArray(v)&&v.length>1000&&typeof v.toJSON!=='function'){const parts=new Array(v.length);
+      for(let i=0;i<v.length;i++){const z=JSON.stringify(v[i]);parts[i]=z===undefined?'null':z;if((i&255)===255&&performance.now()-t>25){await yieldNow();t=performance.now()}}
+      out.push(JSON.stringify(k)+':['+parts.join(',')+']')}
+    else{const z=JSON.stringify(v);if(z!==undefined)out.push(JSON.stringify(k)+':'+z)}}
+  return '{'+out.join(',')+'}';
+}
 async function downloadJson(light,pass){
   if(!state)return;
-  const out={...structuredClone(state),schema:SCHEMA,appVersion:APP_VERSION};let missing=0;
-  if(light)for(const e of out.expenses)if(e.receipt)delete e.receipt.data;   // leggero: le foto restano solo come riferimento
-  for(const p of[...Object.values(out.payslips),...(light?[]:out.expenses.filter(e=>e.receipt).map(e=>e.receipt))]){
-    if(!p.data){const d=await idb.get(p.fid).catch(()=>null);if(d)p.data=d;else missing++}
-  }
-  state.meta.lastBackupAt=new Date().toISOString();out.meta.lastBackupAt=state.meta.lastBackupAt;
+  // R4: stessa funzione del backup automatico (prima qui mancavano i file dei Documenti: dopo il ripristino su un altro dispositivo erano spariti)
+  const prevAt=state.meta.lastBackupAt;state.meta.lastBackupAt=new Date().toISOString();
+  let text,missing;try{({text,missing}=await backupJsonText(light))}catch(err){state.meta.lastBackupAt=prevAt;throw err}
   persistLocal();
   const fname=`budget_data_${todayStr()}${light?'_leggero':''}${pass?'_protetto':''}.json`;
-  const text=JSON.stringify(out);
   download(fname,pass?await bkEncrypt(text,pass):text,'application/json');
   renderBackupBadge();renderBanner();
   // si dice dove cercare il file e a cosa serve (chi è poco pratico non lo sa)
@@ -1798,7 +1850,7 @@ async function bkKey(pass,salt,iter){
 }
 const BK_UNZIP_MAX=1.2e9;   // giudice 73: un file costruito apposta non può espandersi senza limite (un backup vero resta molto sotto)
 async function bkGz(u8,zip){
-  const rd=new Blob([u8]).stream().pipeThrough(zip?new CompressionStream('gzip'):new DecompressionStream('gzip')).getReader(),parts=[];let n=0;
+  const rd=u8Stream(u8).pipeThrough(zip?new CompressionStream('gzip'):new DecompressionStream('gzip')).getReader(),parts=[];let n=0;   // R5: a pezzi, senza blocchi lunghi
   for(;;){const{done,value}=await rd.read();if(done)break;n+=value.length;if(n>BK_UNZIP_MAX){try{await rd.cancel()}catch{}throw Object.assign(new Error('backup protetto troppo grande da aprire'),{bk:'fmt'})}parts.push(value)}
   const out=new Uint8Array(n);let o=0;for(const v of parts){out.set(v,o);o+=v.length}return out;
 }
@@ -2047,18 +2099,47 @@ const crc32=u=>{const T=CRC_T8,n=u.length;let c=0xFFFFFFFF,i=0;
   for(const e=n-7;i<e;i+=8){const a=c^(u[i]|u[i+1]<<8|u[i+2]<<16|u[i+3]<<24),b=u[i+4]|u[i+5]<<8|u[i+6]<<16|u[i+7]<<24;
     c=T[1792+(a&255)]^T[1536+(a>>>8&255)]^T[1280+(a>>>16&255)]^T[1024+(a>>>24)]^T[768+(b&255)]^T[512+(b>>>8&255)]^T[256+(b>>>16&255)]^T[b>>>24]}
   for(;i<n;i++)c=CRC_T[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+// R5: CRC a pezzi (stesso valore di crc32 sul tutto): ogni pezzo riparte dal valore del precedente
+function crc32More(u,prev){const T=CRC_T8,n=u.length;let c=(prev^0xFFFFFFFF)>>>0,i=0;
+  for(const e=n-7;i<e;i+=8){const a=c^(u[i]|u[i+1]<<8|u[i+2]<<16|u[i+3]<<24),b=u[i+4]|u[i+5]<<8|u[i+6]<<16|u[i+7]<<24;
+    c=T[1792+(a&255)]^T[1536+(a>>>8&255)]^T[1280+(a>>>16&255)]^T[1024+(a>>>24)]^T[768+(b&255)]^T[512+(b>>>8&255)]^T[256+(b>>>16&255)]^T[b>>>24]}
+  for(;i<n;i++)c=CRC_T[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+/* R5: un foglio lungo (Movimenti con decine di migliaia di righe) diventa byte a pezzi di ~512 K caratteri, con le pause:
+   prima testo→byte e CRC di tutto il foglio in un colpo (oltre 1 s di blocco sul telefono con 50.000 spese). Stessi byte:
+   i tagli non cadono mai in mezzo a una coppia surrogata (emoji). */
+async function encodeBig(text,enc,t){
+  const CH=1<<19;if(text.length<=CH){const u=enc.encode(text);return[u,crc32(u)]}
+  const L=[];let tot=0,c=0;
+  for(let p=0;p<text.length;){let q=Math.min(text.length,p+CH);const h=text.charCodeAt(q-1);if(q<text.length&&h>=0xD800&&h<=0xDBFF)q--;
+    const u=enc.encode(text.slice(p,q));L.push(u);tot+=u.length;c=crc32More(u,c);p=q;await xlBreath(t)}
+  const out=new Uint8Array(tot);let o=0;for(const u of L){out.set(u,o);o+=u.length}
+  return[out,c];
+}
 // B5-1: pausa di un attimo ogni ~40 ms di lavoro (esportazione Excel): il telefono resta reattivo e l'avviso «Preparo il file Excel…» si aggiorna
 const xlBreath=async t=>{if(Date.now()-t.at>40){await new Promise(r=>setTimeout(r,0));t.at=Date.now()}};
+/* R5: i byte da comprimere entrano a pezzi da 64 KB con una pausa ogni 4 pezzi. Prima: new Blob([u]).stream() copiava tutto
+   in un colpo e la compressione (che gira nel thread della pagina) andava avanti senza pause: con 50.000 spese l'Excel
+   bloccava il telefono più di 1 s di fila. Stessi byte compressi (lo stream di compressione non dipende da come arrivano i pezzi). */
+const yieldNow=()=>new Promise(r=>{const ch=new MessageChannel();ch.port1.onmessage=()=>r();ch.port2.postMessage(0)});
+function u8Stream(u){let o=0,k=0;return new ReadableStream({async pull(c){if(o>=u.length){c.close();return}if(++k%4===0)await yieldNow();c.enqueue(u.subarray(o,o+=65536))}},{highWaterMark:0})}
+const packStream=async(u,ts)=>new Uint8Array(await new Response(u8Stream(u).pipeThrough(ts)).arrayBuffer());
 async function deflate(u){
   if(typeof CompressionStream==='undefined')return null;
-  try{return new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())}catch{return null}
+  try{return await packStream(u,new CompressionStream('deflate-raw'))}catch{return null}
 }
 async function zip(files){
   const enc=new TextEncoder(), parts=[], central=[];let off=0;
   // compressione di tutte le parti insieme (il browser lavora in parallelo): molto più veloce che una alla volta
   const raws=[],crcs=[],t={at:Date.now()};
-  for(const[,text]of files){const u=enc.encode(text);raws.push(u);crcs.push(crc32(u));await xlBreath(t)}   // B5-1: a pezzi, non tutto in un colpo
-  const comps=await Promise.all(raws.map(deflate));
+  for(const[,text]of files){const[u,c]=await encodeBig(text,enc,t);raws.push(u);crcs.push(c);await xlBreath(t)}   // B5-1: a pezzi, non tutto in un colpo
+  /* R5: parti piccole a gruppi di 32 (in parallelo), quelle grandi da sole e a pezzi, con le pause di xlBreath.
+     Prima tutte insieme: oltre 2.600 compressioni nello stesso compito, fino a 2-4 s di blocco con 50.000 spese */
+  const comps=new Array(raws.length);let batch=[];
+  for(let i=0;i<raws.length;i++){
+    if(raws[i].length>262144)comps[i]=await deflate(raws[i]);
+    else{batch.push(deflate(raws[i]).then(z=>{comps[i]=z}));if(batch.length>=32){await Promise.all(batch);batch=[]}}
+    await xlBreath(t)}
+  await Promise.all(batch);
   for(let fi=0;fi<files.length;fi++){
     const name=files[fi][0], nm=enc.encode(name), raw=raws[fi], crc=crcs[fi], comp=comps[fi], data=comp||raw, method=comp?8:0;
     const h=new DataView(new ArrayBuffer(30));
@@ -2089,7 +2170,7 @@ async function buildXlsx(sheets,userNames=[]){
   const sheetXml=[], act=Math.max(0,sheets.findIndex(s=>s.first)), brk={at:Date.now()};
   for(let i=0;i<sheets.length;i++){const sh=sheets[i];   // B5-1: ciclo (non forEach) per poter fare una pausa tra un foglio e l'altro
     const rels=[], q=XL.q(sh.name);
-    let rowsXml='',maxC=0,maxR=0;
+    let rowsXml='',maxC=0,maxR=0;const rowsBuf=[];   // R5: pezzi da 512 righe uniti alla fine (un testo fatto di 50.000 «+=» costava un blocco lungo quando lo si leggeva)
     const nR=Math.max(sh.rows.length,sh.rowH.length);
     for(let r=0;r<nR;r++){
       const row=sh.rows[r]||[];
@@ -2109,8 +2190,9 @@ async function buildXlsx(sheets,userNames=[]){
       });
       const h=sh.rowH[r];
       if(cells||h)rowsXml+=`<row r="${r+1}"${h?` ht="${h}" customHeight="1"`:''}>${cells}</row>`;
-      if((r&511)===511)await xlBreath(brk);   // B5-1: anche dentro i fogli lunghi (Movimenti)
+      if((r&511)===511){rowsBuf.push(rowsXml);rowsXml='';await xlBreath(brk)}   // B5-1: anche dentro i fogli lunghi (Movimenti)
     }
+    if(rowsBuf.length){rowsBuf.push(rowsXml);rowsXml=rowsBuf.join('')}
     // colonne raggruppate (struttura): pulsante «+/−» sopra le colonne; chiuse = nascoste finché non le apri
     const G=sh.group, inG=c=>G&&c>=G.from&&c<=G.to;
     if(G&&!sh.colW[G.to+1])sh.colW[G.to+1]=sh.colW[G.to]||9;
@@ -2215,12 +2297,19 @@ async function xlBook(onProgress){
   const years=[...yearsSet].sort((a,b)=>a-b), Y=years.includes(year)?year:years[years.length-1];
   const accName=id=>accOf(id)?.name||'';
   const moves=[...state.expenses.map(e=>({...e,t:'Spesa'})),...state.incomes.map(e=>({...e,category:'Entrata',t:'Entrata'}))].sort((a,b)=>a.date.localeCompare(b.date)||a.t.localeCompare(b.t));
+  const XB={at:Date.now()};   // R5: pause tra un foglio e l'altro (prima tutto fino ai fogli dei mesi in un solo blocco: >1 s sul telefono con 50.000 spese)
   const LV=moves.length+5001;                                   // righe coperte da controlli e menu a tendina di Movimenti
   // riferimenti a colonne intere: le formule vedono anche le righe che aggiungi in fondo, in qualsiasi programma
   const MVc=c=>`Movimenti!$${c}:$${c}`, STc=c=>`Stipendi!$${c}:$${c}`;
   const inMonth=(y2,m2)=>`${MVc('A')},">="&DATE(${y2},${m2},1),${MVc('A')},"<"&DATE(${y2},${m2}+1,1)`;
   const inYear=y2=>`${MVc('A')},">="&DATE(${y2},1,1),${MVc('A')},"<"&DATE(${y2}+1,1,1)`;
   const SP=`${MVc('D')},"Spesa"`, EN=`${MVc('D')},"Entrata"`, sumMv=(...c)=>`SUMIFS(${MVc('H')},${c.join(',')})`;
+  // R4: un nome scritto da te usato come criterio (SUMIFS/COUNTIF/MATCH) con «=», «<», «>» all'inizio o «*», «?», «~» veniva letto come operatore
+  // o carattere jolly («Casa*» sommava anche «Casa e bollette», «=Varie» non trovava niente). Solo se un nome così esiste le formule lo neutralizzano:
+  // negli altri casi il file resta identico a prima.
+  const nameRisk=[...state.cats,...state.groups.map(g=>g.name),...state.accounts.map(a=>a.name),...state.goals.map(g=>g.name),...state.debts.map(d=>d.person)].some(n=>/^[=<>]|[*?~]/.test(String(n||'')));
+  const wEsc=r=>`SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(${r},"~","~~"),"*","~*"),"?","~?")`;
+  const cr=r=>nameRisk?`"="&${wEsc(r)}`:r, mr=r=>nameRisk?wEsc(r):r;   // cr: criterio di SUMIFS/COUNTIF · mr: valore cercato da MATCH(…;0)
   // somme dell'app (valori salvati) calcolate una volta sola
   const eM=new Map(),nM=new Map(),iM=new Map(),cM=new Map();
   for(const e of state.expenses){const k=keyOf(e.date);eM.set(k,(eM.get(k)||0)+e.amount);nM.set(k,(nM.get(k)||0)+1);
@@ -2296,6 +2385,7 @@ async function xlBook(onProgress){
   const gRange=c=>`Budget!$${c}$${gFirst}:$${c}$${Math.max(gFirst,gLast)}`;
   const isSub=c=>grp&&state.budgets[c]>0&&isSubLimit(c);
 
+  await xlBreath(XB);
   // ---------- 2. Categorie (interattivo, segue l'anno del Riepilogo) ----------
   const C=add('Categorie',XP.teal);
   const used=new Set([...state.expenses.map(e=>e.category),...Object.keys(state.budgets)]);
@@ -2307,12 +2397,12 @@ async function xlBook(onProgress){
   ['Categoria',...MS,'Totale anno','Media mensile','Budget mensile','% budget','Tipo',...(grp?['Gruppo']:[])].forEach((h,c)=>C.set(c,3,h,XS.head));
   const activeMonths=Math.max(1,spMonths.length);
   const catTotals=[],monthByCat=[];
-  const budOf=c=>`IF(SUMIFS(Budget!$B$${bFirst}:$B$${bLast},Budget!$A$${bFirst}:$A$${bLast},$A$R)>0,SUMIFS(Budget!$B$${bFirst}:$B$${bLast},Budget!$A$${bFirst}:$A$${bLast},$A$R),"")`;
-  const lk=(col,rr)=>`INDEX(Budget!$${col}$${bFirst}:$${col}$${bLast},MATCH($A${rr},Budget!$A$${bFirst}:$A$${bLast},0))`;
+  const budOf=c=>`IF(SUMIFS(Budget!$B$${bFirst}:$B$${bLast},Budget!$A$${bFirst}:$A$${bLast},${cr('$A$R')})>0,SUMIFS(Budget!$B$${bFirst}:$B$${bLast},Budget!$A$${bFirst}:$A$${bLast},${cr('$A$R')}),"")`;
+  const lk=(col,rr)=>`INDEX(Budget!$${col}$${bFirst}:$${col}$${bLast},MATCH(${mr('$A'+rr)},Budget!$A$${bFirst}:$A$${bLast},0))`;
   const catRow=(name,r,vals,isOther)=>{
     const rr=r+1;C.set(0,r,name,isOther?XS.muted:XS.text);
     for(let M=1;M<=12;M++){const L2=XL.col(M);
-      C.set(M,r,vals[M-1],XS.moneyZ,isOther?`ROUND(Riepilogo!$F$${M+4}${r>=5?`-SUM(${L2}5:${L2}${r})`:''},2)`:sumMv(SP,`${MVc('E')},$A${rr}`,inMonth('$B$2',M)))}
+      C.set(M,r,vals[M-1],XS.moneyZ,isOther?`ROUND(Riepilogo!$F$${M+4}${r>=5?`-SUM(${L2}5:${L2}${r})`:''},2)`:sumMv(SP,`${MVc('E')},${cr('$A'+rr)}`,inMonth('$B$2',M)))}
     const t=sum(vals);C.set(13,r,t,XS.moneyZ,`SUM(B${rr}:M${rr})`);
     C.set(14,r,t/activeMonths,XS.moneyZ,`IFERROR(N${rr}/COUNTIF(Riepilogo!$F$5:$F$16,">0"),0)`);
     if(isOther){C.set(15,r,'',0);C.set(16,r,'',XS.pct);if(grp)C.set(18,r,'Altre categorie',XS.muted);return t}
@@ -2351,6 +2441,7 @@ async function xlBook(onProgress){
       cats.map((cat,i)=>({name:cat,ref:`Categorie!$B$${5+i}:$M$${5+i}`,cache:monthByCat[i],color:colors[i]})),{stacked:true})});
   }
 
+  await xlBreath(XB);
   // ---------- 2b. Anni ----------
   const AN=add('Anni',XP.indigo,sheets.indexOf(R)+1);
   [8,15,15,15,15,15,12,12,17].forEach((w,c)=>AN.width(c,w));
@@ -2388,6 +2479,7 @@ async function xlBook(onProgress){
       {name:'Risparmio',ref:`Anni!$F$5:$F$${4+years.length}`,cache:ac.G,color:XP.indigo}],{labels:years.length<=6})});
   }
 
+  await xlBreath(XB);
   // ---------- 2c. Budget ----------
   const BU=add('Budget',XP.amber);
   const msD=new Date(+bK.slice(0,4),+bK.slice(5)-1,1), last12=[...Array(12)].map((_,i)=>isoDate(new Date(msD.getFullYear(),msD.getMonth()-12+i,1)).slice(0,7));  // 12 mesi completi prima del mese scelto
@@ -2400,7 +2492,7 @@ async function xlBook(onProgress){
   ['Categoria','Budget mensile','Speso nel mese','% usato','Media ultimi 12 mesi','Mesi oltre budget','Tipo','Gruppo'].forEach((h,c)=>BU.set(c,3,h,XS.head));
   last12.forEach((k,j)=>BU.set(9+j,3,XL.serial(k+'-01'),XS.headYm,`EDATE(${MS0},${j-12})`));
   BU.set(9,2,'Speso negli ultimi 12 mesi (dettaglio usato per media e mesi oltre budget)',XS.muted);
-  const spentBud=(L2,rr)=>`IF($A${rr}="","",SUMIFS(${MVc('H')},${MVc('E')},$A${rr},${SP},${MVc('A')},">="&${L2},${MVc('A')},"<"&EDATE(${L2},1)))`;
+  const spentBud=(L2,rr)=>`IF($A${rr}="","",SUMIFS(${MVc('H')},${MVc('E')},${cr('$A'+rr)},${SP},${MVc('A')},">="&${L2},${MVc('A')},"<"&EDATE(${L2},1)))`;
   let curT=0,avgT=0,curB=0;const curBy=new Map();
   for(let i=0;i<bcats.length+BSP;i++){
     const r=4+i, rr=r+1, c=bcats[i]||'', b=c?state.budgets[c]||0:0, sub=c&&isSub(c);
@@ -2412,7 +2504,7 @@ async function xlBook(onProgress){
     BU.set(4,r,avg,XS.moneyZ,`IF($A${rr}="","",SUM(J${rr}:U${rr})/12)`);
     BU.set(5,r,c&&b?per.filter(v=>v>b).length:'',XS.int,`IF(AND($A${rr}<>"",N($B${rr})>0),COUNTIF(J${rr}:U${rr},">"&$B${rr}),"")`);
     if(grp){BU.set(6,r,sub?`Sotto-limite dentro «${grpOf(c).name}» (non si somma)`:'',XS.muted,
-      `IF(AND(N($B${rr})>0,$H${rr}<>""),IF(SUMIFS(${gRange('B')},${gRange('A')},$H${rr})>0,"Sotto-limite dentro «"&$H${rr}&"» (non si somma)",""),"")`);
+      `IF(AND(N($B${rr})>0,$H${rr}<>""),IF(SUMIFS(${gRange('B')},${gRange('A')},${cr('$H'+rr)})>0,"Sotto-limite dentro «"&$H${rr}&"» (non si somma)",""),"")`);
       BU.set(7,r,c?grpOf(c)?.name||'':'',XS.inNum)}
     per.forEach((v,j)=>BU.set(9+j,r,v,XS.money,spentBud(`${XL.col(9+j)}$4`,rr)));
   }
@@ -2434,10 +2526,10 @@ async function xlBook(onProgress){
       const cur=sum(cs.map(c=>curBy.get(c)?.cur||0)),per=last12.map((_,j)=>sum(cs.map(c=>curBy.get(c)?.per[j]||0)));
       if(g.budget>0){gBt+=g.budget;gCt+=cur}
       BU.set(0,r,g.name,XS.text);BU.set(1,r,g.budget>0?g.budget:'',XS.inMoney);
-      BU.set(2,r,cur,XS.moneyZ,`SUMIFS(${BR('C')},${BR('H')},$A${rr})`).set(3,r,g.budget>0?cur/g.budget:'',XS.pct,`IF(N($B${rr})>0,C${rr}/$B${rr},"")`)
-        .set(4,r,sum(cs.map(c=>curBy.get(c)?.avg||0)),XS.moneyZ,`SUMIFS(${BR('E')},${BR('H')},$A${rr})`)
+      BU.set(2,r,cur,XS.moneyZ,`SUMIFS(${BR('C')},${BR('H')},${cr('$A'+rr)})`).set(3,r,g.budget>0?cur/g.budget:'',XS.pct,`IF(N($B${rr})>0,C${rr}/$B${rr},"")`)
+        .set(4,r,sum(cs.map(c=>curBy.get(c)?.avg||0)),XS.moneyZ,`SUMIFS(${BR('E')},${BR('H')},${cr('$A'+rr)})`)
         .set(5,r,g.budget>0?per.filter(v=>v>g.budget+.005).length:'',XS.int,`IF(N($B${rr})>0,COUNTIF(J${rr}:U${rr},">"&($B${rr}+0.005)),"")`).set(6,r,cs.join(', '),XS.muted);
-      per.forEach((v,j)=>{const L2=XL.col(9+j);BU.set(9+j,r,v,XS.money,`SUMIFS(${L2}$${bFirst}:${L2}$${bLast},$H$${bFirst}:$H$${bLast},$A${rr})`)});
+      per.forEach((v,j)=>{const L2=XL.col(9+j);BU.set(9+j,r,v,XS.money,`SUMIFS(${L2}$${bFirst}:${L2}$${bLast},$H$${bFirst}:$H$${bLast},${cr('$A'+rr)})`)});
     });
     const ft=gLast, tB=bTot+gBt, tC=curB+gCt, GR=c=>`${c}${gFirst}:${c}${gLast}`;
     BU.set(0,ft,'Totale complessivo dei budget',XS.labelT).set(1,ft,tB,XS.moneyT,`B${bt+1}+SUM(${GR('B')})`)
@@ -2455,17 +2547,19 @@ async function xlBook(onProgress){
   BU.group={from:9,to:20,closed:true};   // dettaglio dei 12 mesi raggruppato e chiuso: il foglio si apre pulito (A-H)
   BU.freeze={r:4};BU.height(3,30);BU.print.titles='$4:$4';BU.print.area=`$A$1:$H$${(grp?gLast+2:bLast+1)}`;   // il dettaglio dei 12 mesi (J:U) resta nel foglio ma non si stampa
 
+  await xlBreath(XB);
   // ---------- 3. Movimenti (la fonte di quasi tutto: tabella filtrabile) ----------
   const MV=add('Movimenti','2E9E6A');
   const mh=['Data','Anno','Mese','Tipo','Categoria','Nota','Ricorrente','Importo','Foto scontrino','Etichetta','Conto','Diviso con'];
   [12,7,7,10,26,34,11,13,14,18,16,14,3,30,46].forEach((w,c)=>MV.width(c,w));
   mh.forEach((h,c)=>MV.set(c,0,h,XS.head));
-  moves.forEach((e,i)=>{
+  for(let i=0;i<moves.length;i++){const e=moves[i];
+    if((i&1023)===1023)await xlBreath(XB);
     const r=i+1, rr=r+1, [yy,mm]=e.date.split('-').map(Number);
     MV.set(0,r,XL.serial(e.date),XS.date).set(1,r,yy,XS.int,`YEAR(A${rr})`).set(2,r,mm,XS.int,`MONTH(A${rr})`)
       .set(3,r,e.t).set(4,r,e.category).set(5,r,e.note).set(6,r,e.rec?'Sì':'').set(7,r,e.amount,e.t==='Entrata'?XS.moneyG:XS.money).set(8,r,e.receipt?'Sì':'')
       .set(9,r,e.tag||'').set(10,r,accName(e.acc)).set(11,r,e.split?.person||'');
-  });
+  }
   MV.tables.push({name:'TabMovimenti',ref:`A1:L${Math.max(2,moves.length+1)}`,columns:mh});
   MV.freeze={r:1};MV.height(0,22);MV.print.titles='$1:$1';MV.active='A2';MV.print.area=`$A$1:$L$${Math.max(2,moves.length+1)}`;
   MV.cfRule(`A2:L${LV}`,XCF.zebraIf('$A2'));   // righe alternate, anche nelle righe aggiunte dopo
@@ -2482,6 +2576,7 @@ async function xlBook(onProgress){
   dvList(MV,`E2:E${LV}`,'ElencoCategorie',{warn:true});
   dvNum(MV,`H2:H${LV}`,'decimal',-1e9,1e9,'L’importo deve essere un numero.');
 
+  await xlBreath(XB);
   // ---------- 3b. Ricorrenti ----------
   const RC=add('Ricorrenti',XP.violet);
   const rh=['Descrizione','Categoria','Importo','Giorno','Dal mese','Fino al mese','Stato','Costo annuo'];
@@ -2505,6 +2600,7 @@ async function xlBook(onProgress){
   dvNum(RC,`D2:D${recs.length+RSP+200}`,'whole',1,31,'Il giorno va da 1 a 31.');
   dvNum(RC,`E2:F${recs.length+RSP+200}`,'date',DMIN,DMAX,'Scrivi una data, per esempio 01/03/2026.');
 
+  await xlBreath(XB);
   // ---------- 3b2. Gruppi (segue l'anno del Riepilogo; legge da Categorie) ----------
   if(grp){
     const MC=add('Gruppi',XP.teal);
@@ -2518,9 +2614,9 @@ async function xlBook(onProgress){
       let t=0;for(let M=1;M<=12;M++){const L2=XL.col(M);
         // le spese in categorie fuori elenco finiscono in «Altre categorie», come in Categorie
         const v=sum(cats.filter(c=>set.has(c)).map(c=>cv(c,`${Y}-${pad(M)}`)))+(g.other?C.rows[oR][M].v:0);t+=v;
-        MC.set(1+M,r,v,XS.moneyZ,`SUMIFS(Categorie!${L2}$5:${L2}$${oR+1},Categorie!$S$5:$S$${oR+1},$A${rr})`)}
+        MC.set(1+M,r,v,XS.moneyZ,`SUMIFS(Categorie!${L2}$5:${L2}$${oR+1},Categorie!$S$5:$S$${oR+1},${cr('$A'+rr)})`)}
       MC.set(14,r,t,XS.moneyT,`SUM(C${rr}:N${rr})`);
-      if(!g.other)MC.set(15,r,g.b||'',XS.money,`IFERROR(IF(INDEX(${gRange('B')},MATCH($A${rr},${gRange('A')},0))>0,INDEX(${gRange('B')},MATCH($A${rr},${gRange('A')},0)),""),"")`)});
+      if(!g.other)MC.set(15,r,g.b||'',XS.money,`IFERROR(IF(INDEX(${gRange('B')},MATCH(${mr('$A'+rr)},${gRange('A')},0))>0,INDEX(${gRange('B')},MATCH(${mr('$A'+rr)},${gRange('A')},0)),""),"")`)});
     const gt=4+rowsG.length;MC.set(0,gt,'Totale',XS.labelT).set(1,gt,'',XS.labelT);
     for(let c=2;c<=14;c++){const L2=XL.col(c);MC.set(c,gt,sum(MC.rows.slice(4,gt).map(r=>r[c].v)),XS.moneyT,`SUM(${L2}5:${L2}${gt})`)}
     MC.set(15,gt,'',XS.labelT);
@@ -2531,6 +2627,7 @@ async function xlBook(onProgress){
       rowsG.map((g,i)=>({name:g.name,ref:`Gruppi!$C$${5+i}:$N$${5+i}`,cache:MC.rows[4+i].slice(2,14).map(x=>x.v),color:gcol[i]})),{stacked:true})});
   }
 
+  await xlBreath(XB);
   // ---------- 3c. Obiettivi + versamenti ----------
   if(state.goals.length){
     const OB=add('Obiettivi','2E9E6A');
@@ -2540,7 +2637,7 @@ async function xlBook(onProgress){
     const OSP=3;
     for(let i=0;i<state.goals.length+OSP;i++){const g=state.goals[i],r=i+2,sv=g?goalSaved(g.id):'';
       if(g)OB.set(0,i+1,g.name).set(1,i+1,g.target,XS.money).set(5,i+1,g.deadline?XL.serial(g.deadline+'-01'):'—',g.deadline?XS.ym:0);
-      OB.set(2,i+1,sv,XS.money,`IF(A${r}="","",SUMIFS('Versamenti obiettivi'!$C:$C,'Versamenti obiettivi'!$B:$B,$A${r}))`)
+      OB.set(2,i+1,sv,XS.money,`IF(A${r}="","",SUMIFS('Versamenti obiettivi'!$C:$C,'Versamenti obiettivi'!$B:$B,${cr('$A'+r)}))`)
         .set(3,i+1,g?Math.max(0,g.target-sv):'',XS.money,`IF(A${r}="","",MAX(0,B${r}-C${r}))`).set(4,i+1,g?(g.target?sv/g.target:0):'',XS.pct,`IF(A${r}="","",IF(N(B${r})=0,0,C${r}/B${r}))`)}
     OB.tables.push({name:'TabObiettivi',ref:`A1:F${state.goals.length+OSP+1}`,columns:oh});
     OB.freeze={r:1};OB.height(0,22);OB.print.titles='$1:$1';OB.cfRule(`E2:E${state.goals.length+OSP+1}`,XCF.bar(XP.teal,'<cfvo type="num" val="0"/><cfvo type="num" val="1"/>'));
@@ -2554,6 +2651,7 @@ async function xlBook(onProgress){
     dvNum(VO,`A2:A${gm.length+500}`,'date',DMIN,DMAX,'Scrivi una data valida.');dvList(VO,`B2:B${gm.length+500}`,'ElencoObiettivi');
   }
 
+  await xlBreath(XB);
   // ---------- 4. Stipendi ----------
   const ST=add('Stipendi',XP.violet);
   const sh2=['Anno','Mese','Nome mese','Stipendio'];
@@ -2578,6 +2676,7 @@ async function xlBook(onProgress){
   CE.tables.push({name:'TabCedolini',ref:`A1:E${Math.max(2,pays.length+1)}`,columns:ch});
   CE.set(6,0,'I PDF dei cedolini sono nell\u2019app (Analisi → Anno) e nel backup completo.',XS.muted);
 
+  await xlBreath(XB);
   // ---------- 4c. Conti, spostamenti, chi deve a chi ----------
   const DIR={they:'Mi deve',me:'Devo'};
   let contiTot=null;   // cella con il totale sui conti (per Indice e Prossimi 30 giorni)
@@ -2595,12 +2694,12 @@ async function xlBook(onProgress){
         bal=today<a.since?0:a.initial+inc-exp+tin-tout+dbt;
         CO.set(0,r,a.name).set(1,r,a.icon||'').set(2,r,a.initial,XS.money).set(3,r,XL.serial(a.since),XS.date)}
       const g=f=>`IF($A${rr}="","",${f})`;
-      CO.set(4,r,inc,XS.money,g(`SUMIFS(${MVc('H')},${MVc('K')},$A${rr},${EN},${upTo(MVc('A'),rr)})`));
-      CO.set(5,r,exp,XS.money,g(`SUMIFS(${MVc('H')},${MVc('K')},$A${rr},${SP},${upTo(MVc('A'),rr)})`));
-      CO.set(6,r,tin,XS.money,g(`SUMIFS(${SPc('D')},${SPc('C')},$A${rr},${upTo(SPc('A'),rr)})`));
-      CO.set(7,r,tout,XS.money,g(`SUMIFS(${SPc('D')},${SPc('B')},$A${rr},${upTo(SPc('A'),rr)})`));
-      CO.set(8,r,dbt,XS.money,g(`SUMIFS(${DBc('D')},${DBc('F')},$A${rr},${DBc('C')},"Devo",${upTo(DBc('A'),rr)})-SUMIFS(${DBc('D')},${DBc('F')},$A${rr},${DBc('C')},"Mi deve",${upTo(DBc('A'),rr)})`
-        +`-SUMIFS(${DBc('D')},${DBc('H')},$A${rr},${DBc('C')},"Devo",${upTo(DBc('G'),rr)})+SUMIFS(${DBc('D')},${DBc('H')},$A${rr},${DBc('C')},"Mi deve",${upTo(DBc('G'),rr)})`));
+      CO.set(4,r,inc,XS.money,g(`SUMIFS(${MVc('H')},${MVc('K')},${cr('$A'+rr)},${EN},${upTo(MVc('A'),rr)})`));
+      CO.set(5,r,exp,XS.money,g(`SUMIFS(${MVc('H')},${MVc('K')},${cr('$A'+rr)},${SP},${upTo(MVc('A'),rr)})`));
+      CO.set(6,r,tin,XS.money,g(`SUMIFS(${SPc('D')},${SPc('C')},${cr('$A'+rr)},${upTo(SPc('A'),rr)})`));
+      CO.set(7,r,tout,XS.money,g(`SUMIFS(${SPc('D')},${SPc('B')},${cr('$A'+rr)},${upTo(SPc('A'),rr)})`));
+      CO.set(8,r,dbt,XS.money,g(`SUMIFS(${DBc('D')},${DBc('F')},${cr('$A'+rr)},${DBc('C')},"Devo",${upTo(DBc('A'),rr)})-SUMIFS(${DBc('D')},${DBc('F')},${cr('$A'+rr)},${DBc('C')},"Mi deve",${upTo(DBc('A'),rr)})`
+        +`-SUMIFS(${DBc('D')},${DBc('H')},${cr('$A'+rr)},${DBc('C')},"Devo",${upTo(DBc('G'),rr)})+SUMIFS(${DBc('D')},${DBc('H')},${cr('$A'+rr)},${DBc('C')},"Mi deve",${upTo(DBc('G'),rr)})`));
       CO.set(9,r,bal,a?XS.moneyT:XS.money,g(`IF(TODAY()<$D${rr},0,N(C${rr})+E${rr}-F${rr}+G${rr}-H${rr}+I${rr})`));   // righe libere senza bordo del totale: niente righe blu vuote
     });
     const cEnd=accs.length+CSP+1;
@@ -2637,7 +2736,7 @@ async function xlBook(onProgress){
     people.concat(Array(PSP).fill('')).forEach((p,i)=>{const r=i+1,rr=r+1,op=ds.filter(d=>!d.settled&&d.person.toLowerCase()===p.toLowerCase());
       const they=p?sum(op.filter(d=>d.dir==='they').map(d=>d.amount)):'',me=p?sum(op.filter(d=>d.dir==='me').map(d=>d.amount)):'';
       if(p)DB.set(10,r,p);
-      DB.set(11,r,they,XS.money,`IF($K${rr}="","",SUMIFS($D:$D,$B:$B,$K${rr},$C:$C,"Mi deve",$G:$G,""))`).set(12,r,me,XS.money,`IF($K${rr}="","",SUMIFS($D:$D,$B:$B,$K${rr},$C:$C,"Devo",$G:$G,""))`)
+      DB.set(11,r,they,XS.money,`IF($K${rr}="","",SUMIFS($D:$D,$B:$B,${cr('$K'+rr)},$C:$C,"Mi deve",$G:$G,""))`).set(12,r,me,XS.money,`IF($K${rr}="","",SUMIFS($D:$D,$B:$B,${cr('$K'+rr)},$C:$C,"Devo",$G:$G,""))`)
         .set(13,r,p?they-me:'',p?XS.moneyT:XS.money,`IF($K${rr}="","",L${rr}-M${rr})`)});
     const pe=people.length+PSP+1;
     DB.set(10,pe,'Totale',XS.labelT);['L','M','N'].forEach((L2,i)=>DB.set(11+i,pe,sum(DB.rows.slice(1,pe).map(r=>r?.[11+i]?.v)),XS.moneyT,`SUM(${L2}2:${L2}${pe})`));
@@ -2648,6 +2747,7 @@ async function xlBook(onProgress){
     if(hasAcc)dvList(DB,`F2:F${ds.length+500} H2:H${ds.length+500}`,'ElencoConti',{warn:true});
   }
 
+  await xlBreath(XB);
   // ---------- 4d. Mutui e prestiti: riepilogo + un piano rata per rata calcolato con formule dai parametri ----------
   const loanTot={res:0,cells:[]};
   if(state.loans.length){
@@ -2719,6 +2819,7 @@ async function xlBook(onProgress){
     LS.freeze={r:4};
   }
 
+  await xlBreath(XB);
   // ---------- 4e. Prossimi 30 giorni (fotografia del giorno dell'esportazione) ----------
   let N30=null;try{N30=next30(30)}catch(err){logError(err,'excel prossimi 30')}
   if(N30){
@@ -2745,6 +2846,7 @@ async function xlBook(onProgress){
     P3.freeze={r:4};
   }
 
+  await xlBreath(XB);
   // ---------- 5. Un foglio per ogni mese: totali e categorie da Movimenti, elenco letto da Movimenti ----------
   const monthKeys=[...new Set([...moves.map(e=>keyOf(e.date)),...Object.keys(state.salary)])].sort().reverse();
   const firstRow=new Map();moves.forEach((e,i)=>{const k=keyOf(e.date);if(!firstRow.has(k))firstRow.set(k,i+2)});
@@ -2790,17 +2892,17 @@ async function xlBook(onProgress){
     const cm=Object.create(null);list.filter(e=>e.t==='Spesa').forEach(e=>cm[e.category]=(cm[e.category]||0)+e.amount);
     const ce=Object.entries(cm).sort((a,b)=>b[1]-a[1]);
     ['Categoria','Speso','% del mese','Budget','Stato','Tipo'].forEach((h,c)=>S.set(7+c,9,h,XS.head));
-    const bS=`SUMIFS(Budget!$B$${bFirst}:$B$${bLast},Budget!$A$${bFirst}:$A$${bLast},H$R)`;
+    const bS=`SUMIFS(Budget!$B$${bFirst}:$B$${bLast},Budget!$A$${bFirst}:$A$${bLast},${cr('H$R')})`;
     ce.forEach(([cat,v],i)=>{
       const r=10+i, rr=r+1, b=state.budgets[cat];
-      S.set(7,r,cat).set(8,r,v,XS.money,sumMv(SP,`${MVc('E')},H${rr}`,inMonth(yy,mm)))
+      S.set(7,r,cat).set(8,r,v,XS.money,sumMv(SP,`${MVc('E')},${cr('H'+rr)}`,inMonth(yy,mm)))
        .set(9,r,sp>0?v/sp:'',XS.pct,`IF($B$5>0,I${rr}/$B$5,"")`);
       S.set(10,r,b||'',XS.money,`IF(${bS.replace('$R',rr)}>0,${bS.replace('$R',rr)},"")`);
       S.set(11,r,b?(v>b?'Superato':v>=.8*b?'Attenzione':'OK'):'',0,`IF(N(K${rr})=0,"",IF(I${rr}>K${rr},"Superato",IF(I${rr}>=0.8*K${rr},"Attenzione","OK")))`);
-      S.set(12,r,isSub(cat)?'sotto-limite':'',XS.muted,`IFERROR(IF(LEFT(INDEX(Budget!$G$${bFirst}:$G$${bLast},MATCH(H${rr},Budget!$A$${bFirst}:$A$${bLast},0)),5)="Sotto","sotto-limite",""),"")`);
+      S.set(12,r,isSub(cat)?'sotto-limite':'',XS.muted,`IFERROR(IF(LEFT(INDEX(Budget!$G$${bFirst}:$G$${bLast},MATCH(${mr('H'+rr)},Budget!$A$${bFirst}:$A$${bLast},0)),5)="Sotto","sotto-limite",""),"")`);
     });
-    const oc=10+ce.length;
-    S.set(7,oc,'Altre categorie',XS.muted).set(8,oc,0,XS.moneyZ,`ROUND($B$5-SUM(I11:I${oc}),2)`).set(9,oc,undefined,XS.pct,`IF(I${oc+1}*$B$5,I${oc+1}/$B$5,"")`);   // a zero: niente «0,0%»
+    const oc=10+ce.length;   // R4: mese senza spese (solo stipendio o entrate): niente SUM(I11:I10) dentro I11, era un riferimento circolare
+    S.set(7,oc,'Altre categorie',XS.muted).set(8,oc,0,XS.moneyZ,ce.length?`ROUND($B$5-SUM(I11:I${oc}),2)`:'ROUND($B$5,2)').set(9,oc,undefined,XS.pct,`IF(I${oc+1}*$B$5,I${oc+1}/$B$5,"")`);   // a zero: niente «0,0%»
     if(ce.length){
       S.cfRule(`L11:L${oc}`,XCF.text('Superato',1));S.cfRule(`L11:L${oc}`,XCF.text('Attenzione',4));S.cfRule(`L11:L${oc}`,XCF.text('OK',3));
       S.cfRule(`J11:J${oc}`,XCF.bar(XP.coral));
@@ -3001,7 +3103,7 @@ const syncSt={busy:false,again:false,error:'',timer:0,lastAuto:0};
 
 // --- Cifratura ---
 const b64=buf=>{const u=buf instanceof Uint8Array?buf:new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode(...u.subarray(i,i+0x8000));return btoa(s)};
-const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const unb64=s=>{const t=atob(s),n=t.length,u=new Uint8Array(n);for(let i=0;i<n;i++)u[i]=t.charCodeAt(i);return u};   // R5: stessi byte, ~4 volte più veloce di Uint8Array.from (6 MB di dati cifrati a ogni sincronizzazione)
 const keyCache=new Map();
 async function deriveKey(pass,salt){
   const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveBits']);
@@ -3012,22 +3114,34 @@ async function aesKey(k){
   return keyCache.get(k);
 }
 const canGzip=typeof CompressionStream!=='undefined'&&typeof DecompressionStream!=='undefined';
-const gzip=async(u,mode)=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(mode==='c'?new CompressionStream('gzip'):new DecompressionStream('gzip'))).arrayBuffer());
+const gzip=(u,mode)=>packStream(u,mode==='c'?new CompressionStream('gzip'):new DecompressionStream('gzip'));   // R5: a pezzi, senza blocchi lunghi
 // BF2 = compresso con gzip e poi cifrato (circa 9 volte più leggero); BF1 = solo cifrato (versioni precedenti)
-async function encrypt(text,k=sync.key){
-  let data=new TextEncoder().encode(text), tag='BF1:';
-  if(canGzip){try{data=await gzip(data,'c');tag='BF2:'}catch{}}
+/* R1 · BF3 = come BF2, ma il nome del file nel Gist (budget.enc, token.enc, img_…, pdf_…) è legato al contenuto (dati aggiuntivi
+   autenticati di AES-GCM): chi ha il token non può scambiare tra loro due allegati cifrati. Per ora BF3 si LEGGE soltanto
+   (fase 1): le versioni precedenti non lo capirebbero, quindi si continua a scrivere BF2. Una versione futura potrà scrivere
+   BF3 quando tutti i dispositivi avranno questa versione (opts.v3 serve solo alle prove). */
+const bf3Aad=name=>new TextEncoder().encode('BudgetFlow-v3|'+String(name||''));
+/* R5: testo lungo → byte compressi a pezzi (TextEncoderStream + gzip), senza il passaggio in un colpo di tutto il testo
+   (6 MB con 50.000 spese: ~0,2 s di blocco sul telefono). Stessi byte: lo stream gestisce le emoji tagliate tra due pezzi */
+const gzipText=async t=>{let o=0,k=0;const CH=1<<18;
+  const rs=new ReadableStream({async pull(c){if(o>=t.length){c.close();return}if(++k%2===0)await yieldNow();c.enqueue(t.slice(o,o+=CH))}},{highWaterMark:0});
+  return new Uint8Array(await new Response(rs.pipeThrough(new TextEncoderStream()).pipeThrough(new CompressionStream('gzip'))).arrayBuffer())};
+async function encrypt(text,k=sync.key,opts){
+  let data=null, tag='BF1:';
+  if(canGzip&&typeof TextEncoderStream!=='undefined'&&text.length>1<<19){try{data=await gzipText(text);tag='BF2:'}catch{data=null}}
+  if(!data){data=new TextEncoder().encode(text);tag='BF1:';if(canGzip){try{data=await gzip(data,'c');tag='BF2:'}catch{}}}
+  const v3=!!opts?.v3&&tag==='BF2:';if(v3)tag='BF3:';
   const iv=crypto.getRandomValues(new Uint8Array(12));
-  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await aesKey(k),data));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,...(v3?{additionalData:bf3Aad(opts.name)}:{})},await aesKey(k),data));
   const out=new Uint8Array(12+ct.length);out.set(iv);out.set(ct,12);
   return tag+b64(out);
 }
-async function decrypt(s,k=sync.key){
+async function decrypt(s,k=sync.key,name){
   const tag=String(s||'').slice(0,4);
-  if(tag!=='BF1:'&&tag!=='BF2:')throw new Error('Formato non riconosciuto');
+  if(tag!=='BF1:'&&tag!=='BF2:'&&tag!=='BF3:')throw new Error('Formato non riconosciuto');
   const u=unb64(s.slice(4));
-  let pt=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.subarray(0,12)},await aesKey(k),u.subarray(12)));
-  if(tag==='BF2:'){
+  let pt=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.subarray(0,12),...(tag==='BF3:'?{additionalData:bf3Aad(name)}:{})},await aesKey(k),u.subarray(12)));
+  if(tag!=='BF1:'){
     if(!canGzip)throw new Error('Questo browser è troppo vecchio per leggere i dati sincronizzati: aggiornalo');
     pt=await gzip(pt,'d');
   }
@@ -3157,10 +3271,36 @@ const stableCopy=x=>{
   if(x===null||typeof x!=='object'){if(typeof x==='bigint')throw STABLE_BAIL;return x}
   if(typeof x.toJSON==='function')throw STABLE_BAIL;
   if(Array.isArray(x)){const n=x.length,a=new Array(n);for(let i=0;i<n;i++)a[i]=stableCopy(x[i]);return a}
-  const ks=Object.keys(x).sort(),r={};
+  const ks=sortedKeys(x),r={};
   for(let i=0;i<ks.length;i++){const k=ks[i];if(k==='__proto__')throw STABLE_BAIL;r[k]=stableCopy(x[k])}
   return r};
+/* R5: le spese hanno quasi tutte le stesse chiavi nello stesso ordine: l'ordine alfabetico si calcola una volta e si
+   riusa per gli oggetti con la stessa sequenza di chiavi (controllata chiave per chiave: risultato identico a .sort()) */
+const SK_CACHE=[];
+function sortedKeys(x){
+  const ks=Object.keys(x),n=ks.length;
+  for(let j=0;j<SK_CACHE.length;j++){const c=SK_CACHE[j],u=c[0];if(u.length!==n)continue;let i=0;while(i<n&&u[i]===ks[i])i++;if(i===n)return c[1]}
+  const srt=ks.slice().sort();if(n>1){if(SK_CACHE.length>=12)SK_CACHE.pop();SK_CACHE.unshift([ks,srt])}return srt;
+}
 const stable=v=>{let c;try{c=stableCopy(v)}catch{return stableRef(v)}return JSON.stringify(c)};
+/* R5: stesso testo di stable(v) per l'oggetto condiviso, ma le liste lunghe (spese, entrate) si scrivono a pezzi con una pausa
+   ogni ~25 ms: con molti anni di spese la sincronizzazione bloccava il telefono più di 1 s a ogni modifica.
+   same() dice se i dati sono ancora quelli di partenza: se cambiano durante una pausa il risultato è null (si rifà). */
+async function stableAsync(v,same=()=>true){
+  if(v===null||typeof v!=='object'||Array.isArray(v)||typeof v.toJSON==='function')return stable(v);
+  const ks=Object.keys(v).sort();if(ks.some(k=>k==='__proto__'||/^\d+$/.test(k)))return stable(v);   // chiavi numeriche: JSON le mette prima, come stable
+  const out=[];let t=performance.now();
+  try{
+    for(const k of ks){const x=v[k];
+      if(Array.isArray(x)&&x.length>1000){const parts=new Array(x.length);
+        for(let i=0;i<x.length;i++){const z=JSON.stringify(stableCopy(x[i]));parts[i]=z===undefined?'null':z;
+          if((i&255)===255&&performance.now()-t>25){await yieldNow();if(!same())return null;t=performance.now()}}
+        out.push(JSON.stringify(k)+':['+parts.join(',')+']');
+      }else{const z=JSON.stringify(stableCopy(x));if(z!==undefined)out.push(JSON.stringify(k)+':'+z)}
+    }
+  }catch(err){if(err!==STABLE_BAIL)throw err;return same()?stable(v):null}
+  return same()?'{'+out.join(',')+'}':null;
+}
 const fromShared=r=>normalize({...r,meta:{okIds:r.okIds}});
 
 // --- Collegamento ---
@@ -3179,6 +3319,10 @@ async function connectSync(opts){
     if(fromLink){
       main=await gh('/gists/'+opts.gistId,{token}).catch(err=>{throw err.code===404?new Error('Il cloud indicato dal codice non esiste più (la cifratura è stata rinnovata?): genera un nuovo codice sull\u2019altro dispositivo'):err});
       if(main.description!==MAIN_DESC)throw new Error('Il codice non indica i dati di Budget Flow');
+      /* R1: un codice vero viene da un dispositivo già sincronizzato, quindi il suo cloud contiene sempre i dati cifrati.
+         Un cloud vuoto è il segno di un codice preparato da qualcun altro (link + codice mandati per farti collegare al SUO
+         Gist): le tue spese verrebbero caricate lì, cifrate con la tua passphrase, che potrebbe provare a indovinare con calma. */
+      if(!readChunks(main.files||{},'budget.enc'))throw new Error('Il cloud indicato dal codice è vuoto: per sicurezza non mi collego. Usa solo codici QR mostrati dal TUO dispositivo già collegato (lì premi «Sincronizza ora» e poi genera un nuovo codice)');
       pdf=opts.pdfGistId?{id:opts.pdfGistId}:null;
     }else{
       const gists=await gh('/gists?per_page=100',{token});
@@ -3191,7 +3335,7 @@ async function connectSync(opts){
       key=await deriveKey(pass,salt);
       const text=readChunks(main.files,'budget.enc');
       if(text){
-        try{remote=JSON.parse(await decrypt(text,key))}
+        try{remote=JSON.parse(await decrypt(text,key,'budget.enc'))}
         catch{throw new Error('Passphrase errata: deve essere identica a quella usata sull’altro dispositivo')}
       }
     }else{
@@ -3251,21 +3395,28 @@ async function syncNow(manual){
     let changed=false,generated=0;
     if(!g.notModified){
       const text=readChunks(g.files,'budget.enc');
-      let remote=null,raw=null;
+      let remote=null,raw=null,plain=null;
       if(text){
-        try{raw=JSON.parse(await decrypt(text))}
+        try{plain=await decrypt(text,undefined,'budget.enc');await yieldNow();raw=JSON.parse(plain)}
         catch(err){throw new Error(/troppo vecchio/.test(err.message)?err.message:'Impossibile decifrare i dati del cloud: la passphrase è stata cambiata? Scollega e ricollega questo dispositivo.')}
         if((raw.schema||1)>SCHEMA){syncSt.outdated=true;renderUpdate();throw new Error('I dati nel cloud sono stati salvati da una versione più recente dell\u2019app: aggiorna l\u2019app su questo dispositivo per continuare a sincronizzare.')}
-        remote=fromShared(raw);
+        await yieldNow();remote=fromShared(raw);   // R5: pause tra lettura, controllo e unione (ognuno costa centinaia di ms sul telefono con anni di spese)
       }
       await adoptSharedToken(g.files['token.enc']?.content);   // token cambiato su un altro dispositivo (S2): lo prende da solo
-      const before=stable(shared(state));
-      if(remote)state=mergeStates(state,remote);
+      // R5: i testi di confronto si scrivono a pezzi (vedi stableAsync); se i dati cambiano nel frattempo si rifà il conto
+      const S0=state,q0=changeSeq;let before=await stableAsync(shared(state),()=>state===S0&&changeSeq===q0);
+      if(state!==S0||changeSeq!==q0)before=null;   // modificati durante il conto: si ridisegna comunque
+      if(remote){state=mergeStates(state,remote);await yieldNow()}
       generated=applyRecurring();
-      const mine=stable(shared(state));
       persistLocal();
-      changed=mine!==before||generated>0;
-      if(!remote||mine!==stable(shared(remote))){
+      let mine=null;await yieldNow();
+      for(let k=0;k<3&&mine==null;k++){const S1=state,q1=changeSeq;mine=await stableAsync(shared(state),()=>state===S1&&changeSeq===q1);if(state!==S1||changeSeq!==q1)mine=null}
+      if(mine==null)mine=stable(shared(state));
+      changed=before==null||mine!==before||generated>0;
+      // il cloud contiene già esattamente questo testo: niente da inviare (prima si ricalcolava anche il testo del cloud)
+      let upload=!remote;
+      if(!upload&&plain!==mine){const q2=changeSeq,rs=await stableAsync(shared(remote),()=>changeSeq===q2);upload=rs==null||changeSeq!==q2||mine!==rs}
+      if(upload){
         const files={};writeChunks(files,g.files,'budget.enc',await encrypt(mine));
         await gh('/gists/'+sync.gistId,{method:'PATCH',body:{files}});
         sync.etag=null;                 // il cloud è cambiato: il prossimo controllo scarica la nuova versione
@@ -3274,17 +3425,20 @@ async function syncNow(manual){
     await syncPdfs();
     if(changeSeq===seq)sync.dirty=false; // modifiche fatte durante la sincronizzazione: restano "in attesa"
     sync.lastSyncAt=Date.now();writeJSON(SYNC_KEY,sync);try{renderBackupBadge();renderBanner()}catch{}
-    syncSt.fails=0;syncSt.anonTried=false;
+    syncSt.fails=0;syncSt.anonAt=0;syncSt.nextAt=0;
     if(changed){applyTheme();render()}   // dati o aspetto arrivati da un altro dispositivo
     if(manual)toast('Sincronizzazione completata');
   }catch(err){
     // token revocato dopo un «Cambia token» fatto altrove: il nuovo token (cifrato) è nel Gist, leggibile senza token da chi ne conosce l'indirizzo
-    if(err.code===401&&!syncSt.anonTried){syncSt.anonTried=true;if(await adoptTokenAnon()){syncSt.again=true;return}}   // finally: nuovo giro fra 300 ms col token nuovo
+    // R1: si riprova anche più avanti (al massimo una volta al minuto), non solo al primo errore: se il token è stato revocato
+    // PRIMA del «Cambia token» sull'altro dispositivo, il token nuovo arriva dopo e va preso senza dover ricaricare l'app
+    if(err.code===401&&Date.now()-(syncSt.anonAt||0)>=60e3){syncSt.anonAt=Date.now();if(await adoptTokenAnon()){syncSt.again=true;return}}   // finally: nuovo giro fra 300 ms col token nuovo
     syncSt.error=err.message;syncSt.offline=!!err.offline;
     if(manual)toast(err.offline?'Sei offline: le modifiche partiranno appena torna la connessione':'Sincronizzazione non riuscita: '+err.message);
     // nuovo tentativo automatico: 10 s, 20 s, 40 s… fino a 5 minuti
     syncSt.fails=(syncSt.fails||0)+1;
-    if(!syncSt.outdated)syncSt.retry=setTimeout(syncNow,Math.min(300e3,10e3*2**(syncSt.fails-1)));
+    const wait=Math.min(300e3,10e3*2**(syncSt.fails-1));syncSt.nextAt=Date.now()+wait;
+    if(!syncSt.outdated)syncSt.retry=setTimeout(syncNow,wait);
   }finally{
     syncSt.busy=false;renderSync();
     if(syncSt.again){syncSt.again=false;scheduleSync(300)}
@@ -3297,16 +3451,19 @@ async function syncPdfs(force){
   let localKeys=[];try{localKeys=await idb.keys()}catch{}
   const have=new Set([...localKeys,...attachments().filter(p=>p.data).map(p=>p.fid)]);
   const missing=[...refs.keys()].filter(f=>!have.has(f));
-  const keep=await preReplaceFids();   // allegati della copia di 7 giorni: restano anche nel cloud
+  /* allegati della copia di 7 giorni: restano anche nel cloud. R5: la copia (tutto l'archivio) si legge solo se serve: prima si
+     rileggeva a ogni sincronizzazione (ogni 20 s), un blocco di centinaia di ms sul telefono con molti dati */
+  const orphan=[...uploaded].some(f=>!refs.has(f)),getAnyway=force||sync.pdfDirty||(missing.some(f=>f.startsWith('pdf_'))&&Date.now()-(sync.pdfCheckedAt||0)>10*60e3);
+  const keep=orphan||getAnyway?await preReplaceFids():new Set();
   const stale=[...uploaded].some(f=>!refs.has(f)&&!keep.has(f));
-  const needGet=force||sync.pdfDirty||stale||(missing.some(f=>f.startsWith('pdf_'))&&Date.now()-(sync.pdfCheckedAt||0)>10*60e3);
+  const needGet=getAnyway||stale;
   const files={};let remoteNames=null;
   if(needGet){
     const g=await gh('/gists/'+sync.pdfGistId);
     sync.pdfCheckedAt=Date.now();
     remoteNames=pdfNames(g.files);
     for(const fid of missing)if(remoteNames.has(fid)&&(force||fid.startsWith('pdf_'))){
-      try{await idb.put(fid,await decrypt(readChunks(g.files,fid)))}catch{}
+      try{await idb.put(fid,await decrypt(readChunks(g.files,fid),undefined,fid))}catch{}
     }
     for(const fid of remoteNames){
       if(refs.has(fid))uploaded.add(fid);
@@ -3578,8 +3735,8 @@ on('suspects','click',ev=>{
   const b=ev.target.closest('button');if(!b)return;
   const e=state.expenses.find(x=>x.id===(b.dataset.fix||b.dataset.ok));if(!e)return;
   if(b.dataset.fix){
-    const old=e.amount;e.amount=round2(old/100);e.u=now();save();
-    toast(`${euro(old)} → ${euro(e.amount)}`,{label:'Annulla',fn:()=>{e.amount=old;e.u=now();save()}});
+    const old=e.amount;e.amount=round2(old/100);e.u=nowFor(e);save();
+    toast(`${euro(old)} → ${euro(e.amount)}`,{label:'Annulla',fn:()=>{e.amount=old;e.u=nowFor(e);save()}});
   }else{state.meta.okIds.push(e.id);save();toast('Segnato come corretto')}
 });
 on('modal','click',ev=>{if(ev.target===$('modal'))closeModal()});
@@ -3598,7 +3755,7 @@ window.addEventListener('pagehide',emergencySave);
 window.addEventListener('beforeunload',emergencySave);
 window.addEventListener('storage',ev=>{
   if(ev.key===SYNC_KEY){sync=readJSON(SYNC_KEY);renderSync()}
-  if(ev.key===LOCAL_KEY)local=readJSON(LOCAL_KEY)||{};
+  if(ev.key===LOCAL_KEY){local=readJSON(LOCAL_KEY)||{};if((LK.locked||LK.mode==='verify')&&!local.lock?.hash)lockGone()}   // R7: PIN tolto in un'altra scheda
 });
 const hashTab=()=>location.hash.replace(/^#\/?/,'');
 window.addEventListener('hashchange',()=>{if(BF_LOCKED){   // S1: con l'app bloccata un indirizzo (anche il link di collegamento #/c/) aspetta lo sblocco
@@ -3609,11 +3766,18 @@ function autoSync(force){
   // app rimasta aperta in memoria: se nel frattempo è cambiato il giorno, ricalcola media, quota di oggi e previsioni
   // (e se è cambiato il mese mentre guardavi il mese in corso, passa al nuovo mese)
   const td=todayStr(),dayChanged=td!==lastDay;
-  if(dayChanged){const was=lastDay.slice(0,7);if(was!==td.slice(0,7)&&ym()===was){y=+td.slice(0,4);m=+td.slice(5,7);year=y}if(sel===lastDay)sel=td;lastDay=td}
+  // R3-5: anche la data del pannello «aggiungi», se era quella di ieri non scelta da te (= il giorno di prima): dopo mezzanotte
+  // la spesa non finisce più su ieri (prima, riaprendo il pannello entro 10 minuti, il caffè delle 00:03 andava al 31 dicembre)
+  if(dayChanged){const was=lastDay.slice(0,7);if(was!==td.slice(0,7)&&ym()===was){y=+td.slice(0,4);m=+td.slice(5,7);year=y}if(sel===lastDay)sel=td;if($('aDate').value===lastDay){$('aDate').value=td;renderFreq.dirty=true}lastDay=td}
   if(runRecurring()||dayChanged)render();
-  if(sync&&!syncSt.busy&&(force||Date.now()-syncSt.lastAuto>15e3)){syncSt.lastAuto=Date.now();syncNow()}
+  /* R1: dopo un errore che non dipende dalla rete (token revocato, Gist eliminato, passphrase cambiata, versione più recente)
+     il controllo ogni 20 s rispetta l'attesa crescente (10 s … 5 min): prima l'app riscaricava tutto il Gist (o ripeteva una
+     richiesta con un token rifiutato) ogni 20 s per ore. Tornando sull'app si riprova comunque, al massimo ogni 30 s.
+     Offline, «Sincronizza ora», una modifica e il ritorno della rete riprovano subito come prima. */
+  const wait=syncSt.error&&!syncSt.offline&&(syncSt.outdated||Date.now()<(syncSt.nextAt||0))&&!(force==='vis'&&Date.now()-syncSt.lastAuto>30e3);
+  if(sync&&!syncSt.busy&&!wait&&(force||Date.now()-syncSt.lastAuto>15e3)){syncSt.lastAuto=Date.now();syncNow()}
 }
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')autoSync(true)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')autoSync('vis')});
 window.addEventListener('focus',()=>autoSync());
 window.addEventListener('online',()=>{syncSt.fails=0;syncNow()});
 window.addEventListener('offline',()=>{syncSt.offline=true;renderSync()});
@@ -3700,7 +3864,9 @@ async function applyUpdate(){
   let reg=null;try{reg=await navigator.serviceWorker?.getRegistration();await reg?.update()}catch{}
   // l'app si apre dalla copia salvata: prima di ricaricare il service worker scarica la pagina nuova (al massimo 8 secondi)
   try{const sw=reg?.active||navigator.serviceWorker?.controller;
-    if(sw){toast('Scarico la nuova versione…');await new Promise(res=>{const ch=new MessageChannel();ch.port1.onmessage=res;sw.postMessage('refresh-app',[ch.port2]);setTimeout(res,8000)})}}catch{}
+    if(sw){toast('Scarico la nuova versione…');const r=await new Promise(res=>{const ch=new MessageChannel();ch.port1.onmessage=ev=>res(ev.data);sw.postMessage('refresh-app',[ch.port2]);setTimeout(res,8000)});
+      // R6: scaricamento interrotto (rete caduta a metà, Wi-Fi con pagina di accesso): si resta sulla versione di prima, intera, e si dice
+      if(r==='err'&&newVersion){toast('Aggiornamento non completato (connessione debole?): continui con la versione '+APP_VERSION+'. Riprova più tardi');return}}}catch{}
   location.reload();
 }
 on('btnCheckUpd','click',()=>checkUpdate(true));
@@ -4010,7 +4176,7 @@ async function pairSubmit(){
       w=pairWait();msg.textContent='Codice sbagliato: scrivilo uguale a quello che vedi sull\u2019altro dispositivo.'+(w?` Riprova tra ${fmtWait(w)}.`:'');return;
     }
     writeJSON(PAIR_KEY,{n:0});
-    if(!p||typeof p.t!=='string'||!TOKEN_RE.test(p.t)||!/^[\w]+$/.test(p.g||'')){msg.textContent='Codice di collegamento non valido.';return}
+    if(!p||typeof p.t!=='string'||!TOKEN_RE.test(p.t)||!/^[\w]+$/.test(p.g||'')||(p.p!=null&&!/^\w+$/.test(String(p.p)))){msg.textContent='Codice di collegamento non valido.';return}
     if(!(p.x>Date.now())){msg.textContent='Questo codice è scaduto (vale 10 minuti): sull\u2019altro dispositivo premi di nuovo «Collega un altro dispositivo» e inquadra il nuovo QR.';pairIn=null;return}
     msg.textContent='Codice giusto: collego e controllo la passphrase…';
     const ok=await connectSync({token:p.t,pass,gistId:p.g,pdfGistId:p.p});
@@ -4029,9 +4195,14 @@ on('pairDlg','close',()=>{pairIn=null;$('pairCode').value='';$('pairPass').value
    (file token.enc): gli altri dispositivi lo prendono da soli alla prossima sincronizzazione, anche dopo che il vecchio è stato
    revocato (un Gist segreto si legge senza token da chi ne conosce l'indirizzo, e solo chi ha la passphrase lo decifra).
    Dopo la revoca del vecchio token i vecchi codici QR non servono più a nulla. */
+/* R1 · Due dispositivi che cambiano token quasi insieme: nel Gist resta quello scritto per ULTIMO, che può avere l'orario più
+   vecchio (o l'orologio di un dispositivo può essere avanti). Prima ognuno restava col suo token, e se l'utente revocava quello
+   «sbagliato» un dispositivo si bloccava. Ora chi ha fatto un cambio (sync.tokMine) e trova nel Gist un token.enc diverso dal suo
+   lo prende comunque: vince sempre l'ultimo scritto nel Gist, uguale per tutti; gli altri dispositivi seguono l'orario come prima. */
 async function adoptSharedToken(enc){
   if(!sync||!enc||enc===sync.tokEnc)return;
-  try{const o=JSON.parse(await decrypt(enc));if(typeof o.t==='string'&&TOKEN_RE.test(o.t)&&(o.at||0)>(sync.tokAt||0)){sync.token=o.t;sync.tokAt=o.at}}catch{}
+  try{const o=JSON.parse(await decrypt(enc,undefined,'token.enc'));
+    if(typeof o.t==='string'&&TOKEN_RE.test(o.t)&&o.t!==sync.token&&((o.at||0)>(sync.tokAt||0)||(sync.tokMine&&sync.tokMine!==enc))){sync.token=o.t;sync.tokAt=Math.max(o.at||0,sync.tokAt||0);sync.tokMine=null}}catch{}
   sync.tokEnc=enc;writeJSON(SYNC_KEY,sync);
 }
 async function adoptTokenAnon(){
@@ -4039,9 +4210,9 @@ async function adoptTokenAnon(){
     const r=await fetch('https://api.github.com/gists/'+sync.gistId,{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
     if(!r.ok)return false;
     const enc=(await r.json()).files?.['token.enc']?.content;if(!enc)return false;
-    const o=JSON.parse(await decrypt(enc));
+    const o=JSON.parse(await decrypt(enc,undefined,'token.enc'));
     if(typeof o.t!=='string'||!TOKEN_RE.test(o.t)||o.t===sync.token)return false;
-    sync.token=o.t;sync.tokAt=o.at||Date.now();sync.tokEnc=enc;writeJSON(SYNC_KEY,sync);return true;
+    sync.token=o.t;sync.tokAt=o.at||Date.now();sync.tokEnc=enc;sync.tokMine=null;writeJSON(SYNC_KEY,sync);return true;
   }catch{return false}
 }
 const syncIdle=async()=>{for(let i=0;syncSt.busy&&i<600;i++)await new Promise(r=>setTimeout(r,100))};
@@ -4058,9 +4229,9 @@ async function changeToken(){
     await gh('/gists/'+sync.pdfGistId,{token:t});
     const at=Date.now(),enc=await encrypt(JSON.stringify({t,at}));
     await gh('/gists/'+sync.gistId,{method:'PATCH',token:t,body:{files:{'token.enc':{content:enc}}}});   // prova anche il permesso di scrittura
-    Object.assign(sync,{token:t,login:user.login,tokAt:at,tokEnc:enc,etag:null});writeJSON(SYNC_KEY,sync);
+    Object.assign(sync,{token:t,login:user.login,tokAt:at,tokEnc:enc,tokMine:enc,etag:null});writeJSON(SYNC_KEY,sync);
     $('tokNew').value='';$('tokForm').hidden=true;$('tokDone').hidden=false;$('tokSave').hidden=true;msg.textContent='';
-    syncSt.error='';syncSt.anonTried=false;scheduleSync(300);renderSync();
+    syncSt.error='';syncSt.anonAt=0;syncSt.fails=0;syncSt.nextAt=0;scheduleSync(300);renderSync();
   }catch(err){msg.textContent='Token non cambiato: '+err.message.replace(/: sul dispositivo.*$/,'')+'. La sincronizzazione continua col token di prima.'}
   finally{btn.disabled=false}
 }
@@ -4098,11 +4269,11 @@ async function renewSync(){
     const pdf=await gh('/gists',{method:'POST',token:tok,body:{description:PDF_DESC,public:false,files:{'README.md':{content:README}}}});created.push(pdf.id);
     step(3,'carico dati e allegati e controllo che si rileggano…');
     await syncIdle();
-    sync={...old,token:tok,login:user.login,gistId:main.id,pdfGistId:pdf.id,key,uploaded:[],pdfCheckedAt:0,pdfDirty:true,etag:null,noEtag:false,dirty:true,tokAt:Date.now(),tokEnc:null};
+    sync={...old,token:tok,login:user.login,gistId:main.id,pdfGistId:pdf.id,key,uploaded:[],pdfCheckedAt:0,pdfDirty:true,etag:null,noEtag:false,dirty:true,tokAt:Date.now(),tokEnc:null,tokMine:null,renewOld:old};   // R2-4: se l'app si chiude prima della fine, alla riapertura si torna a «old»
     await syncNow();if(syncSt.error)throw new Error(syncSt.error);
-    const chk=await gh('/gists/'+main.id,{token:tok});JSON.parse(await decrypt(readChunks(chk.files,'budget.enc')||'',key));
+    const chk=await gh('/gists/'+main.id,{token:tok});JSON.parse(await decrypt(readChunks(chk.files,'budget.enc')||'',key,'budget.enc'));
     if(attachments().some(p=>!sync.uploaded.includes(p.fid)))throw new Error('non tutti gli allegati sono stati caricati');
-    writeJSON(SYNC_KEY,sync);
+    delete sync.renewOld;writeJSON(SYNC_KEY,sync);
     step(4,'elimino il vecchio cloud…');
     const left=[];for(const id of[old.gistId,old.pdfGistId])try{await gh('/gists/'+id,{method:'DELETE',token:tok})}catch(err){if(err.code!==404)left.push(id)}
     $('renewDlg').close();
@@ -4130,11 +4301,11 @@ function renderDemo(){
 // alla prima spesa vera le spese di esempio spariscono da sole (non si mescolano ai tuoi dati)
 function dropDemo(){
   if(local.demoKeep)return;const demo=state.expenses.filter(isDemo);if(!demo.length||(demo.length===state.expenses.length&&!state.incomes.length))return;
-  for(const e of demo)tombstone(e.id);state.expenses=state.expenses.filter(e=>!isDemo(e));idxValid=false;save();
-  toast(`Aggiunta. Ho tolto le ${demo.length} spese di esempio: ora ci sono solo le tue`,{label:'Annulla',fn:()=>{state.expenses.push(...demo.map(e=>({...e,u:now()})));local.demoKeep=1;writeJSON(LOCAL_KEY,local);idxValid=false;save()}});
+  for(const e of demo)tombstone(e.id,e);state.expenses=state.expenses.filter(e=>!isDemo(e));idxValid=false;save();
+  toast(`Aggiunta. Ho tolto le ${demo.length} spese di esempio: ora ci sono solo le tue`,{label:'Annulla',fn:()=>{state.expenses.push(...demo.map(e=>({...e,u:nowFor(e)})));local.demoKeep=1;writeJSON(LOCAL_KEY,local);idxValid=false;save()}});
 }
 on('demoClear','click',()=>{
-  for(const e of state.expenses)if(isDemo(e))tombstone(e.id);
+  for(const e of state.expenses)if(isDemo(e))tombstone(e.id,e);
   const mixed=state.expenses.some(e=>!isDemo(e))||state.incomes.length>0;
   state.expenses=state.expenses.filter(e=>!isDemo(e));idxValid=false;delete local.orgAsked;autoOrgIfNew();save();toast(mixed?'Fatto: ho tolto le spese di esempio, restano solo le tue':'Fatto: ora l\u2019app è vuota e pronta per le tue spese');
 });
@@ -4572,6 +4743,7 @@ function lockUI(){
   $('lockProf').textContent=profiles.list.length>1?'Profilo: '+PROFILE.name:'';
   $('lockTitle').textContent={unlock:'Inserisci il PIN',verify:'Inserisci il PIN attuale',set1:'Scegli un PIN (da 4 a 6 cifre)',set2:'Ripeti il PIN'}[L.mode];
   $('lockDots').innerHTML=Array.from({length:set?Math.max(4,L.pin.length):len},(_,i)=>`<i class="${i<L.pin.length?'on':''}"></i>`).join('');
+  {const n=L.pin.length,sr=$('lockSr');if(sr)sr.textContent=n?`${n} ${n===1?'cifra inserita':'cifre inserite'}`:'';}   // R6: i pallini sono solo grafici, il lettore di schermo sente quante cifre hai scritto
   const left=$('lockLeft');
   if(set){left.textContent='OK';left.className='fn ok';left.disabled=L.pin.length<4;left.setAttribute('aria-label','Conferma')}
   else{left.innerHTML=local.lock?.bio&&L.mode==='unlock'?'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>':'';
@@ -4587,6 +4759,7 @@ function openLock(mode,onDone){
   if(mode==='unlock'){LK.locked=true;BF_LOCKED=true;document.querySelectorAll('dialog[open]').forEach(d=>d.close());try{document.activeElement?.blur()}catch{}lksOn()}
   setInert(true);$('lockScr').hidden=false;document.documentElement.classList.remove('lockPending');
   lockUI();lockMsg(mode==='unlock'?waitMsg():'',true);
+  {const ls=$('lockScr');ls.tabIndex=-1;try{ls.focus({preventScroll:true})}catch{}}   // R6: il fuoco entra nella schermata del PIN (prima restava su un pulsante dietro, irraggiungibile): il lettore di schermo legge «Inserisci il PIN»
   if(mode==='unlock'&&local.lock?.bio&&!(local.lock.until>Date.now()))setTimeout(tryBio,250);
 }
 function closeLock(){
@@ -4648,6 +4821,30 @@ function lksOff(){
 // finestre aperte dal codice mentre l'app è bloccata (guida, avvisi, importazioni): aspettano lo sblocco invece di comparire sopra il PIN
 if(typeof HTMLDialogElement!=='undefined'){const P=HTMLDialogElement.prototype;for(const k of['showModal','show']){const f=P[k];
   P[k]=function(){if(BF_LOCKED&&!this.closest('#lockScr')){if(!LKS.queue.some(([d])=>d===this))LKS.queue.push([this,k]);return}return f.apply(this,arguments)}}}
+/* R6 · Tasto Indietro del telefono (o del browser) con una finestra aperta: chiude la finestra, come Esc.
+   Prima dalla Home si usciva dall'app (perdendo quello che stavi scrivendo nella finestra) e dalle altre schede si cambiava
+   scheda lasciando la finestra aperta sopra. Ogni finestra aperta aggiunge un passo alla cronologia (stesso indirizzo);
+   chiusa in altro modo (✕, Salva, Esc) il passo si toglie da solo. Una finestra che rifiuta Esc (evento «cancel») resta aperta. */
+const DLGH={skip:0};
+const dlgLive=except=>Math.max(0,...[...document.querySelectorAll('dialog[open]')].filter(d=>d!==except).map(d=>d._dlgLv||0));
+function dlgSync(){clearTimeout(dlgSync.t);dlgSync.t=setTimeout(()=>{if(DLGH.leaving)return;const top=history.state?.dlg||0,live=dlgLive();
+  if(top>live){DLGH.skip++;try{history.go(live-top)}catch{DLGH.skip--}}},0)}
+if(typeof HTMLDialogElement!=='undefined'){const P=HTMLDialogElement.prototype,f=P.showModal;
+  P.showModal=function(){const was=this.open,r=f.apply(this,arguments);
+    if(!was&&this.open&&!this._dlgLv){const top=history.state?.dlg||0,live=dlgLive(this),lv=live+1;this._dlgLv=lv;
+      if(top<lv)try{history.pushState({...(history.state||{}),dlg:lv},'',location.href)}catch{}   // passo nuovo; se c'è già (finestra appena chiusa e sostituita da questa) si riusa
+      else dlgSync();
+      this.addEventListener('close',()=>{this._dlgLv=0;dlgSync()},{once:true})}
+    return r}}
+// giudice 74: se la pagina si sta ricaricando (cambio profilo, aggiornamento, ricarica) il passo non si toglie: un «history.go»
+// partito in quel momento può annullare la ricarica
+window.addEventListener('beforeunload',()=>{DLGH.leaving=1});window.addEventListener('pageshow',()=>{DLGH.leaving=0});
+window.addEventListener('popstate',()=>{if(DLGH.skip){DLGH.skip--;return}
+  const lv=history.state?.dlg||0;
+  for(const d of [...document.querySelectorAll('dialog[open]')].filter(d=>d._dlgLv>lv).sort((a,b)=>b._dlgLv-a._dlgLv)){
+    const ev=new Event('cancel',{cancelable:true});d.dispatchEvent(ev);
+    if(ev.defaultPrevented&&d.open){try{history.pushState({...(history.state||{}),dlg:d._dlgLv},'',location.href)}catch{}break}
+    d.close()}});
 const whenUnlocked=()=>BF_LOCKED?new Promise(r=>LKS.wait.push(r)):Promise.resolve();
 const waitMsg=()=>local.lock?.until>Date.now()?`Troppi tentativi: riprova tra ${Math.ceil((local.lock.until-Date.now())/1000)} secondi`:'';
 async function tryBio(){
@@ -4657,6 +4854,7 @@ async function tryBio(){
 }
 async function lockKey(k){
   const L=LK,set=L.mode==='set1'||L.mode==='set2';
+  if(!set&&lockGone())return;
   if(k==='B'){L.pin=L.pin.slice(0,-1);lockUI();return}
   if(k==='L'){if(set){if(L.pin.length>=4)await lockSubmit()}else tryBio();return}
   if(!/^\d$/.test(k))return;
@@ -4675,6 +4873,7 @@ async function lockSubmit(){
     saveLocal();const done=L.onDone;closeLock();renderSecurity();toast('PIN impostato');done?.();return;
   }
   // unlock / verify
+  if(lockGone())return;
   lockSyncFails();
   if(local.lock.until>Date.now()){L.pin='';lockUI();lockMsg(waitMsg());return}
   const ok=await pinHash(pin,local.lock.salt)===local.lock.hash;
@@ -4685,6 +4884,10 @@ async function lockSubmit(){
   saveLocal();L.pin='';lockUI();shake();
   lockMsg(local.lock.until>Date.now()?waitMsg():`PIN sbagliato${local.lock.fails>=3?` (tentativo ${local.lock.fails})`:''}`);
 }
+/* R7: PIN disattivato da un'altra scheda mentre questa era bloccata (o in «verifica»): prima ogni cifra dava
+   «Cannot read properties of undefined (reading 'until')» e la schermata restava ferma. Senza PIN non c'è nulla da
+   verificare: si chiude il blocco (chi l'ha disattivato conosceva il PIN) e non si esegue l'azione in attesa. */
+function lockGone(){if(local.lock?.hash)return false;closeLock();try{renderSecurity()}catch{}return true}
 // S1: i tentativi sbagliati valgono per tutte le schede aperte (si rilegge il conteggio salvato prima di decidere)
 function lockSyncFails(){
   const st=readJSON(LOCAL_KEY)?.lock;
@@ -4897,6 +5100,7 @@ function mergeCategory(old,name){
   if(state.catStyle[old]){delete state.catStyle[old];stamp('catStyle',old)}
   if(state.catGroup[old]){delete state.catGroup[old];stamp('catGroup',old)}
   if(!state.cats.includes(name)){state.cats.push(name);stamp('cats',name)}
+  catPrefsMove(old,null);
   state.cats=state.cats.filter(c=>c!==old);state.tomb['cat:'+old]=t;
 }
 
@@ -5082,7 +5286,7 @@ function drawGroupColors(){
     const fresh=$('grpNewSubs').value.split(/[,;\n]/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
     for(const n of fresh){const bad=validCatName(n)[1];if(validCatName(n)[0]==null&&!state.cats.some(c=>sameCat(c,n))){ev.preventDefault();return invalid($('grpNewSubs'),`"${n}": ${bad}`)}}
     let g;const subB=subSet();
-    if(grpEdit){g=state.groups.find(x=>x.id===grpEdit);Object.assign(g,{name,icon:grpDraft.icon,color:grpDraft.color,budget:round2(b),u:now()})}
+    if(grpEdit){g=state.groups.find(x=>x.id===grpEdit);Object.assign(g,{name,icon:grpDraft.icon,color:grpDraft.color,budget:round2(b),u:nowFor(g)})}
     else{g=addGroup(name,{icon:grpDraft.icon,color:grpDraft.color,budget:b});local.grpOpen=[...new Set([...(local.grpOpen||[]),g.id])];writeJSON(LOCAL_KEY,local)}
     for(const c of groupCats(g.id))if(!grpDraft.subs.has(c))setCatGroup(c,null);
     for(const c of grpDraft.subs)if(state.cats.includes(c)&&state.catGroup[c]!==g.id)setCatGroup(c,g.id);
@@ -5097,21 +5301,21 @@ function drawGroupColors(){
     const g=state.groups.find(x=>x.id===grpEdit);if(!g)return;const n=groupCats(g.id).length;
     if(!confirm(`Eliminare il gruppo "${g.name}"?\n\n${n?`Le sue ${n} sottocategorie e le loro spese NON vengono cancellate: passano in "Altre categorie".`:'Non contiene sottocategorie.'}`))return;
     for(const c of groupCats(g.id))setCatGroup(c,null);
-    state.groups=state.groups.filter(x=>x!==g);tombstone(g.id);$('grpDlg').close();save();toast('Gruppo eliminato');
+    state.groups=state.groups.filter(x=>x!==g);tombstone(g.id,g);$('grpDlg').close();save();toast('Gruppo eliminato');
   });
   $('budgetList').addEventListener('click',ev=>{
     const b=ev.target.closest('button');if(!b)return;
     if(b.dataset.gEdit){openGroupDialog(state.groups.find(g=>g.id===b.dataset.gEdit));return}
     if(b.dataset.gToggle){const id=b.dataset.gToggle,o=new Set(local.grpOpen||[]);o.has(id)?o.delete(id):o.add(id);local.grpOpen=[...o];writeJSON(LOCAL_KEY,local);renderBudget();return}
     if(b.dataset.gUp||b.dataset.gDown){const L2=sortedGroups(),i=L2.findIndex(g=>g.id===(b.dataset.gUp||b.dataset.gDown)),j=b.dataset.gUp?i-1:i+1;if(j<0||j>=L2.length)return;
-      L2.forEach((g,k)=>{g.order=k;g.u=now()});[L2[i].order,L2[j].order]=[L2[j].order,L2[i].order];save();return}
+      L2.forEach((g,k)=>{g.order=k;g.u=nowFor(g)});[L2[i].order,L2[j].order]=[L2[j].order,L2[i].order];save();return}
     if(b.dataset.gAddSub){const g=state.groups.find(x=>x.id===b.dataset.gAddSub);const name=(prompt(`Nuova sottocategoria di "${g.name}":`)||'').trim();if(!name)return;
       const c=addCategory(name,{reuse:true});if(c){setCatGroup(c,g.id);save()}}
   });
   $('budgetList').addEventListener('change',ev=>{
     const id=ev.target.dataset.gBudget;if(id==null)return;const g=state.groups.find(x=>x.id===id);
     const v=ev.target.value.trim()?parseNum(ev.target.value):0;if(Number.isNaN(v)||v<0)return invalid(ev.target,'Budget non valido');
-    const subB=subSet();g.budget=round2(v);g.u=now();markBud('g:'+g.id);const subTxt=subChangeTxt(subB);save();toast((g.budget?`Budget di ${g.name}: ${euro(g.budget)} al mese – salvato`:`Budget di ${g.name} tolto`)+subTxt);
+    const subB=subSet();g.budget=round2(v);g.u=nowFor(g);markBud('g:'+g.id);const subTxt=subChangeTxt(subB);save();toast((g.budget?`Budget di ${g.name}: ${euro(g.budget)} al mese – salvato`:`Budget di ${g.name} tolto`)+subTxt);
   });
   $('styleGroup').addEventListener('change',ev=>{if(styleCat){setCatGroup(styleCat,ev.target.value);save();toast('Spostata in '+(grpOf(styleCat)?.name||'"Altre categorie"'))}});
 })();
@@ -5171,7 +5375,11 @@ function timeCats(dateStr){
   const wdDates=new Set(),base=new Date(date+'T12:00:00');
   for(let k=0;k<=27;k++){const ds=isoDate(new Date(base.getFullYear(),base.getMonth(),base.getDate()-7*k));if(ds<=today)wdDates.add(ds)}
   const days=new Set(),per=new Map(),inSlot=new Map();let timed=0;
-  for(const e of state.expenses){
+  // R5: solo le spese di quei 28 giorni (indice per giorno), nello stesso ordine dell'elenco: prima si leggevano tutte le spese
+  if(!idxValid||idxN!==state.expenses.length+'/'+state.incomes.length)buildIndex();
+  const pick=[];for(const ds of wdDates){const x=byDate.get(ds);if(x)for(let j=0;j<x.items.length;j++)pick.push([x.pos[j],x.items[j]])}
+  pick.sort((p,q)=>p[0]-q[0]);
+  for(const[,e]of pick){
     if(!wdDates.has(e.date)||e.rec||!e.category||isFixedExp(e))continue;
     days.add(e.date);let x=per.get(e.category);if(!x)per.set(e.category,x=new Set());x.add(e.date);
     if(sl&&e.u>1e12){const t=new Date(e.u);if(isoDate(t)===e.date){timed++;const s2=slotOf(t.getHours());if(s2===sl)inSlot.set(e.category,(inSlot.get(e.category)||0)+1)}}
@@ -5192,7 +5400,9 @@ function typRange(cat){
   const k0=[state.expenses.length,hrGen,changeSeq].join('|');if(typRange.k0!==k0){typRange.k0=k0;typRange.m=new Map()}
   if(typRange.m.has(cat))return typRange.m.get(cat);
   const cut=isoDate(new Date(Date.now()-365*864e5)),a=[];
-  for(const e of state.expenses)if(e.category===cat&&!e.rec&&e.date>=cut&&e.amount>0)a.push(e.amount);
+  // R5: solo i mesi dell'ultimo anno (e quelli dopo) dall'indice per mese; quant ordina gli importi, quindi l'ordine non conta
+  if(!idxValid||idxN!==state.expenses.length+'/'+state.incomes.length)buildIndex();
+  const cm=cut.slice(0,7);for(const[k,L]of monthExp)if(k>=cm)for(const e of L)if(e.category===cat&&!e.rec&&e.date>=cut&&e.amount>0)a.push(e.amount);
   let r=null;if(a.length>=8){const lo=quant(a,.25),hi=quant(a,.75);r={lo,hi,n:a.length}}
   typRange.m.set(cat,r);return r;
 }
@@ -5445,7 +5655,7 @@ function budgetFixes(Y,M){
       // margine del 10% anche sul mese più caro dell'ultimo anno (bollette d'inverno)
       const sugg=Math.max(10,Math.ceil(Math.max(mx,yMx)*1.1/10)*10);if(sugg<b)out.push({id,name,b,v,sugg,up:false,apply})}
   };
-  for(const g of state.groups)if(g.budget)check(g.name,g.budget,new Set(groupCats(g.id)),x=>{g.budget=x;g.u=now();markBud('g:'+g.id)},'g:'+g.id,budSince('g:'+g.id));
+  for(const g of state.groups)if(g.budget)check(g.name,g.budget,new Set(groupCats(g.id)),x=>{g.budget=x;g.u=nowFor(g);markBud('g:'+g.id)},'g:'+g.id,budSince('g:'+g.id));
   for(const[c,b]of activeBudgets())check(c,b,new Set([c]),x=>{state.budgets[c]=x;stamp('budgets',c);markBud('c:'+c)},'c:'+c,budSince('c:'+c));
   return out.sort((a,b)=>Math.abs(b.sugg-b.b)-Math.abs(a.sugg-a.b));
 }
@@ -5567,7 +5777,7 @@ function buildTips(){
     const steady=c=>!NOBUD.test(c+' '+(grpOf(c)?.name||''))&&last3.every(([py,pm])=>expMonth(py,pm).some(e=>e.category===c&&!e.rec));
     if(hasGroups())state.groups.filter(g=>!g.budget&&!NOBUD.test(g.name)&&groupCats(g.id).some(steady)).map(g=>({g,avg:groupCats(g.id).filter(steady).reduce((a,c)=>a+avgCat(c),0)})).filter(x=>x.avg>=50).sort((a,b)=>b.avg-a.avg).slice(0,2).forEach(({g,avg})=>{
       const sugg=Math.max(10,Math.floor(avg*.9/10)*10);
-      tipActs.set('gbud:'+g.id,()=>{g.budget=sugg;g.u=now();markBud('g:'+g.id);save();toast(`Budget ${g.name}: ${euro(sugg)} al mese`)});
+      tipActs.set('gbud:'+g.id,()=>{g.budget=sugg;g.u=nowFor(g);markBud('g:'+g.id);save();toast(`Budget ${g.name}: ${euro(sugg)} al mese`)});
       add({id:'gbud:'+g.id,kind:'tip',icon:'🎯',score:35,act:`Imposta ${euro(sugg)}`,text:`<b>${esc(g.name)}</b> non ha un budget: in media spendi ${euro(avg)} al mese (spese variabili). Un limite un po' più basso ti aiuta a risparmiare circa ${euro((avg-sugg)*12)} l'anno.`});
     });
     else Object.keys(byCat).filter(c=>!state.budgets[c]&&avgCat(c)>=50&&steady(c)).sort((a,b)=>avgCat(b)-avgCat(a)).slice(0,2).forEach(c=>{
@@ -5635,7 +5845,7 @@ function renderUpcoming(){
 // File calendario (.ics) con le scadenze dei prossimi mesi
 function buildIcs(months,alarm){
   const t=new Date(),end=isoDate(new Date(t.getFullYear(),t.getMonth()+months,t.getDate())),today=todayStr(),ev=[];
-  const esc2=v=>String(v).replace(/\\/g,'\\\\').replace(/[,;]/g,c=>'\\'+c).replace(/\n/g,'\\n');
+  const esc2=v=>String(v).replace(/\\/g,'\\\\').replace(/[,;]/g,c=>'\\'+c).replace(/\r\n?|\n/g,'\\n');
   for(let i=0;i<=months;i++){
     const Y=t.getFullYear(),M=t.getMonth()+1+i,dt=new Date(Y,M-1,1),k=ym(dt.getFullYear(),dt.getMonth()+1),dim=new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate();
     for(const r of state.recurring){
@@ -5657,8 +5867,10 @@ function buildIcs(months,alarm){
     L.push('END:VEVENT');
   }
   L.push('END:VCALENDAR');
-  // righe al massimo di 75 caratteri, come richiede il formato
-  return{text:L.map(l=>{let o='';while(l.length>74){o+=l.slice(0,74)+'\r\n ';l=l.slice(74)}return o+l}).join('\r\n')+'\r\n',n:ev.length};
+  // righe al massimo di 75 byte, come richiede il formato (RFC 5545). R4: prima si contavano i caratteri e il taglio poteva cadere
+  // a metà di un'emoji (🍕 diventava «��» nel calendario) o superare 75 byte con le lettere accentate
+  const fold=l=>{let o='',n=0;for(const ch of l){const cp=ch.codePointAt(0),w=cp<0x80?1:cp<0x800?2:cp<0x10000?3:4;if(n+w>75){o+='\r\n ';n=1}o+=ch;n+=w}return o};
+  return{text:L.map(fold).join('\r\n')+'\r\n',n:ev.length};
 }
 (()=>{
   $('upIcs').addEventListener('click',()=>$('icsDlg').showModal());
@@ -5900,7 +6112,7 @@ function closeRows(){
   return rows;
 }
 function setBudById(id,x){
-  if(id.startsWith('g:')){const g=state.groups.find(g=>String(g.id)===id.slice(2));if(g){g.budget=x;g.u=now();markBud(id)}}
+  if(id.startsWith('g:')){const g=state.groups.find(g=>String(g.id)===id.slice(2));if(g){g.budget=x;g.u=nowFor(g);markBud(id)}}
   else{const c=id.slice(2);state.budgets[c]=x;stamp('budgets',c);markBud(id)}
 }
 function closeHtml(){
@@ -6201,7 +6413,9 @@ function parseAsk(raw){
     else if(yr)per(`${yr}-01-01`,`${yr}-12-31`,+yr===Y0?'quest\u2019anno':'nel '+yr);
     else if(mt=q.match(/\bultim[ioae] ?(\d+|un|uno|una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|undici|dodici)? ?(giorni|giorno|settimane|settimana|mesi|mese|anni|anno)\b/)){
       const n=mt[1]?(+mt[1]||NUM_IT[mt[1]]||1):1,u=mt[2],dt=new Date(T);
-      if(u.startsWith('giorn'))dt.setDate(dt.getDate()-n+1);else if(u.startsWith('settiman'))dt.setDate(dt.getDate()-7*n+1);else if(u.startsWith('mes')){const dd=dt.getDate();dt.setDate(1);dt.setMonth(dt.getMonth()-n);dt.setDate(Math.min(dd,new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate()))}else dt.setFullYear(dt.getFullYear()-n);
+      // R3-2: mesi e anni come giorni e settimane: oggi compreso, il giorno di n mesi fa escluso («ultimo mese» il 20 dicembre = 21 novembre–20 dicembre).
+      // Prima partiva dal 20 novembre: 31 giorni, e una spesa del 20 di ogni mese (rata, affitto) si contava due volte
+      if(u.startsWith('giorn'))dt.setDate(dt.getDate()-n+1);else if(u.startsWith('settiman'))dt.setDate(dt.getDate()-7*n+1);else{const k=u.startsWith('mes')?n:12*n,dd=dt.getDate();dt.setDate(1);dt.setMonth(dt.getMonth()-k);dt.setDate(Math.min(dd,new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate())+1)}
       const un={giorn:['giorno','giorni'],settiman:['settimana','settimane'],mes:['mese','mesi'],ann:['anno','anni']}[u.replace(/^(giorn|settiman|mes|ann).*/,'$1')];
       per(dISO(dt),today,n===1?`nell\u2019ultim${un[0]==='settimana'?'a':'o'} ${un[0]}`:`negli ultimi ${n} ${un[1]}`.replace('ultimi '+n+' settimane','ultime '+n+' settimane'));
     }
@@ -6235,7 +6449,9 @@ function parseAsk(raw){
   const words=content.filter(w=>!used.has(w));
   if(cats.size||op!=='sum'||kind!=='exp')structured=true;
   if(!structured)return null;
-  return{from,to,plabel:plabel||'in tutto',kind,op,cats:[...cats],words};
+  // R3-6: periodi a mesi interi che arrivano a oggi («questo mese», «quest'anno», «da marzo a oggi»): lo stipendio del mese in corso conta intero
+  const wholeM=/^(questo mese|quest\u2019anno)$| a oggi$/.test(plabel);
+  return{from,to,plabel:plabel||'in tutto',kind,op,cats:[...cats],words,perMonth,wholeM};
 }
 function askMatch(a){
   const inP=e=>(!a.from||e.date>=a.from)&&e.date<=a.to;
@@ -6246,7 +6462,9 @@ function askMatch(a){
 }
 function askSalary(a){let t=0;   // per periodi brevi (oggi, questa settimana) solo la parte dello stipendio dei giorni chiesti
   for(const[k,v]of Object.entries(state.salary)){if(!((!a.from||k>=a.from.slice(0,7))&&k<=a.to.slice(0,7)))continue;
-    const[y,m]=k.split('-').map(Number),dim=new Date(y,m,0).getDate(),f0=a.from&&a.from.slice(0,7)===k?+a.from.slice(8):1,t0=a.to.slice(0,7)===k?+a.to.slice(8):dim;
+    // R3-6: mese preso dal 1° fino a oggi («questo mese», «quest'anno»): lo stipendio del mese conta intero, come in Home, Analisi e Anno
+    // (prima i 20/31 dello stipendio: «hai speso più delle entrate di 2.207 €» con la Home a −1.440 €). Periodi brevi: la parte dei giorni chiesti
+    const[y,m]=k.split('-').map(Number),dim=new Date(y,m,0).getDate(),f0=a.from&&a.from.slice(0,7)===k?+a.from.slice(8):1,t0=a.to.slice(0,7)===k&&!(a.wholeM&&f0===1)?+a.to.slice(8):dim;
     t+=v*Math.max(0,t0-f0+1)/dim}
   return round2(t)}
 function renderAsk(a){
@@ -6265,7 +6483,11 @@ function renderAsk(a){
     ans=`${cap(per)} hai incassato <b>${euro(t2)}</b>${a.words.length?'':' tra stipendi e altre entrate'}.`;
   }else if(!n){ans=`Non trovo spese ${what?'per '+what+' ':''}${per}.`}
   else if(a.op==='count')ans=`${cap(per)} ${what?'per '+what+' ':''}hai fatto <b>${n}</b> ${n===1?'spesa':'spese'}, per un totale di ${euro(tot)}.`;
-  else if(a.op==='avg'){const mm=Math.max(1,months.size);ans=`${cap(per)} ${what?'per '+what+' ':''}spendi in media <b>${euro(tot/mm)}</b> al mese (${euro(tot/n)} a spesa).`}
+  // R3-3: «quanto mi costa al mese» = media sui 12 mesi chiesti, anche quelli senza spese (prima: solo sui mesi con spese, cifra gonfiata);
+  // se usi l'app da meno di un anno, sui mesi da quando ci sono spese
+  else if(a.op==='avg'){let mm=Math.max(1,months.size);
+    if(a.perMonth){ensureIdx();let f=a.from.slice(0,7);const first=[...monthExp.keys()].reduce((x,k)=>k<x?k:x,'9999');if(first>f)f=first;
+      const[fy,fm]=f.split('-').map(Number),[ty,tm]=a.to.slice(0,7).split('-').map(Number);mm=Math.max(mm,(ty-fy)*12+tm-fm+1)}ans=`${cap(per)} ${what?'per '+what+' ':''}spendi in media <b>${euro(tot/mm)}</b> al mese (${euro(tot/n)} a spesa).`}
   else if(a.op==='max'){const mx=exp.reduce((b,e)=>e.amount>b.amount?e:b);ans=`La spesa più cara ${what?'per '+what+' ':''}${per}: <b>${euro(mx.amount)}</b> il ${itDate(mx.date)} · ${esc(mx.note||mx.category)}.`}
   else if(a.op==='top'){
     const by=Object.create(null);for(const e of exp)by[e.category]=(by[e.category]||0)+e.amount;const top=Object.entries(by).sort((x,y2)=>y2[1]-x[1]);
@@ -6352,6 +6574,9 @@ function parseBill(text){
 async function scanBill(file){
   if(!file)return;
   if(file.size>8*1048576){toast('PDF troppo grande (massimo 8 MB)');return}
+  // R4: un file vuoto o che non è un PDF non va allegato alla spesa (prima restava come «Bolletta allegata» illeggibile)
+  {let h='';try{h=new TextDecoder().decode(new Uint8Array(await file.slice(0,1024).arrayBuffer()))}catch{}
+    if(!h.includes('%PDF-')){toast('Questo file non è un PDF leggibile: scegli il PDF della bolletta');return}}
   const my=++scanToken;
   show('dash');setKind('exp');openAdd(null,true);
   let data;try{data=await blobToDataURL(new Blob([await file.arrayBuffer()],{type:'application/pdf'}))}catch{toast('Non riesco a leggere il file');return}
@@ -6361,6 +6586,7 @@ async function scanBill(file){
   let b;
   try{b=parseBill(await pdfText(new Uint8Array(await file.arrayBuffer()),p=>{if(my===scanToken)setReceiptBox('Lettura della bolletta…','Bolletta scansionata: la leggo come una foto',p)}))}
   catch(err){if(my!==scanToken)return;logError(err,'bolletta PDF');
+    if(/Invalid ?PDF/i.test(String(err?.name)+' '+String(err?.message))){clearPendingReceipt();toast('Il PDF è rovinato e non si apre: non l’ho allegato. Inserisci importo e data a mano.');return}
     setReceiptBox('📄 Bolletta allegata','Non sono riuscito a leggerla'+(navigator.onLine?'':' (sei offline e il lettore PDF non è ancora stato scaricato)')+': inserisci importo e data a mano.',null);return}
   if(my!==scanToken||!pendingReceipt)return;
   if(b.amount)$('aAmount').value=numIn(b.amount);
@@ -6387,11 +6613,13 @@ async function scanBill(file){
 const abSupported=()=>'showDirectoryPicker' in window&&isSecureContext;
 let abDir=null,abBusy=false;
 async function abLoad(){if(!abSupported())return null;try{abDir=await idb.kv.get('autoBackupDir')||null}catch{abDir=null}return abDir}
-async function backupJsonText(){
+// Testo del backup con gli allegati (cedolini, foto degli scontrini, file dei Documenti). light: senza le foto degli scontrini
+async function backupJsonText(light){
   const out={...structuredClone(state),schema:SCHEMA,appVersion:APP_VERSION};let missing=0;
-  for(const p of[...Object.values(out.payslips),...out.expenses.filter(e=>e.receipt).map(e=>e.receipt),...out.docs.filter(d=>d.file).map(d=>d.file)])
+  if(light)for(const e of out.expenses)if(e.receipt)delete e.receipt.data;   // leggero: le foto restano solo come riferimento
+  for(const p of[...Object.values(out.payslips),...(light?[]:out.expenses.filter(e=>e.receipt).map(e=>e.receipt)),...out.docs.filter(d=>d.file).map(d=>d.file)])
     if(!p.data){const d=await idb.get(p.fid).catch(()=>null);if(d)p.data=d;else missing++}
-  return{text:JSON.stringify(out),missing};
+  return{text:await jsonAsync(out),missing};   // R5: stesso testo di JSON.stringify, le spese a pezzi (con 50.000 spese era un blocco di ~0,5 s)
 }
 async function abWrite(interactive){
   if(!abDir||abBusy)return false;abBusy=true;
@@ -6605,7 +6833,7 @@ async function xlsxBook(buf){
         const L=((c.getAttribute('r')||'').match(/^[A-Z]{1,3}/)||[''])[0],ci=L?colIdx(L):row.length;
         if(ci>=IMP_MAXCOL)continue;
         const t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0]?.textContent,fe=c.getElementsByTagName('f')[0];
-        row[ci]=t==='s'?sst[+v]??'':t==='inlineStr'?[...c.getElementsByTagName('t')].map(x=>x.textContent).join(''):t==='str'||t==='e'||t==='b'?v??'':v==null?'':Number(v);
+        row[ci]=t==='s'?sst[+v]??'':t==='inlineStr'?[...c.getElementsByTagName('t')].map(x=>x.textContent).join(''):t==='str'||t==='e'||t==='b'||t==='d'?v??'':v==null?'':Number(v);   // R4: t="d" = data scritta come testo ISO (es. 2026-11-05T00:00:00): prima diventava NaN
         if(fe){const si=fe.getAttribute('si'),ft=fe.textContent;if(ft&&si!=null)shared[si]=ft;fx.set(ri+','+ci,ft||(si!=null&&shared[si])||'#')}
       }
       rows[ri]=[...row].map(x=>x??'');
@@ -6649,7 +6877,20 @@ function csvRows(text){
     const[len,freq]=Object.entries(cnt).map(([a,b])=>[+a,b]).filter(([a])=>a>1).sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0]||[0,0];
     const sc=freq*100+len;if(len>1&&sc>bs){bs=sc;best=d}
   }
-  return parseCsv(text,best);
+  const rows=parseCsv(text,best);rows.delim=best;return rows;
+}
+// R4: CSV con la virgola come separatore e importi all'italiana SENZA virgolette («05/11/2026,Bar,-2,50»): l'importo si spezzava in «-2» e «50»
+// e l'app importava 2 € invece di 2,50 €, senza dirlo. Se una riga ha più campi dell'intestazione, si riuniscono «numero» + «2 cifre».
+function commaAmounts(rows){
+  const hi=rows.slice(0,40).findIndex(r=>{const m=mapHeader(r);return m.date>=0&&(m.amount>=0||m.debit>=0||m.credit>=0)});
+  if(hi<0)return rows;
+  const H=rows[hi].length,INT=/^[-+(\u2212\u2010-\u2014\uFE63\uFF0D]?(\d{1,3}(\.\d{3})*|\d+)$/,DEC=/^\d{2}\)?$/;   // giudice 74: anche col meno tipografico («−1.234,56», R4-5)
+  return rows.map((r,i)=>{
+    if(i<=hi||r.length<=H)return r;
+    const o=[...r];
+    for(let k=0;k<o.length-1&&o.length>H;k++)if(INT.test(o[k])&&DEC.test(o[k+1]))o.splice(k,2,o[k]+','+o[k+1]);
+    return o;
+  });
 }
 function htmlRows(text){
   const doc=new DOMParser().parseFromString(text,'text/html');
@@ -6668,22 +6909,26 @@ async function readBook(file){
   else if(u[0]===0xFE&&u[1]===0xFF)text=new TextDecoder('utf-16be').decode(u);
   else try{text=new TextDecoder('utf-8',{fatal:true}).decode(u)}catch{text=new TextDecoder('windows-1252').decode(u)}
   text=text.replace(/^﻿/,'');
-  return[{name:file.name,rows:/^\s*</.test(text)?htmlRows(text):csvRows(text),fx:new Map(),notes:new Map()}];
+  const rows=/^\s*</.test(text)?htmlRows(text):csvRows(text);
+  return[{name:file.name,rows,delim:rows.delim||'',fx:new Map(),notes:new Map()}];
 }
 const MESI={gen:1,feb:2,mar:3,apr:4,mag:5,giu:6,lug:7,ago:8,set:9,ott:10,nov:11,dic:12,jan:1,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,dec:12};
 const okDate=(Y,M,D)=>M<1||M>12||D<1||Y<1990||Y>2100||D>new Date(Y,M,0).getDate()?'':`${Y}-${pad(M)}-${pad(D)}`;
+// R4: anno a due cifre: «31/12/99» è il 1999, non il 2099 (oltre l'anno prossimo si torna al secolo scorso)
+const yy2=n=>2000+n>new Date().getFullYear()+1?1900+n:2000+n;
 function parseBankDate(v){
   if(typeof v==='number')return v>20000&&v<80000?new Date(Math.round((v-25569)*864e5)).toISOString().slice(0,10):'';
   const t=String(v||'').trim();let mt;
   if(mt=t.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))return okDate(+mt[1],+mt[2],+mt[3]);
-  if(mt=t.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})(?!\d)/))return okDate(mt[3].length===2?2000+ +mt[3]:+mt[3],+mt[2],+mt[1]);
-  if(mt=t.match(/^(\d{1,2})[\s\-\/]+([a-zA-Zà-ú]{3})[a-zà-ú]*\.?[\s\-\/]+(\d{2,4})/i)){const M=MESI[mt[2].toLowerCase()];if(M)return okDate(mt[3].length===2?2000+ +mt[3]:+mt[3],M,+mt[1])}
+  if(mt=t.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})(?!\d)/))return okDate(mt[3].length===2?yy2(+mt[3]):+mt[3],+mt[2],+mt[1]);
+  if(mt=t.match(/^(\d{1,2})[\s\-\/]+([a-zA-Zà-ú]{3})[a-zà-ú]*\.?[\s\-\/]+(\d{2,4})/i)){const M=MESI[mt[2].toLowerCase()];if(M)return okDate(mt[3].length===2?yy2(+mt[3]):+mt[3],M,+mt[1])}
   if(/^\d{5}(\.\d+)?$/.test(t))return parseBankDate(+t);
   return'';
 }
+// R4: anche il segno meno tipografico («−2,50», «–2,50»: pagine HTML, file .xls): prima la riga veniva saltata senza dirlo
 function parseBankNum(v){
   if(typeof v==='number')return round2(v);
-  let t=String(v||'').replace(/[\s  ']/g,'').replace(/€|eur(o)?/gi,'');
+  let t=String(v||'').replace(/[\u2212\u2010\u2011\u2012\u2013\u2014\uFE63\uFF0D]/g,'-').replace(/[\s  ']/g,'').replace(/€|eur(o)?/gi,'');
   if(!t)return NaN;
   let neg=false;
   if(/^\(.*\)$/.test(t)){neg=true;t=t.slice(1,-1)}
@@ -6754,6 +6999,8 @@ const hashStr=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))
 const GENERIC_RE=/^(bonifico|pagamento|pagamenti|addebito|accredito|prelievo|operazione|debit|credit|giroconto|commissioni|disposizione|sdd|pos|carta|acquisto)( \w+)?$/i;
 const SAL_RE=/stipend|emolument|retribuz|salary|payroll|cedolino|competenze mese|accredito competenze/i;
 const SKIP_RE=/^(saldo|totale|saldo iniziale|saldo finale|saldo contabile|saldo disponibile)\b/i;
+// R4: movimenti tolti con «Annulla» subito dopo un'importazione: se ricarichi lo stesso file tornano proposti (prima risultavano «importati e poi eliminati», tutti spenti)
+const IMP_UNDO_MAX=20000,impUndone=new Set(Array.isArray(local.impUndo)?local.impUndo:[]);
 const imp={rows:[],map:null,txs:[],flip:false,filter:'all',name:'',limit:200,mode:'list',book:[],qs:[],ans:{},over:{},qstat:{},lab:{},newCats:{}};
 function buildTxs(){
   Object.assign(imp,{qs:[],qstat:{},lab:{},newCats:{},budPlan:null,kindN:0});
@@ -6779,7 +7026,8 @@ function buildTxs(){
     const dA=String(map.desc>=0?r[map.desc]??'':'').trim(),dB=String(map.desc2>=0?r[map.desc2]??'':'').trim();
     const desc=[dA,dB].filter(Boolean).join(' · ');
     let note=cleanDesc(dA);
-    if(dB&&(note.length<4||GENERIC_RE.test(note)||!dA))note=cleanDesc(dB)+(dA&&note.length>=4?' · '+note:'');
+    // R4: un nome corto ma vero («Bar», «Eni», «Q8») resta: prima veniva sostituito dalla causale generica («Pagamento POS»)
+    if(dB&&(note.length<4||GENERIC_RE.test(note)||!dA)){const nb=cleanDesc(dB);if(!(dA&&note.length<4&&!GENERIC_RE.test(note)&&(GENERIC_RE.test(nb)||GENERIC_RE.test(dB.trim()))))note=nb+(dA&&note.length>=4?' · '+note:'')}
     if(bf)note=bfCell(dA);   // file di Budget Flow: la nota è già quella scritta da te, non va «ripulita» come una causale della banca
     if(SKIP_RE.test(desc))continue;
     const kind=v<0?'exp':'inc',amount=round2(Math.abs(v)),key=`${date}|${v}|${nrm(desc)}`;
@@ -6798,12 +7046,14 @@ function buildTxs(){
     txs.push(tx);
     if(lt)qStat(lt.q,amount,note);
   }
+  for(const x of imp.salRows||[]){const date=`${x.Y}-${pad(x.M)}-01`;
+    txs.push({date,amount:x.v,kind:'inc',desc:'Stipendio del mese',note:'Stipendio del mese',id:'bk_'+hashStr('stipendio|'+date+'|'+x.v),future:date>today,sal:true,cat:'',doubt:'',manual:false})}
   // Doppioni: già importati (stesso id) o inseriti a mano (stesso importo, data entro 3 giorni)
   const ids=new Set([...state.expenses,...state.incomes].map(e=>e.id)),used=new Set();
   const dd=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5;
   for(const t of txs){
     t.dup='';
-    if(ids.has(t.id)||state.tomb[t.id])t.dup=state.tomb[t.id]?'Importato in passato e poi eliminato':'Già importato';
+    if(ids.has(t.id)||(state.tomb[t.id]&&!impUndone.has(t.id)))t.dup=ids.has(t.id)?'Già importato':'Importato in passato e poi eliminato';
     else if(t.sal&&state.salary[t.date.slice(0,7)])t.dup='Stipendio del mese già inserito';
     else{
       const pool=t.kind==='exp'?expMonth(...t.date.split('-').map(Number)).concat(expMonth(...shiftYm(t.date,-1)),expMonth(...shiftYm(t.date,1))):state.incomes;
@@ -7050,7 +7300,7 @@ function buildGrid(){
   for(const t of txs){
     if(t.kind!=='exp'){t.dup=t.dup||(t.future?'Mese futuro':'');continue}
     const ex=byId.get(t.id);t.dup='';
-    if(state.tomb[t.id])t.dup='Importato in passato e poi eliminato';
+    if(state.tomb[t.id]&&!impUndone.has(t.id))t.dup='Importato in passato e poi eliminato';
     else if(ex){if(Math.abs(ex.amount-t.amount)<.005)t.dup='Già importato';else changed.push([t,ex])}
     else{
       const[Y,M]=t.date.split('-').map(Number);
@@ -7156,17 +7406,25 @@ function renderImp(){
   if(imp.filter==='doubt'&&!nDoubt)imp.filter='all';
   document.querySelectorAll('#impFilter button').forEach(b=>b.classList.toggle('on',b.dataset.f===imp.filter));
 }
+// R4: file Excel creato da Budget Flow: anche il foglio «Stipendi» (Anno, Mese, Nome mese, Stipendio) torna nell'app. Prima si perdevano.
+function bfSalaries(book){
+  const sh=book.find(x=>x.name==='Stipendi'),h=sh?.rows[0]?.slice(0,4).map(nrm).join('|');
+  if(h!=='anno|mese|nome mese|stipendio')return[];
+  return sh.rows.slice(1).map(r=>({Y:+r[0],M:+r[1],v:typeof r[3]==='number'?round2(r[3]):parseBankNum(r[3])}))
+    .filter(x=>Number.isInteger(x.Y)&&x.Y>=1990&&x.Y<=2100&&Number.isInteger(x.M)&&x.M>=1&&x.M<=12&&x.v>0&&x.v<=MAX_AMT);
+}
 const rebuildImp=()=>{if(imp.mode==='grid')buildGrid();else buildTxs();renderImp()};
 async function startImport(file){
   if(!file)return;
   try{
     const book=(await readBook(file)).map(sh=>({...sh,rows:sh.rows.map(r=>(r||[]).map(x=>typeof x==='string'?x.trim():x))}));
+    if(book.length===1&&book[0].delim===',')book[0].rows=commaAmounts(book[0].rows);
     Object.assign(imp,{book,ans:{},over:{},flip:false,filter:'all',name:file.name,limit:200,mode:'list',skipped:[],neg:0});
     if(book.some(sh=>gridHead(sh.rows))){imp.mode='grid';buildGrid();if(!imp.txs.length&&!imp.qs.length)imp.mode='list'}
     if(imp.mode==='list'){
       const rows=listRows(book);
       if(!rows.length||!rows.some(r=>r&&r.length))throw new Error('Il file è vuoto');
-      Object.assign(imp,{rows,map:detectColumns(rows)});
+      Object.assign(imp,{rows,map:detectColumns(rows),salRows:bfSalaries(book)});
       if(imp.map.date<0)imp.map.head=-1;
       buildTxs();
       // Se quasi tutto risulta "entrata" la banca scrive le spese in positivo: inverto il segno
@@ -7184,7 +7442,7 @@ function doImport(){
   if(created.length)state.cats.sort((a,b)=>a.localeCompare(b,'it'));
   const have=new Set([...state.expenses,...state.incomes].map(e=>e.id));
   for(const t of chosen){
-    if(t.upd){const e=state.expenses.find(x=>x.id===t.upd);if(e){updPrev.push({...e});e.amount=t.amount;if(t.note)e.note=t.note;e.u=now();nu++;continue}}
+    if(t.upd){const e=state.expenses.find(x=>x.id===t.upd);if(e){updPrev.push({...e});e.amount=t.amount;if(t.note)e.note=t.note;e.u=nowFor(e);nu++;continue}}
     let id=t.id;while(have.has(id))id=t.id+'_'+Math.random().toString(36).slice(2,6);have.add(id);
     if(t.kind==='exp'){const o={id,date:t.date,amount:t.amount,category:state.cats.includes(t.cat)?t.cat:(state.cats.includes('Altro')?'Altro':state.cats[0]),note:t.note,u:now(),src};if(t.tag)o.tag=t.tag;if(t.acc)o.acc=t.acc;state.expenses.push(o);added.push(id);ne++}
     // due stipendi nello stesso mese (es. tredicesima): il secondo si somma, non cancella il primo
@@ -7197,7 +7455,7 @@ function doImport(){
     const bc=Object.create(null),bg=Object.create(null);
     for(const b of imp.budPlan){const t=b.t;if(t.g)bg[t.g.id]=round2((bg[t.g.id]||0)+b.amount);else if(t.cat&&state.cats.includes(t.cat))bc[t.cat]=round2((bc[t.cat]||0)+b.amount)}
     for(const[c,v]of Object.entries(bc)){budPrev.b[c]=state.budgets[c];state.budgets[c]=v;stamp('budgets',c);markBud('c:'+c)}
-    for(const[id,v]of Object.entries(bg)){const g=state.groups.find(x=>x.id===id);if(g){budPrev.g[id]=g.budget;g.budget=v;g.u=now();markBud('g:'+id)}}
+    for(const[id,v]of Object.entries(bg)){const g=state.groups.find(x=>x.id===id);if(g){budPrev.g[id]=g.budget;g.budget=v;g.u=nowFor(g);markBud('g:'+id)}}
   }
   // ricordo le risposte: la prossima volta non chiedo di nuovo
   local.xlsMap=local.xlsMap||{};
@@ -7208,12 +7466,13 @@ function doImport(){
   const nb=Object.keys(budPrev.b).length+Object.keys(budPrev.g).length;
   const parts=[ne&&`${ne} ${ne===1?'spesa':'spese'}`,nu&&`${nu} ${nu===1?'spesa aggiornata':'spese aggiornate'}`,ni&&`${ni} ${ni===1?'entrata':'entrate'}`,ns&&`${ns} ${ns===1?'stipendio':'stipendi'}`,nb&&`${nb} budget`].filter(Boolean);
   toast('Importati: '+parts.join(', '),{label:'Annulla',fn:()=>{
-    const del=new Set(added);for(const id of added)tombstone(id);
+    const del=new Set(added);for(const id of added){tombstone(id);impUndone.add(id)}
+    local.impUndo=[...impUndone].slice(-IMP_UNDO_MAX);writeJSON(LOCAL_KEY,local);
     state.expenses=state.expenses.filter(e=>!del.has(e.id));state.incomes=state.incomes.filter(e=>!del.has(e.id));
-    for(const o of updPrev){const e=state.expenses.find(x=>x.id===o.id);if(e)Object.assign(e,o,{u:now()})}
+    for(const o of updPrev){const e=state.expenses.find(x=>x.id===o.id);if(e)Object.assign(e,o,{u:nowFor(e)})}
     for(const[k,v]of Object.entries(salPrev)){if(v)state.salary[k]=v;else delete state.salary[k];stamp('salary',k)}
     for(const[c,v]of Object.entries(budPrev.b)){if(v==null)delete state.budgets[c];else state.budgets[c]=v;stamp('budgets',c)}
-    for(const[id,v]of Object.entries(budPrev.g)){const g=state.groups.find(x=>x.id===id);if(g){g.budget=v||0;g.u=now()}}
+    for(const[id,v]of Object.entries(budPrev.g)){const g=state.groups.find(x=>x.id===id);if(g){g.budget=v||0;g.u=nowFor(g)}}
     const t=now();
     for(const n of created)if(!state.expenses.some(e=>e.category===n)&&!state.recurring.some(r=>r.category===n)){state.cats=state.cats.filter(c=>c!==n);state.tomb['cat:'+n]=t;if(state.catGroup[n]){delete state.catGroup[n];stamp('catGroup',n)}}
     idxValid=false;learnIdx=null;save();toast('Importazione annullata');
@@ -7307,7 +7566,7 @@ function renderDashGoals(){
     if(!name){ev.preventDefault();return invalid($('gName'),'Scrivi un nome per l’obiettivo')}
     if(!(target>0)){ev.preventDefault();return invalid($('gTarget'),'Inserisci quanto ti serve')}
     if($('gInit').value.trim()&&!(init>=0)){ev.preventDefault();return invalid($('gInit'),'Importo non valido')}
-    if(editing){const g=state.goals.find(x=>x.id===editing);if(g)Object.assign(g,{name,target,deadline:YM_RE.test(dl)?dl:'',u:now()})}
+    if(editing){const g=state.goals.find(x=>x.id===editing);if(g)Object.assign(g,{name,target,deadline:YM_RE.test(dl)?dl:'',u:nowFor(g)})}
     else{const id=newId();state.goals.push({id,name,target,deadline:YM_RE.test(dl)?dl:'',u:now()});
       if(init>0)state.goalMoves.push({id:newId(),goal:id,date:todayStr(),amount:init,note:'Già messo da parte',u:now()})}
     save();toast(editing?'Obiettivo aggiornato':'Obiettivo creato');
@@ -7338,11 +7597,11 @@ function renderDashGoals(){
     else if(b.dataset.gdel){
       const g=state.goals.find(x=>x.id===b.dataset.gdel);if(!g)return;
       if(!confirm(`Eliminare l'obiettivo “${g.name}” e il suo storico?`))return;
-      for(const mv of state.goalMoves)if(mv.goal===g.id)tombstone(mv.id);
-      state.goalMoves=state.goalMoves.filter(mv=>mv.goal!==g.id);state.goals=state.goals.filter(x=>x!==g);tombstone(g.id);save();toast('Obiettivo eliminato');
+      for(const mv of state.goalMoves)if(mv.goal===g.id)tombstone(mv.id,mv);
+      state.goalMoves=state.goalMoves.filter(mv=>mv.goal!==g.id);state.goals=state.goals.filter(x=>x!==g);tombstone(g.id,g);save();toast('Obiettivo eliminato');
     }else if(b.dataset.gmdel){
       const i=state.goalMoves.findIndex(x=>x.id===b.dataset.gmdel);if(i<0||!confirm('Eliminare questo movimento?'))return;
-      tombstone(state.goalMoves[i].id);state.goalMoves.splice(i,1);save();
+      tombstone(state.goalMoves[i].id,state.goalMoves[i]);state.goalMoves.splice(i,1);save();
     }
   });
   $('dashGoalsGo').addEventListener('click',()=>{show('budget');setTimeout(()=>$('goalsCard').scrollIntoView({block:'start',behavior:SMOOTH()}),50)});
@@ -7901,14 +8160,14 @@ function renderAccManage(){
     if(!name){ev.preventDefault();return invalid($('accName'),'Scrivi un nome')}
     if(Number.isNaN(v)){ev.preventDefault();return invalid($('accInit'),'Importo non valido')}
     if(state.accounts.some(a=>sameCat(a.name,name)&&a.id!==accEdit)){ev.preventDefault();return invalid($('accName'),'Esiste già un conto con questo nome')}
-    if(accEdit){const a=accOf(accEdit);a.initial=round2(a.initial+(v-accBalance(a)));Object.assign(a,{name,icon:accIcon,u:now()})}
+    if(accEdit){const a=accOf(accEdit);a.initial=round2(a.initial+(v-accBalance(a)));Object.assign(a,{name,icon:accIcon,u:nowFor(a)})}
     else{state.accounts.push({id:newId(),name,icon:accIcon,initial:round2(v),since:todayStr(),order:state.accounts.reduce((m,a)=>Math.max(m,a.order),0)+1,u:now()});
       if(!accOf(local.lastAcc)){local.lastAcc=state.accounts.at(-1).id;writeJSON(LOCAL_KEY,local)}}
     save();toast(accEdit?'Conto aggiornato':`Conto "${name}" creato: scegli con cosa paghi quando aggiungi una spesa`);
   });
   $('accDel').addEventListener('click',()=>{const a=accOf(accEdit);if(!a)return;
     if(!confirm(`Eliminare il conto "${a.name}"?\nLe spese e le entrate restano: semplicemente non saranno più legate a un conto.`))return;
-    state.accounts=state.accounts.filter(x=>x!==a);tombstone(a.id);$('accDlg').close();save();toast('Conto eliminato')});
+    state.accounts=state.accounts.filter(x=>x!==a);tombstone(a.id,a);$('accDlg').close();save();toast('Conto eliminato')});
   // sposta soldi
   const openTrf=()=>{if(state.accounts.length<2){toast('Servono almeno due conti: creali in Impostazioni → Conti, contanti e debiti',{label:'Vai',fn:goAcc});return}
     const L2=sortedAccs();$('trfFrom').innerHTML=accOptions(L2[0].id);$('trfTo').innerHTML=accOptions((L2.find(a=>/contant|cash/i.test(a.name))||L2[1]).id);
@@ -7952,9 +8211,9 @@ function renderAccManage(){
       $('settleDlg').showModal();return}
     const dd=ev.target.closest('[data-debt-del]');
     if(dd){const d=state.debts.find(x=>x.id===dd.dataset.debtDel);if(!d||!confirm(`Eliminare questa voce con ${d.person} (${euro(d.amount)})?`))return;
-      state.debts=state.debts.filter(x=>x!==d);tombstone(d.id);save();toast('Voce eliminata')}
+      state.debts=state.debts.filter(x=>x!==d);tombstone(d.id,d);save();toast('Voce eliminata')}
     const td=ev.target.closest('[data-trf-del]');
-    if(td){const t=state.transfers.find(x=>x.id===td.dataset.trfDel);if(!t||!confirm('Eliminare questo spostamento?'))return;state.transfers=state.transfers.filter(x=>x!==t);tombstone(t.id);save()}
+    if(td){const t=state.transfers.find(x=>x.id===td.dataset.trfDel);if(!t||!confirm('Eliminare questo spostamento?'))return;state.transfers=state.transfers.filter(x=>x!==t);tombstone(t.id,t);save()}
     const ae=ev.target.closest('[data-acc-edit]');if(ae)openAcc(accOf(ae.dataset.accEdit));
     if(ev.target.closest('[data-goto-acc]'))goAcc();
     const tg=ev.target.closest('[data-tag]');if(tg)openTag(tg.dataset.tag);
@@ -7963,7 +8222,7 @@ function renderAccManage(){
   $('settleForm').addEventListener('submit',ev=>{
     const d=$('settleDate').value;if(!DATE_RE.test(d)){ev.preventDefault();return invalid($('settleDate'),'Data non valida')}
     const acc=$('settleAccWrap').hidden?'':$('settleAcc').value;
-    for(const x of state.debts)if(settleIds.includes(x.id)){x.settled=d;x.settleAcc=acc;x.u=now()}
+    for(const x of state.debts)if(settleIds.includes(x.id)){x.settled=d;x.settleAcc=acc;x.u=nowFor(x)}
     save();toast('Segnato come saldato ✓');
   });
 })();
@@ -8693,7 +8952,7 @@ async function saveDoc(ev){
   ev.preventDefault();
   const title=$('doTitle').value.replace(/\s+/g,' ').trim();if(!title){invalid($('doTitle'),'Scrivi un titolo');return}
   const old=docEditing?state.docs.find(x=>x.id===docEditing):null;
-  const d={...(old||{id:newId()}),title:title.slice(0,60),type:$('doType').value,date:$('doDate').value,expiry:$('doExp').value,exp:$('doLink').value,note:$('doNote').value.trim().slice(0,200),u:now()};
+  const d={...(old||{id:newId()}),title:title.slice(0,60),type:$('doType').value,date:$('doDate').value,expiry:$('doExp').value,exp:$('doLink').value,note:$('doNote').value.trim().slice(0,200),u:old?nowFor(old):now()};
   if(d.expiry&&d.date&&d.expiry<d.date){invalid($('doExp'),'La scadenza è prima della data');return}
   if(docFileNew===false){delete d.file}
   else if(docFileNew){const fid=`pdf_doc_${d.id.replace(/[^\w-]/g,'')}_${Date.now()}`,file={fid,size:docFileNew.size,name:docFileNew.name,mime:docFileNew.mime};
@@ -8705,8 +8964,8 @@ async function saveDoc(ev){
 function delDoc(id){
   const i=state.docs.findIndex(x=>x.id===id);if(i<0)return;const d=state.docs[i];
   if(!confirm(`Eliminare «${d.title}»${d.file?' e il file allegato':''}?`))return;
-  state.docs.splice(i,1);tombstone(d.id);if(sync){sync.pdfDirty=true;writeJSON(SYNC_KEY,sync)}
-  save();toast('Documento eliminato',{label:'Annulla',fn:()=>{d.u=now();state.docs.push(d);save()}});
+  state.docs.splice(i,1);tombstone(d.id,d);if(sync){sync.pdfDirty=true;writeJSON(SYNC_KEY,sync)}
+  save();toast('Documento eliminato',{label:'Annulla',fn:()=>{d.u=nowFor(d);state.docs.push(d);save()}});
 }
 // Avvisi di scadenza (Dashboard › Avvisi e consigli)
 function docTips(add){
@@ -8877,26 +9136,26 @@ function selApply(ev){
   if(act==='cat'&&!state.cats.includes($('sdCat').value))return;
   $('selDlg').close();if(!it.length)return;
   const snap=it.map(({e,kind})=>({kind,e,o:JSON.parse(JSON.stringify(e))}));
-  const restore=()=>{for(const s of snap){for(const k of Object.keys(s.e))delete s.e[k];Object.assign(s.e,s.o,{u:now()})}idxValid=false;save()};
+  const restore=()=>{for(const s of snap){const u=nowFor(s.e);for(const k of Object.keys(s.e))delete s.e[k];Object.assign(s.e,s.o,{u})}idxValid=false;save()};
   let msg='',undo=restore,n=it.length;
-  if(act==='cat'){const c=$('sdCat').value;if(!c||!state.cats.includes(c))return;let k=0;for(const{e,kind}of it)if(kind==='expenses'&&e.category!==c){e.category=c;e.u=now();k++}
+  if(act==='cat'){const c=$('sdCat').value;if(!c||!state.cats.includes(c))return;let k=0;for(const{e,kind}of it)if(kind==='expenses'&&e.category!==c){e.category=c;e.u=nowFor(e);k++}
     msg=k?`Categoria “${c}” per ${k===1?'1 spesa':k+' spese'}`:'Erano già tutte in “'+c+'”'}
-  else if(act==='acc'){const a=$('sdAcc').value;for(const{e}of it){if(a)e.acc=a;else delete e.acc;e.u=now()}msg=a?`Conto “${accOf(a)?.name||''}” per ${n===1?'1 movimento':n+' movimenti'}`:'Conto tolto'}
-  else if(act==='tag'){const t=$('sdTag').value.replace(/\s+/g,' ').trim().slice(0,30);for(const{e}of it){if(t)e.tag=t;else delete e.tag;e.u=now()}msg=t?`Etichetta “${t}” su ${n===1?'1 movimento':n+' movimenti'}`:'Etichetta tolta'}
+  else if(act==='acc'){const a=$('sdAcc').value;for(const{e}of it){if(a)e.acc=a;else delete e.acc;e.u=nowFor(e)}msg=a?`Conto “${accOf(a)?.name||''}” per ${n===1?'1 movimento':n+' movimenti'}`:'Conto tolto'}
+  else if(act==='tag'){const t=$('sdTag').value.replace(/\s+/g,' ').trim().slice(0,30);for(const{e}of it){if(t)e.tag=t;else delete e.tag;e.u=nowFor(e)}msg=t?`Etichetta “${t}” su ${n===1?'1 movimento':n+' movimenti'}`:'Etichetta tolta'}
   else if(act==='date'){const d=$('sdDate').value;if(!DATE_RE.test(d)){invalid($('sdDate'),'Inserisci una data valida');$('selDlg').showModal();return}
-    for(const{e}of it){e.date=d;e.u=now()}msg=`Spostati al ${itDate(d)}`}
+    for(const{e}of it){e.date=d;e.u=nowFor(e)}msg=`Spostati al ${itDate(d)}`}
   else if(act==='dup'){const how=$('sdDup').value,today=todayStr(),made=[];
     for(const{e,kind}of it){let date=e.date;
       if(how==='today')date=today;else if(how==='next'){const[Y,M,D]=e.date.split('-').map(Number),nk=nextYm(ym(Y,M)),[ny,nm]=nk.split('-').map(Number);date=`${nk}-${pad(Math.min(D,new Date(ny,nm,0).getDate()))}`}
       const c={...JSON.parse(JSON.stringify(e)),id:newId(),date,u:now()};delete c.rec;delete c.receipt;delete c.split;state[kind].push(c);made.push([c,kind])}
     msg=n===1?'Movimento duplicato':n+' movimenti duplicati';
-    undo=()=>{for(const[c,kind]of made){const i=state[kind].indexOf(c);if(i>=0){state[kind].splice(i,1);tombstone(c.id)}}idxValid=false;save()}}
+    undo=()=>{for(const[c,kind]of made){const i=state[kind].indexOf(c);if(i>=0){state[kind].splice(i,1);tombstone(c.id,c)}}idxValid=false;save()}}
   else if(act==='del'){const gone=[];
-    for(const{e,kind}of it){const i=state[kind].indexOf(e);if(i<0)continue;state[kind].splice(i,1);tombstone(e.id);gone.push([e,kind])}
+    for(const{e,kind}of it){const i=state[kind].indexOf(e);if(i<0)continue;state[kind].splice(i,1);tombstone(e.id,e);gone.push([e,kind])}
     const linked=state.debts.filter(d=>selIds.has(d.exp)&&!d.settled);
-    if(linked.length){state.debts=state.debts.filter(d=>!linked.includes(d));linked.forEach(d=>tombstone(d.id))}
+    if(linked.length){state.debts=state.debts.filter(d=>!linked.includes(d));linked.forEach(d=>tombstone(d.id,d))}
     msg=n===1?'Movimento eliminato':n+' movimenti eliminati';
-    undo=()=>{for(const[e,kind]of gone){e.u=now();state[kind].push(e)}for(const d of linked){d.u=now();state.debts.push(d)}idxValid=false;save()}}
+    undo=()=>{for(const[e,kind]of gone){e.u=nowFor(e);state[kind].push(e)}for(const d of linked){d.u=nowFor(d);state.debts.push(d)}idxValid=false;save()}}
   idxValid=false;stopSel();save();
   toast(msg,{label:'Annulla',fn:undo});
 }
@@ -9710,8 +9969,31 @@ function saveLoan(ev){
   if(pl.err){er.textContent=pl.err+': controlla i cambi di tasso.';er.hidden=false;return}
   const data={name:$('lnName').value.replace(/\s+/g,' ').trim().slice(0,40)||'Mutuo',P:round2(f.P),tan:Math.round(f.tan*1000)/1000,n:f.n,start:f.start,fee:round2(f.fee),bank:f.bank>0?round2(f.bank):0,ev:evs,u:now()};
   const L=lnEditing&&state.loans.find(x=>x.id===lnEditing);
-  if(L)Object.assign(L,data);else state.loans.push({id:newId(),icon:/prestit|auto|finanz/i.test(data.name)?'🚗':'🏠',...data});
-  $('loanDlg').close();save();toast(L?'Mutuo aggiornato':'Mutuo aggiunto');
+  if(L)Object.assign(L,data,{u:nowFor(L)});else state.loans.push({id:newId(),icon:/prestit|auto|finanz/i.test(data.name)?'🚗':'🏠',...data});
+  $('loanDlg').close();save();
+  const LL=L||state.loans[state.loans.length-1],off=loanRecOffer(LL),msg=L?'Mutuo aggiornato':'Mutuo aggiunto';
+  if(off)toast(`${msg}. Vuoi la spesa ricorrente della rata (${euro(off.amount)} il giorno ${off.day})? Così «Oggi puoi spendere» la tiene da parte.`,{label:'Crea ricorrente',fn:()=>loanRecCreate(LL.id)});
+  else toast(msg);
+}
+/* Scelta dell'utente (74): un prestito segnato solo in Piani non toglie la rata da «Oggi puoi spendere». Quando lo salvi, se non c'è
+   già una ricorrente attiva che sembra la sua rata (stessa regola dei Prossimi 30 giorni: importo ±1% e nome/categoria da rata),
+   l'app propone di crearla: un tocco, nessun numero cambia senza che tu lo chieda. */
+function loanRecOffer(L){
+  if(!L)return null;let I;try{I=loanInfo(L)}catch{return null}
+  if(!I.next)return null;
+  const k=I.paid+1,date=isoDate(loanDate(L,k)),mk=date.slice(0,7),tot=I.next.tot,same=a=>Math.abs(a-tot)<=Math.max(1,tot*.01);
+  const lnN=nrm(L.name),like=(c,n)=>{const t=nrm(`${c||''} ${n||''} ${grpOf(c)?.name||''}`);return LOAN_LIKE.test(t)||(lnN.length>=3&&t.includes(lnN))};
+  if(state.recurring.some(r=>(!r.end||r.end>=mk)&&same(r.amount)&&like(r.category,r.note)))return null;
+  return{amount:round2(tot),day:+L.start.slice(8,10),start:mk,end:I.end?isoDate(I.end).slice(0,7):''};
+}
+function loanRecCreate(id){
+  const L=state.loans.find(x=>x.id===id),o=loanRecOffer(L);if(!o)return toast('C\'è già una ricorrente per questa rata');
+  const car=/prestit|auto|finanz|leasing/.test(nrm(L.name)),pick=state.cats.filter(c=>LOAN_LIKE.test(nrm(c)));
+  const cat=pick.find(c=>car?/prestit|finanz|leasing/.test(nrm(c)):/mutu/.test(nrm(c)))||pick[0]||addCategory(car?'Prestiti':'Mutuo',{reuse:true});
+  if(!cat)return;
+  state.recurring.push({id:newId(),day:o.day,amount:o.amount,category:cat,note:L.name,start:o.start,end:o.end,u:now()});
+  runRecurring();save();
+  toast(`Ricorrente creata: ${euro(o.amount)} ogni mese il giorno ${o.day}, in «${cat}»`,{label:'Vedi',fn:()=>show('budget')});
 }
 // ---- piano completo
 let lnPlanId=null;
@@ -9742,8 +10024,8 @@ function loanCsv(){
   on('lnNew','click',()=>openLoan(null));on('lnCancel','click',()=>$('loanDlg').close());on('loanForm','submit',saveLoan);
   on('lnPlanX','click',()=>$('lnPlanDlg').close());on('lnPlanOk','click',()=>$('lnPlanDlg').close());on('lnCsv','click',loanCsv);
   on('lnDel','click',()=>{const L=state.loans.find(x=>x.id===lnEditing);if(!L||!confirm(`Eliminare «${L.name}»?`))return;
-    const i=state.loans.indexOf(L);state.loans.splice(i,1);tombstone(L.id);$('loanDlg').close();save();
-    toast('Mutuo eliminato',{label:'Annulla',fn:()=>{if(state.loans.includes(L))return;L.u=now();state.loans.splice(i,0,L);save()}})});
+    const i=state.loans.indexOf(L);state.loans.splice(i,1);tombstone(L.id,L);$('loanDlg').close();save();
+    toast('Mutuo eliminato',{label:'Annulla',fn:()=>{if(state.loans.includes(L))return;L.u=nowFor(L);state.loans.splice(i,0,L);save()}})});
   for(const id of['lnP','lnTan','lnN','lnStart','lnFee','lnBank'])$(id).addEventListener('input',lnPreview);
   $('lnNu').addEventListener('change',()=>{const v=Math.round(Number(String($('lnN').value).replace(/\D/g,'')));   // cambia unità senza cambiare la durata
     if(v>0)$('lnN').value=String($('lnNu').value==='y'?Math.max(1,Math.round(v/12)):v*12);lnPreview()});
@@ -9765,7 +10047,7 @@ function loanCsv(){
     if(b.dataset.lnMode){const sm=lnSim.get(b.dataset.id);if(sm){sm.mode=b.dataset.lnMode;renderLoans()}return}
     if(b.dataset.lnSimsave){const L=state.loans.find(x=>x.id===b.dataset.lnSimsave),sm=lnSim.get(L?.id);if(!L||!sm)return;const a=parseNum(sm.amt),k=loanKOf(L,sm.ym);
       if(!(a>0&&k>=1&&k<=L.n))return;if(!confirm(`Registrare un versamento di capitale di ${euro(a)} insieme alla rata di ${lnMonth(loanDate(L,k))}? ${sm.mode==='durata'?'La durata':'La rata'} verrà ricalcolata.`))return;
-      L.ev.push({t:'extra',k,amount:a,mode:sm.mode==='durata'?'durata':'rata'});L.u=now();lnSim.delete(L.id);save();toast(sm.mode==='durata'?'Versamento registrato: durata ricalcolata':'Versamento registrato: rata ricalcolata')}
+      L.ev.push({t:'extra',k,amount:a,mode:sm.mode==='durata'?'durata':'rata'});L.u=nowFor(L);lnSim.delete(L.id);save();toast(sm.mode==='durata'?'Versamento registrato: durata ricalcolata':'Versamento registrato: rata ricalcolata')}
   });
   // il risultato si aggiorna mentre scrivi, senza perdere il punto in cui stai scrivendo
   box.addEventListener('input',ev=>{const x=ev.target.closest('[data-ln-sim]');if(!x)return;const sm=lnSim.get(x.dataset.id);if(!sm)return;sm[x.dataset.lnSim]=x.value;
@@ -9802,6 +10084,8 @@ function budItems(){
    avvisi della Home), in linea (quanto resta e quanto al giorno) o, nei mesi passati, rispettato. */
 function budState(x,isCur){
   const f=isCur?x.f:null,proj=f?.proj??null;
+  // superato solo per le spese con data futura: «a rischio», non «superato» (stessa regola della Home: conta lo speso fino a oggi)
+  if(x.v>x.b+.005&&f&&f.spent!=null&&f.spent<=x.b+.005)return{k:'risk',proj,perDay:0,txt:`A rischio: le spese in programma lo superano di ${euro(x.v-x.b)}`};
   if(x.v>x.b+.005)return{k:'over',proj,txt:`Superato di ${euro(x.v-x.b)}`+(proj!=null&&proj>x.v+1?` · a fine mese circa ${euroInt(proj)} se continui così`:'')};
   if(f&&f.overDay&&!f.over){
     const rest=round2(x.b-f.spent-f.fixedLeft),perDay=Math.max(0,rest/Math.max(1,f.daysLeft));
@@ -9875,6 +10159,7 @@ function goalEta(g){
 }
 
 // ---- Prossimi 30 giorni (da «Regia»): entrate e uscite previste, saldo dei conti giorno per giorno e punto più basso
+const LOAN_LIKE=/mutu|\brat[ae]\b|prestit|finanz|leasing|\bcessione\b/;   // testo normalizzato (nrm): voci che sembrano la rata di un prestito
 function next30(days=30){
   ensureIdx();
   const t=new Date(),Y=t.getFullYear(),M=t.getMonth()+1,d=t.getDate(),today=todayStr(),cur=today.slice(0,7);
@@ -9899,8 +10184,12 @@ function next30(days=30){
   for(const L of state.loans){let I;try{I=loanInfo(L)}catch{continue}
     for(let k=I.paid+1;k<=I.rows.length;k++){const date=isoDate(loanDate(L,k));if(date>end)break;if(date<=today)continue;
       const tot=I.rows[k-1].tot,mk=date.slice(0,7),same=a=>Math.abs(a-tot)<=Math.max(1,tot*.01),[ly,lm]=mk.split('-').map(Number);
-      if(items.some(x=>x.out&&x.date.slice(0,7)===mk&&same(x.amount))||expMonth(ly,lm).some(e=>same(e.amount))
-        ||state.recurring.some(r=>r.start<=mk&&(!r.end||r.end>=mk)&&!state.tomb[`r_${r.id}_${mk}`]&&same(r.amount)))continue;
+      // R3-1: conta come «rata già pagata» solo una voce che sembra la rata (categoria, nota o gruppo con mutuo/rata/prestito…
+      // o il nome del prestito): prima bastava una spesa qualsiasi con lo stesso importo (±1%), es. una spesa al supermercato da 45 €
+      // faceva sparire la rata da 45 € del finanziamento del telefono dai Prossimi 30 giorni
+      const lnN=nrm(L.name),like=(c,n)=>{const t=nrm(`${c||''} ${n||''} ${grpOf(c)?.name||''}`);return LOAN_LIKE.test(t)||(lnN.length>=3&&t.includes(lnN))};
+      if(items.some(x=>x.out&&x.date.slice(0,7)===mk&&same(x.amount)&&like(x.category,x.title))||expMonth(ly,lm).some(e=>same(e.amount)&&like(e.category,e.note))
+        ||state.recurring.some(r=>r.start<=mk&&(!r.end||r.end>=mk)&&!state.tomb[`r_${r.id}_${mk}`]&&same(r.amount)&&like(r.category,r.note)))continue;
       items.push({date,amount:tot,title:'Rata '+L.name,category:'',icon:L.icon||'🏠',kind:'loan',out:1})}}
   // stipendio dei mesi che iniziano nella finestra: solo quello già inserito (campo «Stipendio» di quel mese), segnato al 1° del mese
   // come fa l'app. Scelta dell'utente (giudice 68): nessuna stima «come l'ultimo stipendio»; le entrate future registrate contano già sopra.
@@ -10170,6 +10459,9 @@ $('bootCopy').addEventListener('click',async()=>{const t=diagReport().text+'\n\n
   step('aggiornamenti',renderUpdate);
   step('promemoria',()=>{renderRem();remWrite();remSchedule();setTimeout(remCheck,2500)});
   migratePdfs().catch(err=>logError(err,'allegati')).then(()=>{syncSt.lastAuto=Date.now();syncNow()});
+  if(renewLeft)step('rinnovo interrotto',()=>{const L=renewLeft;renewLeft=null;
+    toast('«Rinnova la cifratura» non era finito: tutto è come prima (stesso cloud e stessa passphrase). Puoi riprovare da Impostazioni.');
+    for(const id of L.ids)gh('/gists/'+id,{method:'DELETE',token:L.token}).catch(err=>logError(err,'rinnovo interrotto'))});
   setTimeout(()=>checkUpdate(),3000);
   setTimeout(()=>{try{warmSearch()}catch{}},2000);   // le domande dalla Home trovano il testo già pronto (lavoro a pezzi nei momenti liberi)
   setTimeout(()=>{try{subLimNotice()}catch(err){logError(err,'avviso sotto-limiti')}},1500);

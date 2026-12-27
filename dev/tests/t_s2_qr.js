@@ -81,7 +81,11 @@ const NEWDIR=ROOT,haveOld=fs.existsSync(path.join(OLD,'app.js'))&&path.resolve(O
 if(haveOld){
   GH.gists.clear();
   const po=await device(b,OLD,{name:'vecchio-A'});await go(po);
-  await po.evaluate(()=>{show('dati')});await po.fill('#syncToken',T1);await po.fill('#syncPass',PASS_OLD);await po.click('#btnConnect');await waitSync(po);
+  // R1: la copia «vecchia» può essere già la 2026.12.73 (QR cifrato, passphrase ≥ 12 per un cloud nuovo): allora il confronto
+  // «prima» del QR non ha senso e si salta, ma il punto 6 (sincronizzazione creata dalla copia vecchia → nuova) si fa comunque
+  const preQR=!fs.readFileSync(path.join(OLD,'app.js'),'utf8').includes('function sealPair');
+  await po.evaluate(()=>{show('dati')});await po.fill('#syncToken',T1);await po.fill('#syncPass',preQR?PASS_OLD:PASS_OLD+'-ancora-lunga');await po.click('#btnConnect');await waitSync(po);
+  if(preQR){
   await po.evaluate(()=>{$('syncCard').scrollIntoView()});
   await po.click('#btnLinkDev');await po.waitForTimeout(300);
   const q=await po.evaluate(()=>window.__qr.at(-1));
@@ -94,8 +98,9 @@ if(haveOld){
   ok(filled===T1,'PRIMA: chi apre il QR vecchio si ritrova il token già inserito (manca solo la passphrase)');
   await pa.evaluate(()=>$('syncCard').scrollIntoView());await shot(pa,'prima_qr_fotografato_tel.png');
   await pa.context().close();
-  // spesa nella versione vecchia + stato salvato per il punto 6
   await po.keyboard.press('Escape');
+  }else console.log('(copia vecchia già con QR cifrato: confronto «prima» del QR saltato, punto 6 sì)');
+  // spesa nella versione vecchia + stato salvato per il punto 6
   await po.evaluate(s=>{state.expenses.push({id:'old1',date:'2026-12-10',amount:12.34,category:'Altro',note:s,u:now()});save()},SECRET_OLD);
   await po.evaluate(()=>syncNow());await waitSync(po);
   GH.oldState=await po.context().storageState();GH.oldGist=await po.evaluate(()=>sync.gistId);

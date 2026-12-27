@@ -14,7 +14,7 @@ npx playwright install chromium
 node dev/tests/run_all.js
 ```
 
-- Esegue 41 gruppi di test con Chromium, su telefono (Pixel 7) e su PC:
+- Esegue 50 gruppi di test con Chromium, su telefono (Pixel 7) e su PC:
 - I test `t_x1_excel.js`, `t_x2_excel.js` e `t_g69_excel.js` scaricano il file Excel dall'app, lo controllano con `xlsx_check.js` (regole di Microsoft Excel) e lo ricalcolano con LibreOffice (`soffice`): se manca, quella parte salta con un avviso.
   - funzioni principali;
   - schede;
@@ -22,12 +22,13 @@ node dev/tests/run_all.js
   - gruppi e sottocategorie;
   - sincronizzazione;
   - backup;
-  - 750 azioni casuali.
+  - 750 azioni casuali;
+  - affidabilità (`t_r1`…`t_r7`, `t_g74_giudice.js`): sicurezza della sincronizzazione, integrità dei dati, calcoli, file importati ed esportati, velocità, app installata e aggiornamenti (`pwa_srv.js`, server locale per il service worker), fuzz (`fuzz_lib.js`; esplorazione lunga: `SEEDS=1-20 STEPS=1500 node dev/tests/fuzz_explore.js`).
 - Poi controlla che i file pubblicati non contengano dati personali. Le parole da cercare vanno in `dev/tests/privacy.local.txt` (una per riga): il file è escluso da git, quindi l'elenco resta solo sul tuo computer.
-- Ci mette circa 1 minuto. Alla fine scrive `TUTTO OK`, oppure quali test sono falliti e perché.
+- Ci mette circa 20 minuti. Alla fine scrive `TUTTO OK`, oppure quali test sono falliti e perché.
 - Per provare un'altra copia dell'app: `APP=/percorso/index.html node dev/tests/run_all.js`.
 - Ogni file `t_*.js` si può lanciare anche da solo.
-- Misure di velocità (non fanno parte della suite): `dev/tests/b3_bench.js` (lavoro del processore per azione) e `dev/tests/b5_bench.js` (dal gesto al disegno: schede, mesi, aggiunta, ricerca, scorrimento, sincronizzazione, Excel, backup, memoria, avvio). Uso: `MODE=phone|pc DATA=11k|30k|small RUNS=5 node dev/tests/b5_bench.js`.
+- Misure di velocità (non fanno parte della suite): `dev/tests/b3_bench.js` (lavoro del processore per azione) e `dev/tests/b5_bench.js` (dal gesto al disegno: schede, mesi, aggiunta, ricerca, scorrimento, sincronizzazione, Excel, backup, memoria, avvio). Uso: `MODE=phone|pc DATA=11k|30k|small RUNS=5 node dev/tests/b5_bench.js`. Telefono lento con archivi grandi: `APP=… DATA=11k|50k RATE=4 ONLY=boot,sync,file node dev/tests/r5_bench.js`; confronto A/B: `dev/tests/r5_ab.js`.
 
 ## Guida PDF: `dev/guide`
 

@@ -69,6 +69,9 @@ const {chromium,openApp}=require('./lib'),{gen}=require('./gen');
   const r5=await p.evaluate(async()=>{
     // l'orologio finto dei test lascia timeRemaining() a zero: qui i momenti liberi si simulano (50 ms ciascuno)
     window.requestIdleCallback=f=>setTimeout(()=>f({timeRemaining:()=>50,didTimeout:false}),5);
+    // R7: un riscaldamento partito PRIMA di questa sostituzione usa ancora i momenti liberi veri, che con l'orologio finto
+    // possono non arrivare mai: il test restava fermo (a volte, sulla macchina carica) fino al limite di 600 s. Si ferma e riparte.
+    if(warmT){state.expenses=state.expenses.slice();warmT=0}
     const idle=()=>new Promise(r=>{const w=()=>warmT?setTimeout(w,50):r();w()});
     show('mov');await idle();const a=warmSearch.done&&askNotes!=null;
     show('dash');show('mov');const skipped=warmT===0;

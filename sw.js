@@ -19,12 +19,15 @@ self.addEventListener('activate', e => {
 // la pagina si salva sempre senza "?…" (?do=add, ?do=share…), così c'è una sola copia da tenere aggiornata
 const appKey = url => url.origin + url.pathname;
 const appJs = html => { const m = /<script src="(app\.js\?v=[^"]+)"/.exec(html); return m && m[1]; };
-async function refreshPage(url, strict) {
+// R6: st.ok = la pagina scaricata è stata salvata intera (pagina + codice); lo usa «Aggiorna ora» (un oggetto per chiamata:
+// due aggiornamenti contemporanei, es. apertura + «Aggiorna ora», non si confondono)
+async function refreshPage(url, strict, st = {}) {
   const res = await fetch(appKey(url), { cache: 'no-cache' });   // "no-cache": se non è cambiata la risposta è minima
   if (!res.ok) { if (strict) throw new Error('pagina non disponibile'); return res; }
   const c = await caches.open(APP), html = await res.clone().text(), js = appJs(html);
   // solo la pagina vera dell'app: una pagina di accesso al Wi-Fi o un errore del server non deve mai prendere il suo posto
   if (!(js || html.includes('APP_VERSION=')) || res.redirected || !/text\/html/.test(res.headers.get('content-type') || '')) { if (strict) throw new Error('pagina non valida'); return res; }
+  const dir = url.origin + url.pathname.replace(/index\.html$/, '');
   if (js) {                                                       // prima il codice, poi la pagina che lo usa
     const jsUrl = new URL(js, appKey(url)).href;
     if (!(await c.match(jsUrl))) {
@@ -32,17 +35,22 @@ async function refreshPage(url, strict) {
       if (!jr.ok) { if (strict) throw new Error('codice non disponibile'); return res; }   // la pagina vecchia resta, coerente col suo codice
       await c.put(jsUrl, jr);
     }
-    for (const k of await c.keys()) if (/\/app\.js\?v=/.test(k.url) && k.url !== jsUrl) await c.delete(k);   // via le versioni vecchie
+    // via le versioni vecchie, ma non il codice della pagina salvata finora: una pagina vecchia che si sta aprendo proprio ora
+    // (copia salvata, mentre qui si scarica la nuova) deve trovare il SUO codice, non quello nuovo (sul server ?v= non conta)
+    const prev = await c.match(dir + 'index.html'), prevJs = prev && appJs(await prev.text()), keep = prevJs && new URL(prevJs, appKey(url)).href;
+    for (const k of await c.keys()) if (/\/app\.js\?v=/.test(k.url) && k.url !== jsUrl && k.url !== keep) await c.delete(k);
   }
-  const dir = url.origin + url.pathname.replace(/index\.html$/, ''), mk = () => new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+  const mk = () => new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
   await c.put(dir, mk()); await c.put(dir + 'index.html', mk());
+  st.ok = true;
   return res;
 }
 // «Aggiorna ora»: scarica la pagina nuova prima di ricaricare
 self.addEventListener('message', e => {
   if (e.data !== 'refresh-app') return;
   const url = new URL(self.registration.scope);
-  e.waitUntil(refreshPage(url).then(() => e.ports[0] && e.ports[0].postMessage('ok'), () => e.ports[0] && e.ports[0].postMessage('err')));
+  const st = {};
+  e.waitUntil(refreshPage(url, false, st).then(() => e.ports[0] && e.ports[0].postMessage(st.ok ? 'ok' : 'err'), () => e.ports[0] && e.ports[0].postMessage('err')));
 });
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);

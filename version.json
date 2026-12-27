@@ -1,11 +1,11 @@
 {
-  "version": "2026.12.73",
-  "date": "26/12/2026",
+  "version": "2026.12.74",
+  "date": "27/12/2026",
   "notes": [
-    "Collegare un altro telefono è più sicuro: il codice QR è cifrato e sfocato (tieni premuto per mostrarlo); poi compare a parte un codice di 12 caratteri valido 10 minuti, da scrivere insieme alla tua passphrase. Una foto del QR da sola non serve a nessuno",
-    "Se in passato hai mostrato o fotografato il QR: Impostazioni › Sincronizzazione › «Cambia token», poi revoca il vecchio token su GitHub. Nuovo anche «Rinnova la cifratura» per cambiare passphrase senza perdere dati",
-    "Backup protetto da password (proposto ogni volta, almeno 8 caratteri); i backup vecchi si ripristinano come prima. Il file Excel resta non protetto",
-    "Con l'app bloccata dal PIN non resta nessuna cifra nella pagina; finestre e link aspettano lo sblocco; blocco anche dopo inattività e su tutte le schede aperte",
-    "Difese del sito più strette (CSP) e file malformati (CSV, Excel) gestiti senza bloccare l'app"
+    "Sincronizzazione più affidabile: con un token revocato o cambiato non riprova più ogni 20 secondi, prende da sola il token nuovo e non perde modifiche fatte mentre sincronizza",
+    "Nessuna spesa persa se l'app si chiude mentre salva; spese doppie o con l'orologio del telefono sbagliato gestite senza moltiplicarsi né sparire",
+    "Calcoli corretti: rate dei piccoli prestiti nei Prossimi 30 giorni, «ultimo mese/anno», «quanto mi costa al mese», ricerca per importo (es. 12,50). Backup con i file dei Documenti; Excel e CSV più precisi",
+    "Più veloce con tante spese: sincronizzazione, Excel e backup non bloccano l'app. Il tasto Indietro del telefono chiude la finestra aperta invece di uscire",
+    "Quando salvi un mutuo o prestito l'app propone la spesa ricorrente della rata, così «Oggi puoi spendere» la tiene da parte. Un budget superato solo da spese future ora è «A rischio», non «Superato»"
   ]
 }

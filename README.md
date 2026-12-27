@@ -42,6 +42,7 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
+| **2026.12.74** | Affidabilità: sincronizzazione che riprova con calma e resiste a token cambiati o revocati, nessuna spesa persa se l'app si chiude mentre salva, calcoli corretti (rate, «ultimo mese», «al mese»), backup con i Documenti, Excel e CSV più precisi, sincronizzazione ed Excel senza blocchi, tasto Indietro che chiude le finestre, aggiornamenti più sicuri; proposta della ricorrente per la rata dei prestiti; «A rischio» per i budget superati solo da spese future |
 | **2026.12.73** | Sicurezza: QR di collegamento cifrato con codice separato (validità 10 min) e passphrase, «Cambia token» e «Rinnova la cifratura»; backup protetto da password; nessun dato nella pagina con app bloccata, blocco per inattività; CSP stretta; importazioni robuste a file malformati |
 | **2026.12.72** | Selettore rapido di mese/anno/giorno toccando il nome del mese (anche in Grafici e Anno); Analisi senza gruppi e categorie a 0 €; Movimenti con «Altre entrate» e spesa nuova in cima; Excel con righe a zero in grigio e preparazione a pezzi senza blocchi; ritocchi di interfaccia |
 | **2026.12.71** | Grafica e interfaccia (3 esperti + giudice): telefono più leggibile (ricorrenti, gruppi, obiettivi, tocco 44 px, contrasto scuro), striscia dei giorni più facile da toccare, «Da guardare» ambra nel tema scuro, PC/tablet più ordinati, Excel più pulito (grafici, celle gialle, colonne raggruppate, nome del file) |

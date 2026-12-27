@@ -31,11 +31,11 @@ Sul telefono il menu è in basso: **Home**, **Movimenti**, il pulsante **＋** a
 - **Computer** (Chrome o Edge): icona di installazione nella barra degli indirizzi, oppure il pulsante nella scheda in basso.
 3. Per farla installare ad amici e parenti: **Impostazioni → App su telefono e computer → 📲 Condividi l'app**. Compare un **codice QR** da inquadrare, con il link da copiare o mandare. Ognuno ha i suoi dati: le tue spese non vengono condivise.
 4. Al primo avvio una **guida rapida** in 4 schermate ti mostra le cose principali (puoi saltarla e rivederla da **Impostazioni → Versione → 👋 Guida rapida**). Vedi anche alcune **spese di esempio**: tocca {{Inizia da zero}} nel riquadro "Benvenuto!" per partire con l'app vuota. Se aggiungi subito una spesa o un'entrata tua, gli esempi spariscono da soli (con **Annulla** puoi tenerli). Vengono tolte solo le 8 spese di esempio originali: i tuoi dati non vengono mai toccati. Se hai scelto di tenerle, finché restano nei totali la Home lo ricorda con il pulsante {{Toglile}}.
-5. Sul telefono il tasto **Indietro** chiude il pannello «Aggiungi» e, dalle altre schede, ti riporta alla Home.
+5. Sul telefono il tasto **Indietro** chiude la finestra aperta (come ✕ o Esc: quello che non hai salvato non viene salvato) e il pannello «Aggiungi»; dalle altre schede ti riporta alla Home.
 6. Scrivi lo **stipendio del mese** nel campo della Home (riquadro «Il mese giorno per giorno», sotto il riquadro blu): da lì l'app calcola saldo, risparmio e quanto puoi spendere ogni giorno.
 7. Se usi l'app anche su un altro dispositivo, collega la **sincronizzazione** (capitolo 17).
 
-> **Aggiornamenti.** Quando esce una nuova versione compare la scheda **"Nuova versione disponibile"**: tocca {{Aggiorna ora}}. I tuoi dati restano dove sono. L'app si apre subito dalla copia salvata sul telefono, anche con poco segnale: la versione nuova si scarica in sottofondo, quindi se non tocchi «Aggiorna ora» la trovi comunque alla prossima apertura. Puoi controllare anche da **Impostazioni → Versione e aggiornamenti → Controlla aggiornamenti**.
+> **Aggiornamenti.** Quando esce una nuova versione compare la scheda **"Nuova versione disponibile"**: tocca {{Aggiorna ora}}. I tuoi dati restano dove sono. L'app si apre subito dalla copia salvata sul telefono, anche con poco segnale: la versione nuova si scarica in sottofondo, quindi se non tocchi «Aggiorna ora» la trovi comunque alla prossima apertura. Puoi controllare anche da **Impostazioni → Versione e aggiornamenti → Controlla aggiornamenti**. Se la connessione cade mentre scarica, l'app non si ricarica e scrive «Aggiornamento non completato»: continui con la versione di prima, intera; riprova più tardi.
 
 # 3 La Home
 !(home.jpg) Home sul telefono
@@ -179,7 +179,7 @@ Le risposte vengono **ricordate**: la prossima volta che carichi il file aggiorn
 # 10 Analisi: Domande e Grafici
 ## Domande
 Aprendo **Analisi** trovi **Domande**: in alto il mese (cambialo con le frecce, o tocca il nome del mese per sceglierne un altro) e tre caselle con le risposte brevi; tocca una casella per andare alla risposta completa. Tutti i numeri vengono dai tuoi dati e dagli stessi calcoli che l'app usa negli avvisi e in Piani.
-n) **Sto rispettando i budget?** Una barra per ogni budget (gruppi, e categorie con un budget fuori dai gruppi): la parte piena è lo speso, il **tratteggio** arriva alla previsione di fine mese e la **tacca nera** è dove dovresti essere oggi (budget × giorni passati). Sotto una frase: «In linea · 120 € disponibili, 11 € al giorno», «Rallenta: al massimo 3 € al giorno per restare in 150 €» (la stessa cifra degli avvisi della Home) o «Superato di 20 €». Tocca un budget per vederne le spese in **Movimenti**; {{Cambia i budget in Piani}} porta ai budget. Nei mesi passati vedi solo se l'hai rispettato e quanto è avanzato. Un budget **senza spese nel mese** non compare (resta nel conto «x su y» e in Piani; una riga sotto dice quanti sono), a meno che le spese già in programma lo facciano superare.
+n) **Sto rispettando i budget?** Una barra per ogni budget (gruppi, e categorie con un budget fuori dai gruppi): la parte piena è lo speso, il **tratteggio** arriva alla previsione di fine mese e la **tacca nera** è dove dovresti essere oggi (budget × giorni passati). Sotto una frase: «In linea · 120 € disponibili, 11 € al giorno», «Rallenta: al massimo 3 € al giorno per restare in 150 €» (la stessa cifra degli avvisi della Home) o «Superato di 20 €». Se il limite lo superano solo spese con data futura, la frase è «A rischio: le spese in programma lo superano di…»: «Superato» vuol dire che l'hai già speso. Tocca un budget per vederne le spese in **Movimenti**; {{Cambia i budget in Piani}} porta ai budget. Nei mesi passati vedi solo se l'hai rispettato e quanto è avanzato. Un budget **senza spese nel mese** non compare (resta nel conto «x su y» e in Piani; una riga sotto dice quanti sono), a meno che le spese già in programma lo facciano superare.
 n) **Dove posso risparmiare?** Le categorie che questo mese vanno oltre il tuo solito (la media dei 3 mesi prima, tenendo conto della stagione), con quanto prevedi di spendere, quanto spendi di solito, quante spese hai fatto e quanto risparmieresti tornando al solito. Sotto, se ci sono: abbonamenti che costano di più, spese insolite e l'elenco degli abbonamenti. Tocca una voce per vederne le spese (o l'elenco delle ricorrenti). Servono almeno 2 mesi di spese; nei primi 6 giorni del mese il confronto non c'è ancora.
 n) **Come va rispetto all'anno scorso?** Quanto hai speso dal 1° gennaio a oggi rispetto allo stesso giorno dell'anno prima (gli stessi totali della scheda Anno), una barra per mese (verde = speso meno, rossa = di più; il mese in corso fino a oggi) e i gruppi che sono cambiati di più (solo quelli con spese quest'anno). {{Apri il confronto dell'anno}} porta alla scheda Anno.
 
@@ -220,7 +220,7 @@ Le spese sono organizzate in **gruppi**, ognuno con le sue **sottocategorie**. P
 ## Budget
 In cima a **Piani** c'è **Budget di dicembre** (il mese in corso). Per prima cosa una cifra: **quanto puoi ancora spendere al giorno restando nei budget**, da domani a fine mese. È lo stesso calcolo della quota «da domani» di «Oggi puoi spendere» quando non ci sono entrate: la somma dei budget meno quanto hai già speso in quelle categorie (oggi compreso), le spese già in programma e le ricorrenti in arrivo, divisa per i giorni da domani a fine mese (l'ultimo giorno del mese: quanto resta per oggi). È la stessa regola delle righe dei budget, quindi con un solo budget le due cifre coincidono; un budget già superato abbassa la cifra.
 
-Poi, per ogni budget, la stessa barra di Analisi › Domande: speso, tratteggio fino alla previsione di fine mese, tacca nera di dove dovresti essere oggi, e una frase («In linea…», «Rallenta: al massimo…», «Superato di…»). Tocca **Modifica** per andare ai budget.
+Poi, per ogni budget, la stessa barra di Analisi › Domande: speso, tratteggio fino alla previsione di fine mese, tacca nera di dove dovresti essere oggi, e una frase («In linea…», «Rallenta: al massimo…», «A rischio…» se lo superano solo spese con data futura, «Superato di…»). Tocca **Modifica** per andare ai budget.
 
 ## Prossimi 30 giorni
 Sotto i budget trovi cosa arriva nei prossimi 30 giorni: spese ricorrenti, spese ed entrate inserite con una data futura, spese fisse che inserisci a mano ogni mese (es. affitto) e non sono ancora arrivate, rate di mutui e prestiti (se in quel mese non c'è già una spesa o una ricorrente dello stesso importo, anche pagata in un altro giorno) e lo **stipendio** dei mesi che iniziano nel periodo, solo se l'hai già scritto nel campo Stipendio di quel mese (l'app lo conta al 1° del mese). Lo stipendio non viene mai stimato: se non è inserito non compare, e un'entrata futura che hai già registrato conta nel giorno in cui l'hai messa. Tre caselle con entrate e uscite previste e, se hai inserito i tuoi **conti** (Impostazioni › Conti), il **punto più basso** del saldo con un grafico a gradini; senza conti vedi la differenza tra entrate e uscite e un pulsante per aggiungere un conto. Sotto, l'elenco delle voci: tocca una spesa in programma per modificarla.
@@ -376,6 +376,7 @@ Il codice QR è **cifrato**: da solo, anche fotografato, non serve a nessuno. Pe
 3. Sul telefono si apre **Collega questo dispositivo**: scrivi il codice (maiuscole, minuscole e trattini non contano) e la passphrase, poi premi {{Collega}}. Senza QR puoi usare {{Copia il link}} e mandarti il link: il codice non è nel link, va sempre scritto a mano.
 4. Se il telefono ha il PIN attivo, la finestra compare subito dopo lo sblocco.
 - Codice sbagliato più volte: l'app fa aspettare (30 secondi, poi 1, 2, 4… minuti).
+- Se il codice porta a un cloud **vuoto** l'app non si collega («per sicurezza non mi collego»): un codice vero viene sempre da un tuo dispositivo già sincronizzato. Usa solo codici mostrati dal tuo dispositivo; se l'hai appena collegato premi prima **⟳ Sincronizza ora** lì.
 - I codici QR delle versioni precedenti (che contenevano il token in chiaro) non sono più accettati: se ne avevi mostrato o mandato uno, premi {{Cambia token}} una volta.
 - Non fotografare il codice e non mandarlo insieme al link: le pagine web non possono impedire gli screenshot.
 
@@ -414,6 +415,7 @@ Se pensi che qualcuno conosca la tua passphrase, premi {{Rinnova la cifratura…
 | App bloccata con il PIN | Sì per chi prende in mano il dispositivo: nella pagina non resta nulla |
 | Backup scaricato con password | Sì: senza password non si apre |
 | Dati salvati sul telefono o sul PC | **No**: il PIN non li cifra. Chi usa gli strumenti per sviluppatori su un dispositivo sbloccato li può leggere. Tieni il blocco schermo del telefono e del PC |
+| Altri siti pubblicati con lo **stesso account** GitHub Pages | **No**: tutte le pagine `tuonome.github.io/…` sono per il browser lo stesso sito e possono leggere i dati salvati di Budget Flow. Non pubblicare altri siti (soprattutto copiati da altri) con l'account che usi per Budget Flow, oppure usa un account solo per l'app |
 | File **Excel** e **CSV** | **No**: sono in chiaro, non mandarli a nessuno e non lasciarli in cartelle condivise |
 | Backup «senza password» e backup automatico nella cartella del PC | **No**: in chiaro |
 
@@ -488,10 +490,11 @@ Puoi mandare a chiunque l'indirizzo `aminewel27.github.io/budget-flow`: **nessun
 # 22 Problemi e soluzioni
 | Problema | Soluzione |
 | Le spese del telefono non compaiono sul PC | In alto deve esserci ☁ ✓ su entrambi. Se vedi ☁ ✗ non sincronizzato, collega la sincronizzazione (capitolo 17) con lo stesso token e la stessa passphrase. Premi **⟳ Sincronizza ora** per forzare. |
-| «Token GitHub non valido, revocato o scaduto» | Il token è scaduto o l’hai revocato: in **Usa su più dispositivi → Sicurezza della sincronizzazione** premi {{Cambia token}} e incolla un token nuovo. Gli altri dispositivi lo prendono da soli. |
+| «Token GitHub non valido, revocato o scaduto» | Il token è scaduto o l’hai revocato: in **Usa su più dispositivi → Sicurezza della sincronizzazione** premi {{Cambia token}} e incolla un token nuovo. Gli altri dispositivi lo prendono da soli (anche se hai revocato il vecchio prima). Finché c'è l'errore l'app riprova sempre più di rado (fino a ogni 5 minuti); una modifica, **⟳ Sincronizza ora** o il ritorno sull'app riprovano subito. |
 | «Codice sbagliato» o «codice scaduto» collegando il telefono | Il codice vale 10 minuti e va scritto uguale a quello che vedi sull’altro dispositivo dopo {{Avanti: mostra il codice}}. Se è scaduto premi {{Nuovo codice}} e inquadra il nuovo QR. |
 | "Passphrase errata" collegando un dispositivo | Deve essere identica a quella del primo dispositivo, maiuscole e spazi compresi. |
-| Vedo una versione vecchia | Impostazioni → Controlla aggiornamenti → **Aggiorna ora**. Se non basta, chiudi l'app dalle app recenti e riaprila. |
+| Vedo una versione vecchia | Impostazioni → Controlla aggiornamenti → **Aggiorna ora**. Se compare «Aggiornamento non completato» la connessione è debole: riprova con un segnale migliore. Se non basta, chiudi l'app dalle app recenti e riaprila. |
+| «Rinnova la cifratura non era finito» all'apertura | L'app era stata chiusa a metà del rinnovo: è tornata da sola come prima (stesso cloud, stessa passphrase) e ha tolto il cloud nuovo incompleto. Puoi riprovare da Impostazioni. |
 | Non trovo "Installa" su Android | Usa Chrome: menu ⋮ → **Installa app** (o Aggiungi a schermata Home → Installa, non "Crea scorciatoia"). |
 | Lo scontrino non viene letto | Al primo uso serve internet per scaricare il motore di lettura. Fotografa lo scontrino dritto, intero e ben illuminato. Puoi sempre inserire i dati a mano: la foto resta allegata. |
 | La bolletta PDF non viene letta bene | Correggi i campi prima di aggiungere. Se il PDF è una scansione serve internet al primo uso. |
@@ -760,6 +763,8 @@ In **Piani → Mutui e prestiti** premi **＋ Aggiungi** e scrivi:
 - **data di inizio**, cioè il giorno della prima rata: l'app ti mostra subito inizio e fine del mutuo;
 - **spese di incasso** per rata (es. 1,50 €), se la banca le addebita;
 - se vuoi, la **rata totale** che ti chiede la banca: l'app ti dice se coincide col calcolo.
+
+Quando salvi, se non hai già una spesa ricorrente per la rata, l'app te la propone: tocca **Crea ricorrente** nel messaggio in basso. La ricorrente ha l'importo della rata, il giorno della rata e finisce con l'ultima rata; va nella categoria «Mutuo» o «Prestiti» (o in una tua che si chiama così). Da quel momento **Oggi puoi spendere** tiene da parte la rata. Se non tocchi nulla non cambia niente.
 
 ## Come si calcola
 Rata = **quota capitale** + **interessi** + **spese di incasso**. La parte capitale + interessi resta uguale ogni mese (ammortamento alla francese).
