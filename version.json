@@ -1,10 +1,11 @@
 {
-  "version": "2026.12.81",
+  "version": "2026.12.82",
   "date": "31/12/2026",
   "notes": [
-    "I messaggi di errore ora si vedono anche con una finestra aperta (prima «Salva» sembrava non fare nulla)",
-    "Spese annuali aggiunte su due dispositivi senza rete: dopo la sincronizzazione restano tutte. Aggiorna l'app su ogni dispositivo",
-    "Foto degli scontrini più sicure: «Ottimizza» e «Libera spazio» non tolgono una foto finché la copia nuova o quella nel cloud non c'è",
-    "Spese annuali: conti corretti con durate particolari e con il rinnovo pagato prima o dopo la scadenza"
+    "Spese annuali: la spesa esce per intero quando la paghi, poi ogni mese tieni da parte una quota per recuperarla fino alla scadenza. Dopo, finisce",
+    "Nessun rinnovo automatico: c'è solo se lo scegli tu nel campo «Rinnovo». È spento anche sulle spese annuali che avevi già inserito",
+    "Alla scadenza l'app non dice più che devi pagare. L'anno dopo aggiungi la spesa nuova col suo importo",
+    "Se correggi l'importo o la data della spesa nei Movimenti, la spesa annuale collegata si aggiorna",
+    "Aggiorna l'app su tutti i dispositivi"
   ]
 }

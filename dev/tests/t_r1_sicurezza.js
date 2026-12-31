@@ -202,7 +202,7 @@ ok(!(await A.evaluate(()=>syncSt.error))&&!(await B.evaluate(()=>syncSt.error)),
   GH.log.length=0;
   await V.evaluate(h=>{location.hash=h},'#/c/'+blob);await V.waitForSelector('#pairDlg[open]');
   await V.fill('#pairCode',code);await V.fill('#pairPass',PASS);await V.click('#pairGo');
-  await V.waitForFunction(()=>!$('pairGo').disabled&&(!$('pairDlg').open||/non riuscito|annullato|sbagliat/.test($('pairMsg').textContent)),null,{timeout:90000});await V.waitForTimeout(1500);
+  await V.waitForFunction(()=>!$('pairGo').disabled&&(!$('pairDlg').open||/non riuscito|annullato|sbagliat/.test($('pairMsg').textContent)),null,{timeout:90000}).catch(async e=>{console.log('FAIL 9) attesa finita: '+JSON.stringify(await V.evaluate(()=>({go:$('pairGo').disabled,dlg:[...document.querySelectorAll('dialog[open]')].map(d=>d.id),msg:$('pairMsg').textContent,code:$('pairCode').value.length,busy:syncSt.busy}))));throw e});await V.waitForTimeout(1500);
   const r=await V.evaluate(()=>({msg:$('pairMsg').textContent,sync:!!sync}));
   const wrote=reqs('V').filter(x=>x.m!=='GET');
   ok(!r.sync&&/vuoto/.test(r.msg)&&!wrote.length&&!Object.keys(GH.gists.get(ag).files).some(f=>f.startsWith('budget.enc')),

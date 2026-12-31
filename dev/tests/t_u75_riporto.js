@@ -1,8 +1,8 @@
 // 2026.12.75 · scelte dell'utente, solo dati INVENTATI:
 //  A) riporto del budget per categoria/gruppo: «solo avanzo» o «avanzo e sforamento», limite in mesi di budget, azzeramento a gennaio,
 //     dal mese in cui lo attivi; budget del mese = base + riporto in Piani, Home, «Oggi puoi spendere» (solo budget), riepilogo del mese.
-//  B) spese annuali con accantonamento: quota mensile (primo ciclo diviso sui mesi che restano), accantonato, pagamento coperto,
-//     «Oggi puoi spendere» con la quota, Prossimi 30 giorni, avviso, finestra Aggiungi/Modifica/Elimina.
+//  B) spese annuali (dalla 82: recupero di una spesa già pagata): quota mensile, recuperato, spesa del mese per intero,
+//     «Oggi puoi spendere» con la quota, niente Prossimi 30 giorni né avvisi, finestra Aggiungi/Modifica/Elimina.
 // Uso: node dev/tests/t_u75_riporto.js   (APP=percorso/index.html per un'altra copia)
 const path=require('path');
 const {chromium,devices}=require('playwright');
@@ -78,17 +78,16 @@ const E=`globalThis.E=(id,d,a,c)=>({id,date:d,amount:a,category:c,note:'',u:1});
   const b1=await p.evaluate(([R,S])=>{eval(R);eval(S);state.salary['2026-04']=2000;
     const o={};const base=()=>dailyAllowance().avail;
     o.noAnn=base();
-    state.prefs.annual=[{id:'a1',name:'Assicurazione auto',amount:600,month:3,cat:'Assicurazione auto',from:'2025-01'}];
+    state.prefs.annual=[{id:'a1',name:'Assicurazione auto',amount:600,month:3,cat:'Assicurazione auto',from:'2026-04',paid:'2026-03-08',start:'2027-03',len:12}];
     let I=annualInfo(state.prefs.annual[0]);o.q=I.q;o.acc=I.acc;o.left=I.left;o.due=I.due;o.withAnn=base();
-    // pagata a marzo 2026 (mese scorso): nessun effetto sul mese di aprile
-    state.expenses=[E('p1','2026-03-08',610,'Assicurazione auto')];idxValid=false;I=annualInfo(state.prefs.annual[0]);o.prevPaid=!!I.payPrev;o.cover0=I.cover;
-    // scadenza ad aprile (mese in corso), accantonata tutta l'anno prima: pagamento 620 € coperto fino a 600 €
-    state.expenses=[];idxValid=false;state.prefs.annual=[{id:'a2',name:'Bollo auto',amount:600,month:4,cat:'Assicurazione auto',from:'2025-01'}];
+    // la spesa di marzo (mese scorso) non pesa su aprile oltre alla quota
+    state.expenses=[E('p1','2026-03-08',610,'Assicurazione auto')];idxValid=false;o.prev=base();
+    // ultimo mese: tutto recuperato, nessun avviso né previsione; la spesa nuova da 620 € esce per intero
+    state.expenses=[];idxValid=false;state.prefs.annual=[{id:'a2',name:'Bollo auto',amount:600,month:4,cat:'Assicurazione auto',from:'2025-05',paid:'2025-04-05',start:'2026-04',len:12}];
     I=annualInfo(state.prefs.annual[0]);o.accDue=I.acc;o.unpaidLeft=I.left;
-    const tips0=buildTips().map(t=>t.id);o.alert=tips0.some(id=>id==='ann:a2:2026-04');
-    o.n30=next30().items.filter(x=>x.kind==='annual').map(x=>[x.date,x.amount]);
+    o.alert=buildTips().some(t=>/a2|Bollo auto/.test(t.id+t.text));
+    o.n30=next30().items.length;
     state.expenses=[E('p2','2026-04-05',620,'Assicurazione auto')];idxValid=false;
-    I=annualInfo(state.prefs.annual[0]);o.paid=!!I.pay;o.cover=I.cover;o.next=I.next;
     const a=dailyAllowance();o.annual=a.annual;o.avail=a.avail;
     state.prefs.annual=[];o.availNo=dailyAllowance().avail;
     o.alert2=buildTips().some(t=>/^ann:/.test(t.id));
@@ -96,28 +95,27 @@ const E=`globalThis.E=(id,d,a,c)=>({id,date:d,amount:a,category:c,note:'',u:1});
     state.expenses=[];idxValid=false;state.prefs.annual=[{id:'a3',name:'Regali',amount:600,month:6,cat:'Bar',from:'2026-04'}];
     I=annualInfo(state.prefs.annual[0]);o.short=[I.q,I.acc,I.left];
     // gennaio con scadenza a dicembre (ciclo a cavallo d'anno)
-    I=annualInfo({id:'a4',name:'X',amount:120,month:12,cat:'Bar',from:'2020-01'},'2027-01-10');o.dec=[I.due,I.q,I.acc];
+    I=annualInfo({id:'a4',name:'X',amount:120,month:12,cat:'Bar',from:'2027-01',paid:'2026-12-03',start:'2027-12',len:12},'2027-01-10');o.dec=[I.due,I.q,I.acc];
     return o},[RESET,E]);
   ok('quota 600/12 = 50 €, accantonati 50 € ad aprile, scadenza marzo 2027',b1.q===50&&b1.acc===50&&b1.due==='2027-03'&&b1.left===11,JSON.stringify(b1));
   ok('«Oggi puoi spendere» tiene da parte la quota (50 € in meno nel mese)',Math.abs(b1.noAnn-b1.withAnn-50)<.01,b1.noAnn+' → '+b1.withAnn);
-  ok('pagamento del mese scorso riconosciuto, nessuna copertura ad aprile',b1.prevPaid&&b1.cover0===0,JSON.stringify(b1));
-  ok('scadenza questo mese: accantonati 600 €, avviso in Da guardare, voce nei Prossimi 30 giorni',b1.accDue===600&&b1.unpaidLeft===0&&b1.alert&&b1.n30.length===1&&b1.n30[0][1]===600,JSON.stringify(b1));
-  ok('pagata 620 €: coperti 600 € dall\'accantonato, prossima a aprile 2027',b1.paid&&b1.cover===600&&b1.next&&b1.next.due==='2027-04',JSON.stringify(b1));
-  ok('mese del pagamento: pesa solo la quota + i 20 € in più (550 € meglio che senza accantonamento)',Math.abs(b1.avail-b1.availNo-550)<.01&&b1.annual===-550,b1.avail+' vs '+b1.availNo);
+  ok('spesa del mese scorso: ad aprile pesa solo la quota',b1.prev===b1.withAnn,JSON.stringify(b1));
+  ok('ultimo mese: recuperati 600 €, nessun avviso e niente nei Prossimi 30 giorni',b1.accDue===600&&b1.unpaidLeft===0&&!b1.alert&&b1.n30===0,JSON.stringify(b1));
+  ok('spesa nuova da 620 € nel mese: esce per intero, più l\'ultima quota della vecchia',Math.abs(b1.avail-1330)<.01&&Math.abs(b1.availNo-1380)<.01&&b1.annual===50,b1.avail+' vs '+b1.availNo);
   ok('nessun avviso senza spese annuali',!b1.alert2);
   ok('primo ciclo corto: 600 € in 3 mesi = 200 € al mese',b1.short[0]===200&&b1.short[1]===200&&b1.short[2]===2,JSON.stringify(b1.short));
-  ok('a gennaio con scadenza a dicembre: ciclo 2027-12, 10 € al mese, 10 € accantonati',b1.dec[0]==='2027-12'&&b1.dec[1]===10&&b1.dec[2]===10,JSON.stringify(b1.dec));
+  ok('da gennaio a dicembre 2027: 10 € al mese, 10 € recuperati',b1.dec[0]==='2027-12'&&b1.dec[1]===10&&b1.dec[2]===10,JSON.stringify(b1.dec));
 
   // finestra Aggiungi / Modifica / Elimina dal riquadro di Piani
   await p.evaluate(([R])=>{eval(R);save();show('budget');render()},[RESET]);
   const empty=await p.evaluate(()=>$('annList').textContent);
-  ok('riquadro vuoto con spiegazione',/una volta l'anno/.test(empty),empty);
+  ok('riquadro vuoto con spiegazione',/Hai pagato bollo.*recuperare quello che hai speso/.test(empty),empty);
   await p.click('#annNew');await p.waitForTimeout(250);
   await p.fill('#annName','Bollo auto');await p.fill('#annAmt','250');await p.fill('#annDate','2026-03-10');await p.fill('#annDue','2026-09');await p.fill('#annCat','');
   await p.click('#pickBtns button:has-text("Salva")');await p.waitForTimeout(300);
   const s1=await p.evaluate(()=>({L:state.prefs.annual,cats:state.cats,list:$('annList').textContent.replace(/\s+/g,' '),tot:$('annTot').textContent.replace(/\s+/g,' '),toast:$('toast').textContent}));
   ok('aggiunta: Bollo auto 250 € a settembre, categoria nuova «Bollo auto», da aprile 2026',s1.L.length===1&&s1.L[0].amount===250&&s1.L[0].month===9&&s1.L[0].cat==='Bollo auto'&&s1.L[0].from==='2026-04'&&s1.cats.includes('Bollo auto'),JSON.stringify(s1));
-  ok('riquadro: accantonati e quota (250/6 = 41,67 €)',/Accantonati 41,67 € di 250,00 €/.test(s1.list)&&/41,67 € al mese/.test(s1.tot),s1.list+' | '+s1.tot);
+  ok('riquadro: recuperati e quota (250/6 = 41,67 €)',/Recuperati 41,67 € di 250,00 €/.test(s1.list)&&/41,67 € al mese/.test(s1.tot),s1.list+' | '+s1.tot);
   await p.click('#annNew');await p.waitForTimeout(250);await p.fill('#annName','');await p.fill('#annAmt','5');
   await p.click('#pickBtns button:has-text("Salva")');await p.waitForTimeout(300);
   const s2=await p.evaluate(()=>({open:$('pickDlg').open,n:state.prefs.annual.length}));
@@ -126,8 +124,6 @@ const E=`globalThis.E=(id,d,a,c)=>({id,date:d,amount:a,category:c,note:'',u:1});
   const id=await p.evaluate(()=>state.prefs.annual[0].id);
   await p.click(`[data-ann-edit="${id}"]`);await p.waitForTimeout(250);await p.fill('#annAmt','300');await p.click('#pickBtns button:has-text("Salva")');await p.waitForTimeout(300);
   ok('modifica: importo 300 €',await p.evaluate(()=>state.prefs.annual[0].amount===300&&state.prefs.annual.length===1));
-  await p.evaluate(()=>{state.budgets['Bollo auto']=50;render()});
-  ok('avviso se la categoria ha anche un budget mensile',/ha anche un budget mensile/.test(await p.evaluate(()=>$('annList').textContent)));
   await p.click(`[data-ann-del="${id}"]`);await p.waitForTimeout(250);await p.click('#pickBtns button:has-text("Elimina")');await p.waitForTimeout(300);
   ok('eliminata',await p.evaluate(()=>state.prefs.annual.length===0));
   // i dati passano da normalize (backup/sincronizzazione)

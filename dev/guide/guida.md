@@ -72,7 +72,7 @@ Prende le **entrate del mese** (stipendio più altre entrate) e toglie:
 - le spese già inserite con una data futura (per esempio una bolletta con scadenza);
 - le **spese ricorrenti** che arriveranno nel resto del mese (affitto, abbonamenti…);
 - quanto mettere da parte per gli **obiettivi di risparmio** con una scadenza;
-- la quota del mese delle **spese annuali** (bollo, assicurazione…, capitolo 7). Nel mese in cui le paghi, il pagamento non pesa fino a quanto avevi già accantonato.
+- la quota del mese delle **spese annuali** (bollo, assicurazione…, capitolo 7), solo se nel mese c'è lo stipendio o un'entrata. Nel mese in cui le paghi, la spesa pesa per intero.
 
 !(in_arrivo.jpg) Scadenze dei prossimi 7 giorni
 Quello che resta viene diviso per i giorni che mancano alla fine del mese, oggi compreso. La frase sotto la cifra usa la stessa stima della **Proiezione fine mese** (spese fatte, ritmo delle spese variabili, ricorrenti in arrivo): «se resti sotto i … € al giorno, a fine mese ti avanzano circa …», oppure, se al ritmo di adesso andresti sotto, di quanto e qual è il limite al giorno per arrivare in pari.
@@ -136,35 +136,43 @@ Mutuo, affitto, bollette fisse, abbonamenti: impostale una volta e l'app le regi
 Nei mesi più corti una spesa del giorno 31 cade l'ultimo giorno del mese. Ogni spesa generata si può modificare o eliminare come le altre. In alternativa usa **Rendi ricorrente** su una spesa esistente.
 
 ## Spese annuali (bollo, assicurazione…)
-Le spese che paghi una volta l'anno fanno sembrare «caro» il mese in cui arrivano. In **Piani → Spese annuali** le scrivi una volta e l'app mette da parte ogni mese la quota giusta.
-1. Tocca {{＋ Aggiungi}} e scrivi **nome** (es. Assicurazione auto), **importo** (es. 600), **data della spesa** (quando l'hai pagata), **scadenza** con mese e anno (proposta un anno dopo) e la **categoria** in cui segnerai il rinnovo (vuota = come il nome; se non c'è, viene creata).
-2. L'app divide l'importo sui **mesi tra la data della spesa e la scadenza**: pagata a novembre 2026 con scadenza novembre 2027 → 12 mesi, da dicembre a novembre, 600 ÷ 12 = 50 € al mese. Il conto si vede nella finestra mentre compili. Nel mese della spesa non c'è quota: i soldi escono tutti.
-3. Controlla **Poi si rinnova ogni** (di solito 12 mesi; per una polizza di 6 mesi l'app propone 6). (Facoltativo) In **Già messo da parte €** scrivi quanto hai davvero da parte: vuoto = una quota per ogni mese già passato; **0** = niente, e l'app divide sui mesi che restano. Premi {{Salva}}.
-4. Nel riquadro vedi per ognuna **quanto hai accantonato** (barra), la quota al mese e fra quanti mesi scade; in alto il totale al mese di tutte le spese annuali.
+Paghi l'assicurazione tutta insieme, ma ti dura un anno. In **Piani → Spese annuali** la scrivi una volta: la spesa esce per intero nel mese in cui la paghi, poi l'app ti dice quanto **tenere da parte ogni mese** per recuperarla entro la scadenza.
 
-Dove vedi l'accantonamento:
-- **Home**: la riga «📅 Spese annuali» sotto la cifra di oggi, con la quota del mese e il totale messo da parte. Toccala per aprire Piani.
-- **Riepilogo del mese**: quota accantonata e «Rimasto dopo l'accantonamento».
+**Esempio.** A novembre 2026 paghi 600 € e la scadenza è novembre 2027. A novembre 2026 escono tutti i 600 €. Da dicembre 2026 a novembre 2027 tieni da parte 600 ÷ 12 = **50 € al mese**. A novembre 2027 hai recuperato i 600 € e il conto finisce lì.
+1. Tocca {{＋ Aggiungi}} e scrivi **nome** (es. Assicurazione auto), **importo** (es. 600), **data della spesa** (quando l'hai pagata) e **scadenza** con mese e anno (proposta un anno dopo).
+2. L'app divide l'importo sui **mesi tra la data della spesa e la scadenza**. Il conto si vede nella finestra mentre compili.
+3. **Rinnovo** parte da **No, finisce alla scadenza**. Scegli «Sì» solo se vuoi che la stessa quota ricominci da sola alla scadenza.
+4. (Facoltativo) In **Già recuperato €** scrivi quanto hai già tenuto da parte: vuoto = lo calcola l'app, una quota per ogni mese passato; **0** = niente, e l'app divide sui mesi che restano.
+5. Scegli la **categoria** (vuota = come il nome; se non c'è, viene creata) e premi {{Salva}}.
+
+> La spesa va segnata anche nei **Movimenti**, se non c'è già: la finestra delle spese annuali non la aggiunge.
+
+Dove vedi il recupero:
+- **Piani**: per ogni spesa quanto hai recuperato (barra), la quota al mese e quanti mesi mancano; in alto il totale di tutte. Quando ha finito dice «✓ Recuperata».
+- **Home**: la riga «📅 Spese annuali», con la quota del mese e il totale recuperato. Toccala per aprire Piani.
+- **Riepilogo del mese**: la quota e «Rimasto dopo l'accantonamento».
 - **Analisi → Anno**: colonna «Accantonato» (scorri la tabella di lato).
 - **Excel**: foglio «Spese annuali».
 
 Cosa cambia nel resto dell'app:
 - **Oggi puoi spendere** toglie la quota quando nel mese c'è lo stipendio o un'entrata. Se la cifra è calcolata sui budget, la quota è mostrata ma **non** è tolta.
 - La quota è denaro ancora sul tuo conto: non viene mai contata tra le spese.
-- Quando segni la spesa in quella categoria (dal mese prima al mese dopo la scadenza, con un importo simile o il nome nella nota), l'app la conta come **pagata**: fino a quanto avevi accantonato non pesa sul mese. Se paghi 620 € e avevi accantonato 600 €, pesano solo i 20 € in più (più la quota del mese).
-- Nei **Prossimi 30 giorni** compare la spesa annuale non ancora pagata, e in **Da guardare** un avviso il mese prima e il mese della scadenza.
-- Se più spese annuali usano la **stessa categoria** (es. bollo e assicurazione in «Auto»), scrivi il nome nella nota quando paghi: l'app capisce quale hai pagato.
-- Dopo il pagamento la riga dice «Pagata il…» e quando sarà la prossima. Se paghi il rinnovo un mese prima o un mese dopo, la quota nuova si divide sui mesi veri: scadenza meno data del pagamento (13 o 11 mesi, es. 600 ÷ 13 = 46,15 €).
-- Se correggi nei movimenti la data della spesa collegata, il conto si aggiorna da solo.
+- Alla scadenza l'app non ti chiede di pagare niente e non prevede nessun pagamento.
+- Nei **Movimenti** la spesa da cui parte il conto ha 📅.
+- Se la spesa è collegata (vedi sotto) e ne correggi la data nei Movimenti, il conto la segue. Segue anche l'importo, se era uguale a quello della spesa annuale.
+- Se elimini la spesa dai Movimenti, la spesa annuale resta: toglila da Piani con 🗑.
 - Puoi avere al massimo 60 spese annuali.
-- Nei **movimenti** le spese riconosciute come pagamento di una spesa annuale hanno 📅.
 
-**Spese annuali già pagate quest'anno.** Se hai già segnato la spesa (es. l'assicurazione di marzo), non serve riscriverla:
+**L'anno dopo.** Paghi la nuova assicurazione, magari 650 €: aggiungila come **spesa nuova** col suo importo. Esce per intero nel suo mese e si recupera nei mesi dopo. Quella vecchia resta «✓ Recuperata»: puoi eliminarla quando vuoi.
+
+**Se avevi scelto il rinnovo.** Per spegnerlo tocca ✎ e rimetti **No**: la quota continua fino alla fine del periodo in corso, poi finisce. Se aggiungi la spesa nuova con lo stesso nome e la stessa categoria, l'app spegne da sola il rinnovo di quella vecchia.
+
+**Spesa già segnata nei Movimenti.** Non serve riscriverla:
 1. Apri la spesa e premi {{📅 Spesa annuale}}, oppure in **Movimenti** tieni premuto per selezionarne una o più e premi {{📅 Annuale}}.
-2. La finestra è già compilata: nome (dalla nota), importo, categoria **data della spesa** e **scadenza un anno dopo**. Controlla e premi {{Salva}}; con più spese selezionate le finestre arrivano una dopo l'altra ({{Annulla}} salta quella).
-3. La spesa resta com'è e diventa l'**ultimo pagamento** («ultimo pagamento il…» nel riquadro). La quota è divisa sui mesi tra quella spesa e la scadenza. Se finora non hai messo da parte niente, scrivi **0** in «Già messo da parte €».
+2. La finestra è già compilata: nome (dalla nota), importo, categoria, **data della spesa** e **scadenza un anno dopo**. Controlla e premi {{Salva}}; con più spese selezionate le finestre arrivano una dopo l'altra ({{Annulla}} salta quella).
+3. La spesa resta com'è ed è **collegata** alla spesa annuale.
 
-> Dai a queste spese una categoria **senza budget mensile**: altrimenti il mese della scadenza il budget risulta superato (l'app lo segnala sotto la riga). Con ✎ modifichi, con 🗑 elimini (le spese già segnate restano).
+> Dai a queste spese una categoria **senza budget mensile**: altrimenti nel mese in cui paghi il budget risulta superato. Con ✎ modifichi, con 🗑 elimini (le spese già segnate restano).
 
 ## In arrivo nei prossimi 7 giorni
 Nella Home il riquadro **In arrivo** mostra, come schede in fila da scorrere, le spese ricorrenti e quelle con data futura dei prossimi 7 giorni, con il totale. La più vicina (entro 3 giorni) è in rosso con «tra N gg». Le stesse scadenze del mese compaiono come piccole icone sulla **barra del mese** del riquadro blu e, in Movimenti, nella sezione **In programma**.
@@ -199,6 +207,8 @@ Invece di inserire le spese una per una puoi caricare l'elenco dei movimenti del
 - Per la banca: un negozio sconosciuto che compare più volte.
 
 Le risposte vengono **ricordate**: la prossima volta che carichi il file aggiornato l'app non te le richiede e importa solo le spese nuove. Le spese già inserite a mano (stesso importo, stessa data) sono segnate "Forse già inserita". Un file .xls vecchio va prima salvato come .xlsx; il PDF dell'estratto conto non si può importare.
+
+Se alcune righe hanno una data che non esiste (es. 12/28/2025, con il mese prima del giorno), l'app le salta e ti dice quante sono: scarica di nuovo il file con le date giorno/mese/anno.
 
 # 9 Calendario
 !(calendario.jpg) Scheda Calendario

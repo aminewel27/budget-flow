@@ -2,7 +2,7 @@
 //  A) Analisi › Anno: colonna «Accantonato» (solo se ci sono spese annuali), futuri «—», totale = somma delle righe, «Rimasto» invariato
 //  B) Excel: foglio «Spese annuali» (numeri = Piani e annMonth, formule ricalcolate, testi con = + - @, file valido, senza annuali niente foglio, reimport)
 //  C) dati: saved/savedFor in normalize, backup, ripristino, unione; voci delle versioni 75-78
-//  D) velocità: annualInfo non gira più tutto l'archivio a ogni chiamata, stessi risultati della ricerca completa
+//  D) velocità: Anno, 📅 e «Oggi» non girano tutto l'archivio per ogni spesa annuale; mai la spesa vecchia
 // Uso: node dev/tests/t_g79_anno_excel.js   (APP=percorso/index.html per un'altra copia · SHOT=cartella per gli screenshot)
 const fs=require('fs'),os=require('os'),path=require('path');
 const {chromium,openApp}=require('./lib'),X=require('./xl_tools'),{check}=require('./xlsx_check');
@@ -16,7 +16,7 @@ globalThis.SET=(annual,extra=[])=>{state=normalize({cats:['Spesa','Bar','Bollo',
   incomes:[E('i1','2026-12-02',100,'','regalo')],prefs:annual?{annual}:{}});idxValid=false;year=2026;render()};
 globalThis.ANN=[{id:'a1',name:'Assicurazione auto',amount:600,month:6,cat:'Casa',from:'2026-10',start:'2027-06',saved:150,savedFor:'2027-06'},
   {id:'a2',name:'=HYPERLINK("http://x")',amount:240,month:3,cat:'=1+1',from:'2026-12'},                                   // come nelle versioni 75: niente start, saved, lastId
-  {id:'a3',name:'+Bollo & "moto"',amount:120,month:12,cat:'Bollo',from:'2026-07'},                                      // pagata a dicembre
+  {id:'a3',name:'+Bollo & "moto"',amount:120,month:12,cat:'Bollo',from:'2026-07'},                                      // voce della 75: da luglio a dicembre, ultimo mese
   {id:'a4',name:'@Canone',amount:90,month:3,cat:'Canone',from:'2026-12',start:'2028-03',lastId:'old'},                   // quota da aprile 2027
   {id:'a5',name:'-Rata',amount:100,month:11,cat:'Canone',from:'2026-02',start:'2026-11',lastId:'z9'}];
 globalThis.EXTRA=[E('b1','2026-12-10',118.4,'Bollo','bollo moto'),E('old','2025-03-15',88,'Canone','canone')];`;
@@ -63,29 +63,29 @@ globalThis.EXTRA=[E('b1','2026-12-10',118.4,'Bollo','bollo moto'),E('old','2025-
     const Z=X.unzip(fs.readFileSync(x1.f)),C=X.cells(Z,'Spese annuali'),v=r=>C.get(r)?.v;
     const row={};for(let r=5;r<=9;r++)row[v('A'+r)]=['B','C','D','E','F','G','H','I'].map(c=>v(c+r));
     const ser=s=>Math.round(Date.parse(s+'T00:00:00Z')/864e5+25569);
-    const a=row['Assicurazione auto'],z=row['=HYPERLINK("http://x")'],m=row['+Bollo & "moto"'],c=row['@Canone'],q=row['-Rata'];
+    const a=row['Assicurazione auto'],z=row['=HYPERLINK("http://x")'],m=row['+Bollo & "moto"'],c=row['@Canone'];
     // 600-150 su 9 mesi (ott-giu) = 50; tre mesi passati: 150+150
     ok('B assicurazione: 600 €, giugno 2027, 50 al mese, 150 già + 150 = 300, mancano 300',a&&a[1]===600&&a[2]===ser('2027-06-01')&&a[3]===50&&a[4]===150&&a[5]===300&&a[6]===300&&a[7]==='—',JSON.stringify(a));
     ok('B voce della versione 75: 240 € in 4 mesi, 60 messi da parte',z&&z[3]===60&&z[4]===0&&z[5]===60&&z[6]===180,JSON.stringify(z));
-    ok('B pagata questo mese: prossima dicembre 2027, si riparte da 0, ultimo pagamento 10/12/2026',m&&m[2]===ser('2027-12-01')&&m[3]===10&&m[5]===0&&m[6]===120&&m[7]===ser('2026-12-10'),JSON.stringify(m));
-    ok('B scadenza lontana (marzo 2028): ancora 0, ultimo pagamento collegato',c&&c[2]===ser('2028-03-01')&&c[3]===7.5&&c[5]===0&&c[7]===ser('2025-03-15'),JSON.stringify(c));
-    ok('B scaduta a novembre e non pagata: ciclo nuovo',q&&q[2]===ser('2027-11-01')&&q[5]>0,JSON.stringify(q));
+    ok('B voce della 75 all\'ultimo mese: 20 al mese, recuperata tutta',m&&m[2]===ser('2026-12-01')&&m[3]===20&&m[5]===120&&m[6]===0&&m[7]==='—',JSON.stringify(m));
+    ok('B scadenza lontana (marzo 2028): 12 mesi da aprile 2027, ancora 0',c&&c[2]===ser('2028-03-01')&&c[3]===7.5&&c[5]===0&&c[6]===90,JSON.stringify(c));
+    const q=row['-Rata (recuperata)'];ok('B finita a novembre: in fondo, quota 0, tutta recuperata, niente ciclo nuovo',v('A9')==='-Rata (recuperata)'&&q[2]===ser('2026-11-01')&&q[3]===0&&q[5]===100&&q[6]===0,JSON.stringify(q));
     ok('B nomi con = + - @: testo, mai formula',[5,6,7,8,9].every(r=>['A','B'].every(k=>C.get(k+r).t==='s'&&!C.get(k+r).f)),'');
     const tot=['C','E','F','G','H'].map(k=>C.get(k+'10'));
-    ok('B totale: formule, «messo da parte finora» = annMonth',v('A10')==='Totale'&&tot.every(t=>/^SUM\(/.test(t.f))&&near(v('G10'),x1.am.acc)&&near(v('C10'),x1.am.amount)&&near(v('C12'),x1.am.q),JSON.stringify([tot.map(t=>t.v),x1.am]));
+    ok('B totale: formule, «recuperato finora» = annMonth, solo quelle in corso',v('A10')==='Totale in corso'&&tot.every(t=>/^SUM\(/.test(t.f))&&near(v('G10'),x1.am.acc)&&near(v('C10'),x1.am.amount)&&near(v('C12'),x1.am.q),JSON.stringify([tot.map(t=>t.v),x1.am]));
     if(X.hasSoffice()){const R=X.unzip(fs.readFileSync(X.recalcLO(x1.f,path.join(OUT,'rc')))),D=X.cells(R,'Spese annuali');let bad=[],n=0;
       for(const[k,o]of C)if(o.f){n++;if(!near(D.get(k)?.v,o.v))bad.push(k+':'+o.v+'≠'+D.get(k)?.v)}
-      ok(`B LibreOffice: ${n} formule ricalcolate = valori salvati`,n>=20&&!bad.length,bad.join());
-      const ix=X.cells(R,'Indice');ok('B «Spese annuali» nell\'Indice con la spiegazione',[...ix].some(([k,o])=>o.v==='Spese annuali'&&/metti da parte/.test(ix.get('B'+k.slice(1))?.v||'')))}
+      ok(`B LibreOffice: ${n} formule ricalcolate = valori salvati`,n>=18&&!bad.length,bad.join());
+      const ix=X.cells(R,'Indice');ok('B «Spese annuali» nell\'Indice con la spiegazione',[...ix].some(([k,o])=>o.v==='Spese annuali'&&/recuperare/.test(ix.get('B'+k.slice(1))?.v||'')))}
     else console.log('(LibreOffice assente: ricalcolo saltato)');
   }
   // il file esportato si reimporta: stessi movimenti riconosciuti con e senza il foglio nuovo
   const im=[];for(const x of[x0,x1])im.push(await p.evaluate(async b64=>{const u=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));SET(null);state.expenses=[];state.incomes=[];state.salary={};idxValid=false;
     await startImport(new File([u],'Budget.xlsx'));const o={mode:imp.mode,tx:imp.txs.map(t=>[t.date,t.amount,t.kind,t.cat,t.note])};$('impDlg').close();return o},x.b64));
   ok('B import del file esportato: identico con e senza il foglio nuovo',im[0].tx.length>=6&&JSON.stringify(im[0])===JSON.stringify(im[1]),JSON.stringify(im));
-  // «Prossimi 30 giorni»: la spesa annuale in arrivo ha il suo tipo
+  // «Prossimi 30 giorni»: una spesa annuale non è mai un pagamento previsto
   await p.evaluate(()=>SET([{id:'g',name:'Tassa',amount:90,month:1,cat:'Casa',from:'2026-10'}]));const x3=await xls('p30.xlsx'),P3=X.cells(X.unzip(fs.readFileSync(x3.f)),'Prossimi 30 giorni');
-  const rr=[...P3].find(([k,o])=>k[0]==='B'&&o.v==='Tassa');ok('B «Prossimi 30 giorni»: voce «Spesa annuale» (prima vuota)',rr&&P3.get('D'+rr[0].slice(1))?.v==='Spesa annuale',JSON.stringify(rr));
+  ok('B «Prossimi 30 giorni»: nessun pagamento annuale previsto',![...P3].some(([k,o])=>o.v==='Tassa'||o.v==='Spesa annuale'));
 
   // ---------- C. dati ----------
   const d=await p.evaluate(()=>{const o={},js=x=>JSON.parse(JSON.stringify(x)),S=x=>JSON.stringify(x);SET(ANN,EXTRA);const want=S(state.prefs.annual);
@@ -101,31 +101,31 @@ globalThis.EXTRA=[E('b1','2026-12-10',118.4,'Bollo','bollo moto'),E('old','2025-
     const A=js(state),B=js(state);B.prefs.annual[0].saved=200;B.stamps['prefs:annual']=(B.stamps['prefs:annual']||0)+5;
     o.m1=mergeStates(normalize(A),normalize(B)).prefs.annual[0].saved;o.m2=mergeStates(normalize(B),normalize(A)).prefs.annual[0].saved;
     // voci vecchie (75-78) in tutte le viste senza errori
-    SET([{id:'v',name:'Vecchia',amount:120,month:5,cat:'Casa',from:'2026-11'}]);const I=annualInfo(annList()[0]);o.old=[I.q,I.acc,I.due,I.last];for(const t of['dash','budget','anno','graf','dom','mov'])show(t);
+    SET([{id:'v',name:'Vecchia',amount:120,month:5,cat:'Casa',from:'2026-11'}]);const I=annualInfo(annList()[0]);o.old=[I.q,I.acc,I.due];for(const t of['dash','budget','anno','graf','dom','mov'])show(t);
     // valori sbagliati in un file: scartati, l'app non si blocca
     o.bad=[{saved:-5},{saved:'x'},{savedFor:'2027'}].map(x=>(normalize({prefs:{annual:[{...ANN[0],...x}]}}).prefs.annual||[]).length);return o});
   ok('C saved e savedFor restano dopo normalize, cloud, backup e ripristino, unione',d.norm&&d.cloudOk&&d.rest&&d.rest2&&d.conv===1,JSON.stringify(d));
   ok('C due dispositivi: vince la modifica più recente nei due versi',d.m1===200&&d.m2===200,JSON.stringify(d));
-  ok('C voce delle versioni 75-78 senza start, saved e lastId',d.old[0]===17.14&&d.old[1]===34.29&&d.old[2]==='2027-05'&&d.old[3]===null,JSON.stringify(d.old));
+  ok('C voce delle versioni 75-78 senza start, saved e lastId',d.old[0]===17.14&&d.old[1]===34.29&&d.old[2]==='2027-05',JSON.stringify(d.old));
   ok('C valori non validi scartati senza errori',d.bad.join()==='0,0,0',d.bad.join());
 
   // ---------- D. velocità e stessi risultati ----------
   const s=await p.evaluate(()=>{const cats=['Spesa','Bar','Casa'],ex=[],an=[];let sd=7;const rnd=()=>(sd=(sd*1103515245+12345)&0x7fffffff)/0x7fffffff;
     for(let i=0;i<10000;i++)ex.push(E('e'+i,new Date(Date.UTC(2022,0,1)+i*.18*864e5).toISOString().slice(0,10),5+i%60,cats[i%3]));
-    for(let i=0;i<40;i++){const mo=Math.floor(rnd()*12),mm=pad(1+mo),yy=2025+Math.floor(rnd()*2);ex.push(E('L'+i,`${yy}-${mm}-10`,200+i,rnd()<.5?'C'+i:'Altra'));an.push({id:'a'+i,name:'A'+i,amount:300,month:1+(mo+11+Math.floor(rnd()*3))%12,cat:'C'+i,from:'2025-0'+(1+i%9),...(rnd()<.7?{lastId:'L'+i}:{})})}
+    for(let i=0;i<40;i++){const mo=Math.floor(rnd()*12),mm=pad(1+mo),yy=2025+Math.floor(rnd()*2);ex.push(E('L'+i,`${yy}-${mm}-10`,200+i,rnd()<.5?'C'+i:'Altra'));an.push({id:'a'+i,name:'A'+i,amount:300,month:mo+1,cat:'C'+i,paid:`${yy}-${mm}-10`,start:`${yy+1}-${mm}`,len:12,from:idxYm(yy*12+mo+1),...(rnd()<.7?{lastId:'L'+i}:{})})}
     SET(an,ex);
-    const pay0=(a,t)=>{let best=null;if(a.lastId){const L=state.expenses.find(e=>e.id===a.lastId);if(L&&Math.abs(ymIdx(L.date.slice(0,7))-t)<=1)return L}
-      for(let k=-1;k<=1;k++){const[Y,M]=idxYm(t+k).split('-').map(Number);for(const e of expMonth(Y,M))if(e.category===a.cat&&e.amount>=a.amount*.5&&(!best||e.amount>best.amount))best=e}return best};
-    let diff=0,hit=0;for(const a of annList())for(let t=ymIdx('2024-10');t<ymIdx('2027-12');t++)if(t%12===a.month-1){const x=annPay(a,t),y=pay0(a,t);if(x)hit++;if(x!==y)diff++}
+    // definizione semplice: la collegata, o l'unica spesa di quel giorno nella categoria con almeno metà importo
+    const w=new Set(an.map(a=>a.lastId||state.expenses.filter(e=>e.date===a.paid&&e.category===a.cat&&e.amount>=150).map(e=>e.id)[0]).filter(Boolean)),g=annIds();
+    const diff=[...w].filter(x=>!g.has(x)).length+[...g].filter(x=>!w.has(x)).length,hit=g.size;
     const F=state.expenses.find;let n=0;state.expenses.find=function(...z){n++;return F.apply(this,z)};renderAnnual();annIdsC=null;annIds();dailyAllowance();const finds=n;
-    delete state.expenses.find;const last=annList().every(a=>annualInfo(a).last===(a.lastId?state.expenses.find(e=>e.id===a.lastId):null));
-    // niente valori vecchi: spesa collegata spostata o eliminata → subito il conto nuovo
-    SET([{id:'k',name:'K',amount:100,month:12,cat:'Casa',from:'2026-01',lastId:'k1'}],[E('k1','2026-12-03',100,'Bar')]);const v=[!!annualInfo(annList()[0]).pay];
-    const e=state.expenses.find(x=>x.id==='k1');e.date='2026-05-03';idxValid=false;v.push(!!annualInfo(annList()[0]).pay);e.date='2026-12-03';idxValid=false;v.push(!!annualInfo(annList()[0]).pay);
-    state.expenses=state.expenses.filter(x=>x!==e);idxValid=false;v.push(!!annualInfo(annList()[0]).pay,annualInfo(annList()[0]).last===null);return{diff,hit,finds,last,v}});
-  ok(`D pagamento riconosciuto = ricerca completa (${s.hit} casi trovati)`,!s.diff&&s.hit>20,JSON.stringify(s));
+    delete state.expenses.find;
+    // niente valori vecchi: spesa spostata o eliminata → subito il conto nuovo
+    SET([{id:'k',name:'K',amount:100,month:12,cat:'Bar',from:'2027-01',paid:'2026-12-03',start:'2027-12',len:12}],[E('k1','2026-12-03',100,'Bar')]);const h=()=>annIds().has('k1'),v=[h()];
+    const e=state.expenses.find(x=>x.id==='k1');e.date='2026-05-03';idxValid=false;v.push(h());e.date='2026-12-03';idxValid=false;v.push(h());
+    state.expenses=state.expenses.filter(x=>x!==e);idxValid=false;v.push(h());return{diff,hit,finds,v}});
+  ok(`D spesa collegata = ricerca completa (${s.hit} casi trovati)`,!s.diff&&s.hit>20,JSON.stringify(s));
   ok('D tabella Anno, 📅 e «Oggi» senza girare tutto l\'archivio per ogni spesa annuale',s.finds===0,s.finds+' ricerche complete');
-  ok('D ultimo pagamento ancora disponibile; spesa spostata o eliminata: conto aggiornato subito',s.last&&s.v.join()==='true,false,true,false,true',JSON.stringify(s));
+  ok('D spesa spostata o eliminata: 📅 aggiornato subito',s.v.join()==='true,false,true,false',JSON.stringify(s));
   ok('nessun errore in pagina',!p.errs.length,p.errs.join(' | '));
   await b.close();fs.rmSync(OUT,{recursive:true,force:true});
   console.log(fail?`\nFALLITI: ${fail}`:'\nTUTTO OK');process.exit(fail?1:0);

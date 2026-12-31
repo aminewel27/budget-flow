@@ -31,7 +31,7 @@ const shot=async(p,n)=>{if(!SH)return;await p.evaluate(()=>{for(const id of['ban
 
   // ---------- 1. Home ----------
   r=await p.evaluate(()=>row());
-  ok('Home con stipendio: quota, totale messo da parte e «già tolta»',!r.hid&&/75,00 € questo mese · 375,00 € messi da parte/.test(r.t)&&/già tolta/.test(r.t),r);
+  ok('Home con stipendio: quota, totale messo da parte e «già tolta»',!r.hid&&/75,00 € questo mese · 375,00 € recuperati/.test(r.t)&&/già tolta/.test(r.t),r);
   ok('Home: area di tocco ≥ 44 px, niente scorrimento laterale',r.h>=44&&!r.over,r);
   await shot(p,'home_chiaro');
   r=await p.evaluate(()=>{const L=dashLayout();saveDash({order:L.order,off:[...L.off,'todayCard']});render();const o={...row(),today:document.querySelector('.hero').classList.contains('heroToday')};const L2=dashLayout();saveDash({order:L2.order,off:L2.off.filter(k=>k!=='todayCard')});render();return o});
@@ -43,7 +43,7 @@ const shot=async(p,n)=>{if(!SH)return;await p.evaluate(()=>{for(const id of['ban
   r=await p.evaluate(()=>{seed();const out={};goMonth(1);out.fut=row();goMonth(-2);out.before=row();state.prefs.annual[0]={...state.prefs.annual[0],from:'2026-10',saved:0};save();render();out.past=row();goMonth(1);return out});
   ok('mese futuro: niente riga',r.fut.hid,r.fut);
   ok('mese passato prima dell’inserimento: niente riga',r.before.hid,r.before);
-  ok('mese passato: la quota di quel mese',!r.past.hid&&/100,00 € a novembre · 200,00 € messi da parte/.test(r.past.t)&&!/questo mese/.test(r.past.t),r.past);
+  ok('mese passato: la quota di quel mese',!r.past.hid&&/100,00 € a novembre · 200,00 € recuperati/.test(r.past.t)&&!/questo mese/.test(r.past.t),r.past);
   r=await p.evaluate(()=>{seed();const h0=document.querySelector('.hero').getBoundingClientRect().height;state.prefs.annual=[];save();render();const h1=document.querySelector('.hero').getBoundingClientRect().height;$('heroAnn')?.remove();const h2=document.querySelector('.hero').getBoundingClientRect().height;return{h0,h1,h2}});
   ok('senza spese annuali il riquadro è alto come se la riga non esistesse',r.h1===r.h2&&r.h0>r.h1,r);
   await p.reload();await p.waitForFunction(()=>typeof state!=='undefined'&&state&&document.getElementById('boot').hidden);await W(850);await p.evaluate(INIT);
@@ -66,8 +66,8 @@ const shot=async(p,n)=>{if(!SH)return;await p.evaluate(()=>{for(const id of['ban
     const S=monthSummary(2026,12),h=summaryHtml(S).replace(/<[^>]+>/g,' ').replace(/\s+/g,' '),home=row();
     state.expenses.at(-1).date='2026-12-28';idxValid=false;save();render();const P=monthSummary(2026,12),home2=row();show('budget');const pi=$('annCard').textContent.replace(/\s+/g,' ');show('dash');
     state.salary={};const N=monthSummary(2026,12);return{S:[S.saved,S.ann],h,home,P:[P.saved,P.ann],home2,pi,N:[N.ann,summaryHtml(N)]}});
-  ok('mese del pagamento: 600 € coperti, rimasto dopo = rimasto − 200 + 600',r.S[1].cover===600&&r.S[1].after===Math.round((r.S[0]+400)*100)/100&&/Pagamento coperto dall’accantonato 600,00 €/.test(r.h)&&/Pagamento di 600,00 € coperto/.test(r.home.t),r);
-  ok('pagamento con data futura (28/12, oggi è il 20): «finora» non è ancora fatto',r.P[1].cover===0&&r.P[1].acc===600&&r.P[1].after===Math.round((r.P[0]-200)*100)/100&&!/Pagamento/.test(r.home2.t)&&/In programma il 28\/12\/2026/.test(r.pi)&&!/✓ Pagata/.test(r.pi),r);
+  ok('82: spesa nuova nel mese della scadenza: esce per intero, resta la quota: rimasto dopo = rimasto − 200',r.S[1].acc===600&&r.S[1].after===Math.round((r.S[0]-200)*100)/100&&!/copert/i.test(r.h+r.home.t),r);
+  ok('82: con data futura non cambia; Piani: finisce questo mese, nessun «da pagare»',r.P[1].after===Math.round((r.P[0]-200)*100)/100&&/Recuperati 600,00 € di 600,00 € · 200,00 € al mese · finisce questo mese/.test(r.pi)&&!/pagament|da pagare|prossima/i.test(r.home2.t+r.pi),r);
   ok('senza entrate: quota sì, «Rimasto dopo» no',r.N[0]&&r.N[0].q===200&&r.N[0].after===null&&!/Rimasto dopo/.test(r.N[1]),r.N[0]);
   // immagine da condividere: ogni riga di testo ha il suo posto (prima «Budget rispettati» finiva sopra «Creato con Budget Flow»)
   r=await p.evaluate(()=>{seed();const T=[],f0=CanvasRenderingContext2D.prototype.fillText;let H=0;CanvasRenderingContext2D.prototype.fillText=function(t,x,yy){T.push([t,x,yy]);return f0.call(this,t,x,yy)};
@@ -77,9 +77,9 @@ const shot=async(p,n)=>{if(!SH)return;await p.evaluate(()=>{for(const id of['ban
 
   // ---------- 3. Piani ----------
   r=await p.evaluate(()=>{seed();show('budget');const a=[$('annTot').textContent.replace(/\s+/g,' '),$('annList').textContent.replace(/\s+/g,' ')];
-    state.expenses.push(E('pg','2026-12-15',600,'Assicurazione'));Object.assign(state.prefs.annual[0],{month:12,start:'2026-12',saved:100,savedFor:'2027-12'});idxValid=false;save();render();return{a,b:[$('annTot').textContent.replace(/\s+/g,' '),$('annList').textContent.replace(/\s+/g,' ')]}});
-  ok('Piani: al mese e totale messo da parte, «già messi da parte da te»',/75,00 € al mese · 375,00 € messi da parte/.test(r.a[0])&&/Accantonati 375,00 € di 600,00 € \(300,00 € già messi da parte da te\)/.test(r.a[1]),r.a);
-  ok('Piani, pagata: prossima scadenza, quota e da quando riparte',/✓ Pagata il 15\/12\/2026/.test(r.b[1])&&/prossima a dicembre 2027: 41,67 € al mese da gennaio 2027, con 100,00 € già messi/.test(r.b[1])&&/100,00 € messi da parte/.test(r.b[0]),r.b);
+    state.expenses.push(E('pg','2026-12-15',600,'Assicurazione'));Object.assign(state.prefs.annual[0],{month:11,start:'2026-11',from:'2025-12',paid:'2025-11-10',len:12,saved:undefined,savedFor:undefined});idxValid=false;save();render();return{a,b:[$('annTot').textContent.replace(/\s+/g,' '),$('annList').textContent.replace(/\s+/g,' ')]}});
+  ok('Piani: al mese e totale recuperato, «già recuperati da te»',/75,00 € al mese · 375,00 € recuperati/.test(r.a[0])&&/Recuperati 375,00 € di 600,00 € \(300,00 € già recuperati da te\)/.test(r.a[1]),r.a);
+  ok('82: Piani, scaduta: «Recuperata» e basta, nessuna quota',/✓ Recuperata: 600,00 € · pagata il 10\/11\/2025/.test(r.b[1])&&r.b[0]==='',r.b);
 
   // ---------- 4. si aggiorna subito, in ogni scheda ----------
   const snap=()=>p.evaluate(async()=>{const o={},t0=curTab;for(const t of TABS){show(t);await new Promise(r=>setTimeout(r,120));o[t]=$(t).textContent.replace(/\s+/g,' ')}openSummary(2026,12);o.riepilogo=$('sumBody').textContent;$('sumDlg').close();show(t0);return o});
@@ -96,7 +96,7 @@ const shot=async(p,n)=>{if(!SH)return;await p.evaluate(()=>{for(const id of['ban
   await check('modifica',x=>/100,00 € questo mese · 140,00 €/.test(x.t));
   await p.evaluate(()=>{openAnnual(state.prefs.annual[0].id)});await W(250);await p.fill('#annDue','2027-01');await p.click('#pickBtns button:has-text("Salva")');await W(200);
   await p.evaluate(()=>{state.expenses.push(E('px','2026-12-19',440,'Auto'));idxValid=false;save();render()});
-  await check('pagamento segnato',x=>/Pagamento di 240,00 € coperto/.test(x.t));
+  await check('spesa segnata',x=>/200,00 € questo mese · 240,00 €/.test(x.t)&&!/pagament/i.test(x.t));
   await p.evaluate(()=>{delAnnual(state.prefs.annual[0].id)});await W(250);await p.click('#pickBtns button:has-text("Elimina")');
   await check('eliminazione',x=>x.hid);
   ok('nessun errore in pagina (412 px)',!p.errs.length,p.errs.join(' | '));

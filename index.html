@@ -708,6 +708,7 @@ i.swOther{background:repeating-linear-gradient(45deg,var(--faint) 0 2px,color-mi
 #annTot{order:3;flex:1 0 100%;margin-top:-6px}#annTot:empty{display:none}
 .annForm label.f{display:block;margin:6px 0}
 .annForm input,.annForm select{width:100%}
+.annDone{opacity:.75}
 .annTwo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 10px}.annTwo input{min-width:0}
 .annCalc{margin:4px 0 8px;padding:9px 12px;border-radius:var(--r-ctl);background:var(--accent-soft)}
 
@@ -1741,7 +1742,7 @@ html[data-theme="dark"] :is(.heNew,.skipLink){background:color-mix(in srgb,var(-
   body:has(#printArea:empty) dialog[open]{position:absolute!important;inset:0 auto auto 0!important;transform:none!important;width:auto!important;max-width:none!important;max-height:none!important;margin:0!important;overflow:visible!important;color:var(--text)}
   body:has(#printArea:empty) dialog[open]::backdrop{display:none}
   body:has(#printArea:empty) dialog[open] .sheet{max-height:none!important;overflow:visible!important;box-shadow:none!important;border:0!important;animation:none!important;padding:0!important;outline:none!important}
-  body:has(#printArea:empty) dialog[open] :is(.sheetBtns,.iconBtn,.navBtn,.dlgClose){display:none!important}
+  body:has(#printArea:empty) dialog[open] :is(.sheetBtns,.iconBtn,.navBtn){display:none!important}
 }
 
 /* scelta dell'utente (2026.12.71): area di tocco della striscia più alta di 10 px sopra e sotto, senza spostare nulla; il tocco va al giorno più vicino */
@@ -2650,7 +2651,7 @@ html[data-hero="soft"] .hero h2 .mpBtn:focus-visible{outline-color:var(--accent)
     <div class="sheetBtns">
       <button class="danger push" id="btnDelete">Elimina</button>
       <button id="btnRec" title="Crea una regola che la registra ogni mese">↻ Rendi ricorrente</button>
-      <button id="btnAnn" title="Spesa che paghi una volta l’anno: si rinnova un anno dopo">📅 Spesa annuale</button>
+      <button id="btnAnn" title="Spesa che dura mesi (es. assicurazione): la recuperi a quote fino alla scadenza">📅 Spesa annuale</button>
       <button id="btnDup" title="Copia al mese successivo">Duplica al mese dopo</button>
       <button id="btnCancel">Annulla</button>
       <button class="primary" id="btnSave">Salva</button>
@@ -3105,7 +3106,7 @@ html[data-hero="soft"] .hero h2 .mpBtn:focus-visible{outline-color:var(--accent)
 <input id="eCamPicker" type="file" accept="image/*" capture="environment" hidden>
 <input id="importFile" type="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=2026.12.81"></script>
+<script src="app.js?v=2026.12.82"></script>
 <script>/* se lo script non è arrivato (aggiornamento a metà senza rete) */if(typeof APP_VERSION==="undefined"){var b=document.getElementById("boot");if(b){b.hidden=false;b.innerHTML='<p style="max-width:22em;text-align:center;line-height:1.5">Aggiornamento non completato: collegati a internet e riapri l’app. I tuoi dati sono al sicuro sul telefono.</p><button type="button" style="margin-top:12px">Riprova</button>';b.querySelector("button").addEventListener("click",function(){location.reload()})}addEventListener("online",function(){location.reload()})}</script>
 </body>
 </html>

@@ -42,6 +42,7 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
+| **2026.12.82** | Spese annuali: la spesa esce per intero nel suo mese e si **recupera** a quote fino alla scadenza, poi finisce; niente «da pagare» e **nessun rinnovo** se non lo scegli tu. Unione tra dispositivi più sicura anche per riporto e budget, «Annulla» delle modifiche multiple sempre efficace |
 | **2026.12.81** | Controllo generale: messaggi di errore visibili sopra le finestre, spese annuali aggiunte su due dispositivi offline tutte conservate, foto degli scontrini protette in «Ottimizza» e «Libera spazio», conti delle annuali corretti con durate particolari e rinnovi in anticipo o in ritardo |
 | **2026.12.80** | Spese annuali: si scrivono **data della spesa** e **scadenza** e la quota si divide sui mesi tra le due (il conto si vede nella finestra); rinnovo anche ogni 6, 24… mesi; le voci create da una spesa già fatta si aggiornano da sole |
 | **2026.12.79** | Spese annuali: l'accantonamento si vede in Home, riepilogo del mese, tabella Anno ed Excel (stesso conto dappertutto); campo facoltativo «Già messo da parte»; un pagamento vale per una sola spesa annuale anche nella stessa categoria; spese fisse, proiezione e mesi passati corretti; più veloce con tante spese |

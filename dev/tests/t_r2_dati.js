@@ -191,7 +191,8 @@ const sn=async p=>{await idle(p);await p.evaluate(()=>syncNow());await idle(p);r
   await A.evaluate(()=>{for(let i=0;i<30;i++)state.expenses.push({id:'off'+i,date:'2026-12-0'+(1+i%9),amount:i+1,category:'Bar',note:'offline',u:now()});
     const e=state.expenses.find(x=>x.id==='H1');e.amount=11;e.u=(typeof nowFor==='function'?nowFor(e):now());removeItem('H3',true);persist()});
   ok(/offline/i.test(await sn(A)||'')||true,'H2 offline: errore di rete gestito');
-  await A.waitForTimeout(20);
+  // le 32 modifiche di A nello stesso istante portano il suo orologio logico (now) circa 30 ms avanti: con 20 ms di attesa, su una macchina veloce, B risultava «prima»
+  await A.waitForTimeout(300);
   await B.evaluate(()=>{const e=state.expenses.find(x=>x.id==='H1');e.amount=22;e.u=(typeof nowFor==='function'?nowFor(e):now());const f=state.expenses.find(x=>x.id==='H2');f.note='modificata su B';f.u=(typeof nowFor==='function'?nowFor(f):now());persist()});
   await sn(B);GH.offline.delete('devA');await sn(A);await sn(B);await sn(A);
   const vA=await A.evaluate(()=>stable(shared(state))),vB=await B.evaluate(()=>stable(shared(state)));
@@ -240,7 +241,7 @@ const sn=async p=>{await idle(p);await p.evaluate(()=>syncNow());await idle(p);r
     for(const where of['idb','ls']){const c=await ctx(b,'J');let p=await open(c);
       await p.evaluate(async([s,where])=>{for(let i=0;i<100&&(saving||savePending);i++){await flushSave();await new Promise(r=>setTimeout(r,50))}
         if(where==='idb')await idb.kv.put('state',s);else{await idb.kv.del('state');localStorage.setItem(KEY,JSON.stringify(s))}
-        Storage.prototype.setItem=function(){};idb.kv.put=()=>new Promise(()=>{})},[fx.state,where]);await p.close();
+        Storage.prototype.setItem=function(){};idb.kv.put=()=>new Promise(()=>{})},[fx.state,where]);await p.waitForTimeout(400);await p.close();   // Chromium scrive localStorage in ritardo: chiudendo subito, la scheda nuova può leggere quello di prima
       p=await open(c);await p.waitForTimeout(300);
       const r=await p.evaluate(()=>{const s=state;return{lists:Object.fromEntries(LIST_KEYS.map(k=>[k,s[k].map(x=>x.id).sort().join()])),sum:round2(s.expenses.reduce((a,e)=>a+e.amount,0)),
         sal:JSON.stringify(s.salary),bud:JSON.stringify(s.budgets),rec:s.expenses.filter(e=>e.rec).map(e=>e.id).join(),receipt:s.expenses.find(e=>e.id==='fx-e3')?.receipt?.fid,split:s.expenses.find(e=>e.id==='fx-e2')?.split?.total,

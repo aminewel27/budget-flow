@@ -1,4 +1,4 @@
-// 2026.12.81 · giudice: casi trovati nelle critiche incrociate (spesa collegata, limite di 60, ultimo pagamento) e foto (chiusura a metà, seconda scheda, cloud). Solo dati INVENTATI.
+// 2026.12.81 · giudice: casi trovati nelle critiche incrociate (spesa collegata, limite di 60, data in Piani) e foto (chiusura a metà, seconda scheda, cloud). Solo dati INVENTATI.
 // Uso: node dev/tests/t_n81_giudice.js   (APP=percorso/index.html per un'altra copia)
 const path=require('path');const {chromium,devices}=require('playwright');
 const APP=process.env.APP||path.resolve(__dirname,'../../index.html');
@@ -14,7 +14,7 @@ const W=t=>new Promise(r=>setTimeout(r,t));
     T.seed=(ex=[],an=[])=>{Object.assign(state,{expenses:ex.map(([id,date,amount,category,note])=>({id,date,amount,category,note:note||'',u:1})),incomes:[],recurring:[],groups:[],catGroup:{},budgets:{},goals:[],loans:[],accounts:[],salary:{},stamps:{},cats:['Auto','Spesa']});state.prefs={annual:an};idxValid=false;save();show('budget');render()};
     T.move=(id,d)=>{openEdit(id);$('eDate').value=d;saveExpense()};T.undo=()=>[...document.querySelectorAll('#toast button')].find(x=>x.textContent==='Annulla').click();
     T.c=(i=0)=>{const a=annList()[i];return[a.paid,a.len,a.from]};
-    T.txt=()=>{render();return(($('annList').textContent.match(/(?:ultimo pagamento il|conto dal) [\d/]+/)||[''])[0])}});
+    T.txt=()=>{render();return(($('annList').textContent.match(/(?:ultimo pagamento il|conto da|pagata il) [\d/]+/)||[''])[0])}});
   const V={id:'a',name:'Assicurazione',amount:600,cat:'Auto',month:11,start:'2027-11',paid:'2026-11-10',len:12,from:'2026-12'},C={...V,lastId:'e1'},E1=['e1','2026-11-10',600,'Auto','Assicurazione'],T0=['2026-11-10',12,'2026-12'];
 
   // 1) la spesa annuale segue solo la spesa da cui parte, non un'altra dello stesso giorno e categoria
@@ -29,10 +29,7 @@ const W=t=>new Promise(r=>setTimeout(r,t));
   await E(([V,X])=>T.seed(X,[V]),[V,[E1]]);await E(()=>T.move('e1','2026-09-05'));eq('non collegata ma unica: la segue',await E(()=>T.c()),['2026-09-05',14,'2026-10']);
   await E(([V,X])=>T.seed(X,[V]),[V,[E1,['g','2026-11-05',350,'Auto','Assicurazione rata']]]);
   await E(()=>{show('mov');selOn=true;selIds=new Set(['e1','g']);openSelDlg('date');$('sdDate').value='2026-12-03';selApply()});
-  {const m=await E(()=>T.c());await E(()=>T.undo());eq('selezione multipla: la segue, e «Annulla» la rimette com’era',[m,await E(()=>T.c())],[['2026-12-03',11,'2026-12'],T0])}
-  // rinnovo pagato e scadenza cambiata: spostando il pagamento lo segue anche la parte «com'era prima»
-  await E(V=>T.seed([['r','2027-11-10',600,'Auto','Assicurazione']],[{...V,paid:'2027-11-10',start:'2028-05',len:6,month:5,was:{to:'2027-11',month:11,start:'2027-11',paid:'2026-11-10',len:12,from:'2026-12'}}]),V);await at('2027-12-20');
-  eq('pagamento del rinnovo spostato a dicembre: 5 mesi e pagamento ancora coperto',await E(()=>{T.move('r','2027-12-04');const a=annList()[0];return[a.paid,a.len,a.was.to,annMonth(2027,12).cover]}),['2027-12-04',5,'2027-12',600]);await at('2026-12-20');
+  {const m=await E(()=>T.c());await E(()=>T.undo());eq('selezione multipla: la segue, e «Annulla» la rimette com’era',[m,await E(()=>T.c())],[['2026-12-03',11,'2027-01'],T0])}
 
   // 2) scadenza cambiata dalla 79 dopo un rinnovo: si tiene la data del rinnovo, si rifanno solo i mesi
   const mig=(a,x=[E1])=>E(([a,x])=>{T.seed(x,[a]);annMigrate();const r=annList()[0];return[r.paid??null,r.len??null]},[a,x]);
@@ -46,13 +43,10 @@ const W=t=>new Promise(r=>setTimeout(r,t));
   eq('58 + 3: ne entrano 2 e il messaggio dice quante no e perché',await E(()=>[annList().length,$('toast').textContent]),[60,'2 salvate, 1 non aggiunta: puoi avere al massimo 60 spese annuali. Eliminane qualcuna e riprova']);
   await E(()=>annFromExpenses([state.expenses[2]]));eq('già 60: lo dice subito',await E(()=>[annList().length,$('pickDlg').open,$('toast').textContent.startsWith('1 non aggiunta: puoi avere al massimo 60')]),[60,false,true]);
 
-  // 4) Piani: «ultimo pagamento» è il più recente riconosciuto
-  await at('2027-12-20');await E(([V,X])=>T.seed(X,[V]),[C,[E1,['r','2027-10-20',600,'Auto','Assicurazione']]]);await at('2028-02-10');
-  eq('rinnovo in anticipo: ultimo pagamento del 2027',await E(()=>T.txt()),'ultimo pagamento il 20/10/2027');
-  await E(([V,X])=>T.seed(X,[V]),[C,[E1,['r','2027-12-05',600,'Auto','Assicurazione']]]);eq('rinnovo in ritardo: ultimo pagamento del 2027',await E(()=>T.txt()),'ultimo pagamento il 05/12/2027');
-  await at('2029-02-10');eq('una scadenza saltata: resta l’ultimo pagamento vero',await E(()=>T.txt()),'ultimo pagamento il 05/12/2027');
-  await at('2027-02-10');await E(([V,X])=>T.seed(X,[V]),[C,[E1]]);eq('nessun rinnovo: la spesa di partenza',await E(()=>T.txt()),'ultimo pagamento il 10/11/2026');
-  await E(([V,X])=>T.seed(X,[V]),[V,[['o','2025-11-10',600,'Auto','Assicurazione']]]);eq('non collegata: la data del conto, non un pagamento più vecchio',await E(()=>T.txt()),'conto dal 10/11/2026');await c1.close();
+  // 4) Piani: la data è quella della spesa da cui parte il conto, anche se in archivio ce ne sono altre (82: niente «ultimo pagamento»)
+  await at('2027-02-10');for(const[n,v,x]of[['collegata',C,[E1]],['collegata, con una spesa più nuova',C,[E1,['r','2027-01-20',600,'Auto','Assicurazione']]],['non collegata, con una più vecchia',V,[['o','2025-11-10',600,'Auto','Assicurazione']]]]){
+    await E(([V,X])=>T.seed(X,[V]),[v,x]);eq('data in Piani, '+n,await E(()=>T.txt()),'pagata il 10/11/2026')}
+  await c1.close();
 
   // 5) «Ottimizza foto» con la scheda chiusa di colpo a metà (senza salvataggio d'emergenza)
   const foto=(q,n,quando)=>q.evaluate(async([n,quando])=>{for(let i=0;i<n;i++){const cv=document.createElement('canvas');cv.width=cv.height=1700;const g=cv.getContext('2d');for(let j=0;j<900;j++){g.fillStyle=`hsl(${(j*37+i)%360} 80% 50%)`;g.fillRect(j*97%1700,j*61%1700,50,50)}

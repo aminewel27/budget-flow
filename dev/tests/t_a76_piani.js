@@ -17,20 +17,17 @@ const W=t=>new Promise(r=>setTimeout(r,t));
   await p.evaluate(()=>{local.tourDone=1;writeJSON(LOCAL_KEY,local)});
   await p.waitForTimeout(850);await p.evaluate(()=>{if($('tourDlg').open)$('tourDlg').close()});
 
-  // 1) pagata un mese prima della scadenza: il mese della scadenza non accantona di nuovo
+  // 1) scadenza vicina o lontana dalla data della spesa: i mesi sono scadenza meno data (82)
   const a=await p.evaluate(([R,S])=>{eval(R);eval(S);const o={};
-    const A={id:'x1',name:'Assicurazione',amount:600,month:11,cat:'Assicurazione',from:'2025-12'};
+    const A={id:'x1',name:'Assicurazione',amount:600,month:11,cat:'Assicurazione',from:'2026-11',paid:'2026-10-15',start:'2027-11',len:13};
     state.expenses=[E('p1','2026-10-15',600,'Assicurazione')];idxValid=false;
-    let I=annualInfo(A,'2026-10-20');o.oct=[!!I.pay,I.quotaNow,I.cover];
-    I=annualInfo(A,'2026-11-10');o.nov=[!!I.pay,I.quotaNow,I.cover];
-    // collegata a una spesa di novembre ma scadenza spostata a dicembre (già pagata): niente 600 € tolti questo mese
-    const B={id:'x2',name:'Bollo',amount:600,month:12,cat:'Auto',from:'2026-12',start:'2026-12',lastId:'p2'};
-    state.expenses.push(E('p2','2026-11-08',600,'Auto'));idxValid=false;
-    I=annualInfo(B,'2026-12-20');o.dec=[!!I.pay,I.quotaNow,I.next&&I.next.due];
+    let I=annualInfo(A,'2026-10-20');o.oct=[I.quota,I.acc];I=annualInfo(A,'2026-11-10');o.nov=[I.quota,I.acc];
+    const B={id:'x2',name:'Bollo',amount:600,month:12,cat:'Auto',from:'2026-12',start:'2026-12',paid:'2026-11-08',len:1,lastId:'p2'};
+    I=annualInfo(B,'2026-12-20');o.dec=[I.quota,I.acc];I=annualInfo(B,'2027-01-20');o.gen=[I.quota,I.done];
     return o},[RESET,E]);
-  ok('pagata a ottobre per novembre: a ottobre quota e copertura',a.oct[0]&&a.oct[1]===50&&a.oct[2]===550,JSON.stringify(a.oct));
-  ok('a novembre (già pagata) la prima delle 13 quote nuove (81)',a.nov[0]&&a.nov[1]===46.15&&a.nov[2]===0,JSON.stringify(a.nov));
-  ok('collegata a novembre, scadenza dicembre: pagata, quota nuova da dicembre (81), prossima dicembre 2027',a.dec[0]&&a.dec[1]===46.15&&a.dec[2]==='2027-12',JSON.stringify(a.dec));
+  ok('pagata a ottobre: a ottobre nessuna quota',JSON.stringify(a.oct)==='[0,0]',JSON.stringify(a.oct));
+  ok('a novembre la prima di 13 quote',JSON.stringify(a.nov)==='[46.15,46.15]',JSON.stringify(a.nov));
+  ok('un mese solo: tutta a dicembre, poi finita',JSON.stringify([a.dec,a.gen])==='[[600,600],[0,true]]',JSON.stringify([a.dec,a.gen]));
 
   // 2) la spesa annuale segue la categoria rinominata, unita o eliminata con spostamento
   const r=await p.evaluate(([R])=>{eval(R);state.cats.push('Moto','Veicoli','Tasse');
@@ -39,12 +36,12 @@ const W=t=>new Promise(r=>setTimeout(r,t));
     return state.prefs.annual.map(a=>a.cat)},[RESET]);
   ok('rinomina, unione ed eliminazione: la spesa annuale cambia categoria',r[0]==='Assicurazioni'&&r[1]==='Veicoli'&&r[2]==='Auto',JSON.stringify(r));
 
-  // 3) eliminazione: il testo mostra la prossima scadenza vera (non quella già pagata)
+  // 3) eliminazione: il testo dice fino a quando dura e che la spesa resta, mai una scadenza da pagare
   await p.evaluate(([R,S])=>{eval(R);eval(S);state.expenses=[E('p3','2026-12-05',600,'Assicurazione')];
     state.prefs.annual=[{id:'a1',name:'Assicurazione',amount:600,month:12,cat:'Assicurazione',from:'2026-01'}];idxValid=false;save();show('budget');render()},[RESET,E]);
   await p.click('[data-ann-del="a1"]');await W(250);
   const t=await p.evaluate(()=>$('pickDlg').textContent.replace(/\s+/g,' '));
-  ok('eliminare una già pagata: «prossima scadenza dicembre 2027»',/prossima scadenza dicembre 2027/.test(t),t);
+  ok('eliminare: «fino a dicembre 2026», la spesa nei movimenti resta',/fino a dicembre 2026/.test(t)&&/spesa nei movimenti resta/.test(t)&&!/scad|pagare/.test(t),t);
   await p.click('#pickBtns button:has-text("Annulla")');await W(200);
 
   // 4) riporto negativo che porta il budget a 0: Piani mostra ancora il budget, la Home niente NaN/Infinity
