@@ -71,7 +71,8 @@ Prende le **entrate del mese** (stipendio più altre entrate) e toglie:
 - le spese già fatte nei giorni precedenti;
 - le spese già inserite con una data futura (per esempio una bolletta con scadenza);
 - le **spese ricorrenti** che arriveranno nel resto del mese (affitto, abbonamenti…);
-- quanto mettere da parte per gli **obiettivi di risparmio** con una scadenza.
+- quanto mettere da parte per gli **obiettivi di risparmio** con una scadenza;
+- la quota del mese delle **spese annuali** (bollo, assicurazione…, capitolo 7). Nel mese in cui le paghi, il pagamento non pesa fino a quanto avevi già accantonato.
 
 !(in_arrivo.jpg) Scadenze dei prossimi 7 giorni
 Quello che resta viene diviso per i giorni che mancano alla fine del mese, oggi compreso. La frase sotto la cifra usa la stessa stima della **Proiezione fine mese** (spese fatte, ritmo delle spese variabili, ricorrenti in arrivo): «se resti sotto i … € al giorno, a fine mese ti avanzano circa …», oppure, se al ritmo di adesso andresti sotto, di quanto e qual è il limite al giorno per arrivare in pari.
@@ -133,6 +134,20 @@ Mutuo, affitto, bollette fisse, abbonamenti: impostale una volta e l'app le regi
 3. Premi {{Aggiungi ricorrente}}.
 
 Nei mesi più corti una spesa del giorno 31 cade l'ultimo giorno del mese. Ogni spesa generata si può modificare o eliminare come le altre. In alternativa usa **Rendi ricorrente** su una spesa esistente.
+
+## Spese annuali (bollo, assicurazione…)
+Le spese che paghi una volta l'anno fanno sembrare «caro» il mese in cui arrivano. In **Piani → Spese annuali** le scrivi una volta e l'app mette da parte ogni mese la quota giusta.
+1. Tocca {{＋ Aggiungi}} e scrivi **nome** (es. Assicurazione auto), **importo all'anno** (es. 600), **mese della scadenza** e la **categoria** in cui segnerai la spesa quando la paghi (vuota = come il nome; se non c'è, viene creata).
+2. Premi {{Salva}}. Ogni mese l'app accantona 1/12 dell'importo (600 € → 50 € al mese). Se manca poco alla scadenza, divide su quei mesi: inserita ad aprile con scadenza a giugno, 200 € al mese.
+3. Nel riquadro vedi per ognuna **quanto hai accantonato** (barra), la quota al mese e fra quanti mesi scade; in alto il totale al mese di tutte le spese annuali.
+
+Cosa cambia nel resto dell'app:
+- **Oggi puoi spendere** toglie ogni mese la quota (solo quando c'è lo stipendio o un'entrata).
+- Quando segni la spesa in quella categoria (dal mese prima al mese dopo la scadenza, almeno metà dell'importo), l'app la conta come **pagata**: fino a quanto avevi accantonato non pesa sul mese. Se paghi 620 € e avevi accantonato 600 €, pesano solo i 20 € in più (più la quota del mese).
+- Nei **Prossimi 30 giorni** compare la spesa annuale non ancora pagata, e in **Da guardare** un avviso il mese prima e il mese della scadenza.
+- Dopo il pagamento la riga dice «Pagata il…» e quando sarà la prossima.
+
+> Dai a queste spese una categoria **senza budget mensile**: altrimenti il mese della scadenza il budget risulta superato (l'app lo segnala sotto la riga). Con ✎ modifichi, con 🗑 elimini (le spese già segnate restano).
 
 ## In arrivo nei prossimi 7 giorni
 Nella Home il riquadro **In arrivo** mostra, come schede in fila da scorrere, le spese ricorrenti e quelle con data futura dei prossimi 7 giorni, con il totale. La più vicina (entro 3 giorni) è in rosso con «tra N gg». Le stesse scadenze del mese compaiono come piccole icone sulla **barra del mese** del riquadro blu e, in Movimenti, nella sezione **In programma**.
@@ -228,6 +243,17 @@ Sotto i budget trovi cosa arriva nei prossimi 30 giorni: spese ricorrenti, spese
 Sul computer Piani è su due colonne: budget a sinistra, prossimi 30 giorni e obiettivi a destra; il resto sotto, a tutta larghezza. Se con **Sposta i riquadri** cambi l'ordine, a destra restano solo i riquadri che metti subito dopo i budget; gli altri vanno a tutta larghezza nell'ordine che hai scelto.
 
 Più sotto, in **Categorie e budget mensili**, scrivi il budget mensile di ogni gruppo (vuoto = nessun limite). La barra diventa arancione dall'80% e rossa oltre il 100%; sotto c'è la previsione di fine mese. Con ▼ apri il gruppo e puoi dare anche a una sottocategoria un **sotto-limite**: è un limite in più dentro il budget del gruppo, ti avvisa quando lo superi ma non si somma (non riduce due volte quanto puoi spendere). Un sotto-limite superato compare anche nel riepilogo in cima a Piani, nel riepilogo del mese e tra i consigli della Home. Nell'Excel il foglio Budget lo indica nella colonna «Tipo», lo lascia fuori dal totale ed elenca anche i budget dei gruppi con il totale complessivo, lo stesso dell'app.
+
+## Riporto del budget al mese dopo
+Per le spese che cambiano molto da un mese all'altro (bollette che arrivano ogni due mesi, spese impreviste) puoi far passare al mese dopo quello che non hai usato. Si sceglie **per ogni categoria o gruppo** con un budget.
+1. In **Categorie e budget mensili** tocca **↻** accanto al budget.
+2. Scegli **Solo avanzo** (l'avanzo si aggiunge al mese dopo; se superi, il mese dopo riparte dal budget pieno) oppure **Avanzo e sforamento** (anche quello che superi passa al mese dopo, che avrà meno).
+3. In **Al massimo** scegli quanto può accumularsi: da 1 a 12 mesi di budget (di solito 3).
+
+Esempio: Bollette con 60 € al mese e «Solo avanzo». A gennaio non arriva niente (avanzo 60 €), a febbraio la bolletta da 115 €: il budget di febbraio è 60 + 60 = 120 €, quindi resti in linea, e passano 5 € a marzo.
+- Il riporto vale dal mese in cui lo attivi e **si azzera ogni gennaio**.
+- Il budget del mese con il riporto compare in Piani, nella Home, in «Oggi puoi spendere» calcolato sui budget e nel riepilogo del mese; sotto il budget vedi «↻ +65 € di riporto dai mesi prima». Il pulsante ↻ è colorato quando il riporto è acceso.
+- Toccando di nuovo ↻ cambi scelta o premi {{Spegni il riporto}}. I sotto-limiti dentro un gruppo non hanno riporto; il file Excel mostra il budget mensile senza riporto.
 
 !(gruppo.jpg) Creare un gruppo
 ## Creare e modificare i gruppi

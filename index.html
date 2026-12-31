@@ -694,6 +694,20 @@ i.swOther{background:repeating-linear-gradient(45deg,var(--faint) 0 2px,color-mi
 .budRow .acts button{width:34px;height:34px;padding:0;border-radius:var(--r-xs)}
 .budRow .acts button:hover{color:var(--accent)}
 .budRow .acts button.del:hover{color:var(--neg);background:var(--neg-soft)}
+.carryBtn{font-size:17px;color:var(--muted)}
+.carryBtn.on{color:var(--accent);background:var(--accent-soft,rgba(62,79,214,.1))}
+.e2Carry{display:block;margin:-2px 0 4px}
+.annRow{padding:10px 0;border-top:1px solid var(--line)}
+.annRow:first-child{border-top:0}
+.annHd{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.annHd .acts{display:flex;gap:2px;flex:none}
+.annHd .acts button{width:34px;height:34px;padding:0}
+.annTr{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0 4px}
+.annTr i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.annRow small{display:block}
+#annTot{margin-left:auto;margin-right:8px}
+.annForm label.f{display:block;margin:6px 0}
+.annForm input,.annForm select{width:100%}
 
 /* ---------- Calendario ---------- */
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
@@ -1656,6 +1670,7 @@ html.zoomBig .n30Tiles b{font-size:1rem;white-space:normal;overflow-wrap:anywher
   .grpHead input{grid-column:2;grid-row:4;align-self:center;max-width:170px;padding-inline:12px}
   .grpHead [data-g-up]{grid-column:3;grid-row:4;align-self:center}
   .grpHead [data-g-down]{grid-column:4;grid-row:4;align-self:center}
+  .grpHead .carryBtn{grid-column:1;grid-row:4;align-self:center;justify-self:center}
   .grpHead .bar{grid-row:5}
   /* A1-7: importa dalla banca: la data non si spezza in «07/12» e «2026» */
   .impRow .d{white-space:nowrap}
@@ -2219,6 +2234,10 @@ html[data-hero="soft"] .hero h2 .mpBtn:focus-visible{outline-color:var(--accent)
   <div class="card" id="loanCard">
     <div class="cardHead"><h3>Mutui e prestiti</h3><button class="ghost small" id="lnNew">＋ Aggiungi</button></div>
     <div id="loanList"></div>
+  </div>
+  <div class="card" id="annCard">
+    <div class="cardHead"><h3>Spese annuali</h3><span class="muted num" id="annTot"></span><button class="ghost small" id="annNew">＋ Aggiungi</button></div>
+    <div id="annList"></div>
   </div>
   <div class="card budEdit">
     <div class="cardHead"><h3>Categorie e budget mensili</h3><span class="muted">Speso a <b id="budMonth"></b></span></div>
@@ -3065,7 +3084,7 @@ html[data-hero="soft"] .hero h2 .mpBtn:focus-visible{outline-color:var(--accent)
 <input id="eCamPicker" type="file" accept="image/*" capture="environment" hidden>
 <input id="importFile" type="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=2026.12.74"></script>
+<script src="app.js?v=2026.12.75"></script>
 <script>/* se lo script non è arrivato (aggiornamento a metà senza rete) */if(typeof APP_VERSION==="undefined"){var b=document.getElementById("boot");if(b){b.hidden=false;b.innerHTML='<p style="max-width:22em;text-align:center;line-height:1.5">Aggiornamento non completato: collegati a internet e riapri l’app. I tuoi dati sono al sicuro sul telefono.</p><button type="button" style="margin-top:12px">Riprova</button>';b.querySelector("button").addEventListener("click",function(){location.reload()})}addEventListener("online",function(){location.reload()})}</script>
 </body>
 </html>

@@ -1,11 +1,10 @@
 {
-  "version": "2026.12.74",
-  "date": "27/12/2026",
+  "version": "2026.12.75",
+  "date": "31/12/2026",
   "notes": [
-    "Sincronizzazione più affidabile: con un token revocato o cambiato non riprova più ogni 20 secondi, prende da sola il token nuovo e non perde modifiche fatte mentre sincronizza",
-    "Nessuna spesa persa se l'app si chiude mentre salva; spese doppie o con l'orologio del telefono sbagliato gestite senza moltiplicarsi né sparire",
-    "Calcoli corretti: rate dei piccoli prestiti nei Prossimi 30 giorni, «ultimo mese/anno», «quanto mi costa al mese», ricerca per importo (es. 12,50). Backup con i file dei Documenti; Excel e CSV più precisi",
-    "Più veloce con tante spese: sincronizzazione, Excel e backup non bloccano l'app. Il tasto Indietro del telefono chiude la finestra aperta invece di uscire",
-    "Quando salvi un mutuo o prestito l'app propone la spesa ricorrente della rata, così «Oggi puoi spendere» la tiene da parte. Un budget superato solo da spese future ora è «A rischio», non «Superato»"
+    "Riporto del budget: in Piani › Categorie e budget tocca ↻ accanto a un budget. Quello che non usi passa al mese dopo (utile per bollette ogni due mesi e mesi che variano). Scegli «solo avanzo» o anche lo sforamento, e fino a quanti mesi accumulare; si azzera a gennaio",
+    "Spese annuali: in Piani scrivi bollo, assicurazione e simili con il mese della scadenza. L'app mette da parte ogni mese la quota giusta e te la mostra con una barra",
+    "«Oggi puoi spendere» tiene da parte la quota delle spese annuali; quando le paghi, il pagamento è coperto da quanto avevi accantonato e il mese non «salta»",
+    "Avviso in Da guardare il mese prima della scadenza e voce nei Prossimi 30 giorni finché non la segni"
   ]
 }
