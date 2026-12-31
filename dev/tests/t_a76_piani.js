@@ -29,8 +29,8 @@ const W=t=>new Promise(r=>setTimeout(r,t));
     I=annualInfo(B,'2026-12-20');o.dec=[!!I.pay,I.quotaNow,I.next&&I.next.due];
     return o},[RESET,E]);
   ok('pagata a ottobre per novembre: a ottobre quota e copertura',a.oct[0]&&a.oct[1]===50&&a.oct[2]===550,JSON.stringify(a.oct));
-  ok('a novembre (già pagata) nessuna quota in più',a.nov[0]&&a.nov[1]===0&&a.nov[2]===0,JSON.stringify(a.nov));
-  ok('collegata a novembre, scadenza dicembre: pagata, nessuna quota, prossima dicembre 2027',a.dec[0]&&a.dec[1]===0&&a.dec[2]==='2027-12',JSON.stringify(a.dec));
+  ok('a novembre (già pagata) la prima delle 13 quote nuove (81)',a.nov[0]&&a.nov[1]===46.15&&a.nov[2]===0,JSON.stringify(a.nov));
+  ok('collegata a novembre, scadenza dicembre: pagata, quota nuova da dicembre (81), prossima dicembre 2027',a.dec[0]&&a.dec[1]===46.15&&a.dec[2]==='2027-12',JSON.stringify(a.dec));
 
   // 2) la spesa annuale segue la categoria rinominata, unita o eliminata con spostamento
   const r=await p.evaluate(([R])=>{eval(R);state.cats.push('Moto','Veicoli','Tasse');

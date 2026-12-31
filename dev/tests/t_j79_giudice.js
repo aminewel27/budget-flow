@@ -71,7 +71,7 @@ const INIT=()=>{
   ok('600 previsti, 950 pagati nella categoria sua: riconosciuta; 950 di gomme in «Auto»: no',R.p950==='e'&&R.n950==='e'&&R.a950===null,R);
   ok('annuale «Auto» in «Auto»: la benzina di ogni mese non la paga; rata ogni 6 mesi riconosciuta',R.fuel===null&&R.six==='e',R);
   ok('«già messo da parte» mai nei mesi prima dell\'inserimento',R.acc.join()==='0,0,400,600',R.acc);
-  ok('aggiunta in ritardo con 500 già da parte e pagata: coperti 500',R.lateM.join()==='50,500,50',R.lateM);
+  ok('aggiunta in ritardo con 500 già da parte e pagata: coperti 500',R.lateM.join()==='0,500,0',R.lateM);
 
   // ---------- 3. la memoria dei pagamenti non è mai vecchia ----------
   const M=await p.evaluate(()=>{const o={},P=()=>{const w=annMonth(2026,12),a=JSON.stringify(w);annPayC=null;annIdsC=null;const f=JSON.stringify(annMonth(2026,12));if(a!==f)o.bad=(o.bad||[]).concat(a+'≠'+f);return w.cover};

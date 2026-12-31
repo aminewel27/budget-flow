@@ -28,7 +28,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.80';
+const APP_VERSION='2026.12.81';
 /* giudice 74 · pagina e codice di versioni diverse (succede una volta, al passaggio da una versione precedente: il service worker
    VECCHIO cancella il codice vecchio mentre la pagina vecchia lo sta ancora chiedendo, e su GitHub Pages arriva il codice nuovo).
    Una sola ricarica (per versione, ricordata nella scheda) rimette insieme pagina e codice della stessa versione. */
@@ -140,11 +140,20 @@ function toast(msg,action){
     t.append(b);
   }
   t.classList.toggle('act',!!action);
-  t.classList.add('on');t.inert=false;
+  t.classList.add('on');t.inert=false;toastTop();
   const hide=()=>{if(t.matches(':hover,:focus-within')){toast._t=setTimeout(hide,1500);return}t.classList.remove('on');t.inert=true};
   // i messaggi lunghi (errori, avvisi) restano di più: c'è il tempo di leggerli
   clearTimeout(toast._t);toast._t=setTimeout(hide,action?10000:Math.max(2800,Math.min(6000,String(msg).length*60)));
 }
+// 81: con una finestra aperta il messaggio restava DIETRO la finestra (es. «Inserisci un importo valido»: sembrava che Salva non facesse
+// nulla). Ora sale nello stesso livello della finestra; quelli con un pulsante no (sopra una finestra il pulsante non si può toccare)
+function toastTop(){
+  const t=$('toast');if(!t||!t.showPopover)return;
+  if(t.hasAttribute('popover')){try{t.hidePopover()}catch{}t.removeAttribute('popover')}
+  if(!t.classList.contains('on')||t.classList.contains('act')||!document.querySelector('dialog:modal'))return;
+  t.setAttribute('popover','manual');try{t.showPopover()}catch{t.removeAttribute('popover')}
+}
+document.addEventListener('close',()=>toastTop(),true);
 function invalid(el,msg){for(let d=el.closest('details:not([open])');d;d=d.parentElement?.closest('details:not([open])'))d.open=true;el.setAttribute('aria-invalid','true');el.focus();toast(msg)}
 document.addEventListener('input',ev=>ev.target.removeAttribute?.('aria-invalid'));
 
@@ -208,6 +217,9 @@ const LIST_KEYS=['loans','expenses','incomes','recurring','goals','goalMoves','g
 const KNOWN_KEYS=['loans','expenses','incomes','recurring','goals','goalMoves','groups','accounts','transfers','debts','docs','catGroup','cats','salary','budgets','payslips','prefs','catStyle','stamps','tomb','meta','schema','okIds'];
 const HEX_RE=/^#[0-9a-f]{6}$/i;
 const PREF_DEF={accent:'',hero:'gradient',radius:'m',icons:'emoji',photo:'normal',accent2:'',bg:'plain',card:'shadow',font:'inter',logo:'happy',logoImg:'',title:'',subtitle:''};
+const ANN_MAX=60;
+// 81: controllo di UNA spesa annuale: una voce non valida si scarta da sola (prima spariva tutto l'elenco)
+const ANN_OK=x=>!!x&&typeof x==='object'&&typeof x.id==='string'&&x.id.length<=40&&typeof x.name==='string'&&x.name.length<=40&&Number.isFinite(x.amount)&&x.amount>0&&x.amount<1e9&&Number.isInteger(x.month)&&x.month>=1&&x.month<=12&&typeof x.cat==='string'&&x.cat.length<=80&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x.from)&&(x.start===undefined||/^\d{4}-(0[1-9]|1[0-2])$/.test(x.start))&&(x.lastId===undefined||(typeof x.lastId==='string'&&x.lastId.length<=80))&&(x.saved===undefined||(Number.isFinite(x.saved)&&x.saved>=0&&x.saved<1e9))&&(x.savedFor===undefined||/^\d{4}-(0[1-9]|1[0-2])$/.test(x.savedFor))&&(x.savedAt===undefined||/^\d{4}-(0[1-9]|1[0-2])$/.test(x.savedAt))&&(x.per===undefined||(Number.isInteger(x.per)&&x.per>=1&&x.per<=120))&&(x.was===undefined||(!!x.was&&typeof x.was==='object'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x.was.to)&&ANN_OK({id:'',name:'',amount:1,cat:'',...x.was,was:undefined})))&&(x.len===undefined||(Number.isInteger(x.len)&&x.len>=1&&x.len<=120))&&(x.paid===undefined||/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(x.paid));
 const PREF_OK={accent2:v=>v===''||HEX_RE.test(v),bg:v=>['plain','tint','dots','grid'].includes(v),card:v=>['shadow','border','flat','glass'].includes(v),
   font:v=>['inter','system','rounded','serif'].includes(v),logo:v=>['happy','piggy','coin','wallet','growth','sprout','euro','img'].includes(v),
   logoImg:v=>v===''||(typeof v==='string'&&v.length<200000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v)),
@@ -219,7 +231,7 @@ const PREF_OK={accent2:v=>v===''||HEX_RE.test(v),bg:v=>['plain','tint','dots','g
   closed:v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length<=40&&Object.entries(v).every(([k,x])=>/^\d{4}-\d{2}$/.test(k)&&!!x&&typeof x==='object'),
   // 75: riporto del budget («c:categoria» / «g:id» → modo, limite in mesi di budget, mese da cui vale) e spese annuali con accantonamento
   carry:v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length<=500&&Object.entries(v).every(([k,x])=>/^[cg]:/.test(k)&&k.length<=90&&!!x&&typeof x==='object'&&['a','as'].includes(x.m)&&Number.isInteger(x.cap)&&x.cap>=1&&x.cap<=12&&/^\d{4}-\d{2}$/.test(x.from)),
-  annual:v=>Array.isArray(v)&&v.length<=60&&v.every(x=>!!x&&typeof x==='object'&&typeof x.id==='string'&&x.id.length<=40&&typeof x.name==='string'&&x.name.length<=40&&Number.isFinite(x.amount)&&x.amount>0&&x.amount<1e9&&Number.isInteger(x.month)&&x.month>=1&&x.month<=12&&typeof x.cat==='string'&&x.cat.length<=80&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x.from)&&(x.start===undefined||/^\d{4}-(0[1-9]|1[0-2])$/.test(x.start))&&(x.lastId===undefined||(typeof x.lastId==='string'&&x.lastId.length<=80))&&(x.saved===undefined||(Number.isFinite(x.saved)&&x.saved>=0&&x.saved<1e9))&&(x.savedFor===undefined||/^\d{4}-(0[1-9]|1[0-2])$/.test(x.savedFor))&&(x.savedAt===undefined||/^\d{4}-(0[1-9]|1[0-2])$/.test(x.savedAt))&&(x.per===undefined||(Number.isInteger(x.per)&&x.per>=1&&x.per<=120))&&(x.len===undefined||(Number.isInteger(x.len)&&x.len>=1&&x.len<=120))&&(x.paid===undefined||/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(x.paid)))};
+  annual:v=>Array.isArray(v)&&v.length<=ANN_MAX&&v.every(ANN_OK)};
 const LOCAL_DEF={theme:'auto',scale:'1',density:'comfort',motion:'on',nav:'labels',start:'dash',keys:'off'};
 const pref=k=>state?.prefs?.[k]||PREF_DEF[k];
 const lpref=k=>local[k]||LOCAL_DEF[k];
@@ -311,7 +323,7 @@ function normalize(src){
   const meta=s.meta&&typeof s.meta==='object'?{...s.meta}:{};
   meta.okIds=Array.isArray(meta.okIds)?meta.okIds.map(String):[];
   const prefs={};
-  if(s.prefs&&typeof s.prefs==='object')for(const[k,v]of Object.entries(s.prefs))if(PREF_OK[k]?.(v))prefs[k]=v;
+  if(s.prefs&&typeof s.prefs==='object')for(const[k,v]of Object.entries(s.prefs)){if(PREF_OK[k]?.(v))prefs[k]=v;else if(k==='annual'&&Array.isArray(v)){const L=v.filter(ANN_OK).slice(0,500);if(L.length)prefs.annual=L}}   // 81: vedi ANN_OK
   const catStyle=Object.create(null);
   if(s.catStyle&&typeof s.catStyle==='object')for(const[k,v]of Object.entries(s.catStyle))
     if(v&&typeof v==='object')catStyle[k]={c:HEX_RE.test(v.c)?v.c:'',i:String(v.i||'').slice(0,8)};
@@ -319,6 +331,13 @@ function normalize(src){
   return dedupeGroups({...extra,loans,expenses,incomes,recurring,goals,goalMoves,groups,accounts,transfers,debts,docs,catGroup,cats,salary,budgets,payslips,prefs,catStyle,stamps:numMap(s.stamps),tomb:numMap(s.tomb),meta});
 }
 
+/* 81: un timbro per ogni spesa annuale («annual:<id>», anche per quelle eliminate), oltre a quello dell'elenco: vedi mergeAnnual */
+function annSet(L){
+  const old=new Map((state.prefs.annual||[]).map(a=>[a.id,a]));
+  for(const a of L){const o=old.get(a.id);old.delete(a.id);if(!o||stable(o)!==stable(a))stamp('annual',a.id)}
+  for(const id of old.keys())stamp('annual',id);
+  state.prefs.annual=L;stamp('prefs','annual');
+}
 const stamp=(map,k)=>{const K=map+':'+k;state.stamps[K]=Math.max(now(),(+state.stamps[K]||0)+1)};   // R2-3: sempre dopo la marca precedente
 /* quando è cambiata la cifra di un budget (id «g:…» o «c:…»): serve ai consigli di fine mese per non giudicare
    un budget appena cambiato con i mesi in cui valeva un'altra cifra. Sta nelle preferenze, quindi passa con la sincronizzazione e il backup */
@@ -457,11 +476,14 @@ function replaceAll(src){
   }
   for(const k of['salary','budgets','payslips','prefs','catStyle','catGroup'])
     for(const key of new Set([...Object.keys(state[k]),...Object.keys(imp[k])]))imp.stamps[k+':'+key]=t;
+  // 81: spese annuali: quelle di prima, quelle del backup e quelle già eliminate
+  for(const id of new Set([...[...(state.prefs.annual||[]),...(imp.prefs.annual||[])].map(a=>a.id),...Object.keys(state.stamps).filter(k=>k.startsWith('annual:')).map(k=>k.slice(7))]))imp.stamps['annual:'+id]=t;
   // le categorie del backup ricevono il timbro: senza, una lapide più vecchia le farebbe sparire alla prima sincronizzazione
   for(const c of imp.cats)imp.stamps['cats:'+c]=t;
   for(const[id,v]of Object.entries(state.tomb))if(!(id in imp.tomb))imp.tomb[id]=v;
   imp.meta={...state.meta,okIds:imp.meta.okIds};
   state=imp;idxValid=false;
+  annMigrate();   // 81: anche le spese annuali di un backup vecchio (prima si convertivano solo riaprendo l'app)
   if(sync){sync.pdfDirty=true;writeJSON(SYNC_KEY,sync)}
 }
 
@@ -505,7 +527,8 @@ async function migratePdfs(){
   if(moved)persistLocal();
   try{
     const used=new Set([...attachments().map(p=>p.fid),...await preReplaceFids()]);
-    for(const k of await idb.keys())if(!used.has(k))await idb.del(k);
+    // 81: quelle dell'ultima ora restano: un'altra scheda può averla appena messa e non aver ancora salvato la spesa (il nome finisce con l'ora)
+    for(const k of await idb.keys())if(!used.has(k)&&!(Math.abs(Date.now()-String(k).split('_').pop())<36e5))await idb.del(k);
   }catch{}
 }
 
@@ -681,7 +704,9 @@ function annIds(){   // 76: spese riconosciute come pagamento di una spesa annua
   const S=new Set();
   try{const P=annPays();for(const a of annList()){if(a.lastId)S.add(a.lastId);const I=annualInfo(a);if(I.pay)S.add(I.pay.id);if(I.payPrev)S.add(I.payPrev.id);
     // 79: anche il pagamento dell'anno prima di quando l'hai aggiunta, se nota o categoria dicono che è lei (non è una spesa di ogni mese)
-    const x=P.get(a.id+'|'+(I.dueIdx-I.per));if(x&&x.strong)S.add(x.e.id)}}catch(err){}
+    const x=P.get(a.id+'|'+(I.dueIdx-I.per));if(x&&x.strong)S.add(x.e.id);
+    // 81: la spesa da cui parte il conto, per qualsiasi durata (es. 7 mesi)
+    const b=a.paid&&annBase(a,byDate.get(a.paid)?.items||[]);if(b)S.add(b.id)}}catch(err){}
   annIdsC={d:byDate,l:L,S};return S;
 }
 function render(){
@@ -1117,11 +1142,19 @@ async function renderStorage(){
   $('btnFree').textContent=sync?'Libera spazio':'Elimina foto vecchie';
 }
 async function freeSpace(){
+  const btn=$('btnFree');if(btn.disabled)return;
+  btn.disabled=true;try{await freeSpace1()}finally{btn.disabled=false}
+}
+async function freeSpace1(){
   const months=+$('freeAge').value, cutoff=isoDate(new Date(new Date().getFullYear(),new Date().getMonth()-months,new Date().getDate()));
   const old=state.expenses.filter(e=>e.receipt&&e.date<cutoff);
   let keys=new Set();try{keys=new Set(await idb.keys())}catch{}
   if(sync){
-    await syncNow();   // prima ci si assicura che siano nel cloud
+    // prima ci si assicura che siano nel cloud. 81: si guarda l'elenco vero (pdfDirty), e senza risposta non si toglie niente
+    toast('Controllo che le foto siano nel cloud…');
+    while(syncSt.busy)await new Promise(r=>setTimeout(r,200));
+    sync.pdfDirty=true;await syncNow();
+    if(!sync||syncSt.error||sync.pdfDirty){toast('Non riesco a controllare che le foto siano nel cloud: non ho tolto niente. Riprova quando sei online');return}
     const up=new Set(sync.uploaded||[]);
     const can=old.filter(e=>keys.has(e.receipt.fid)&&up.has(e.receipt.fid));
     if(!can.length){toast('Nessuna foto da togliere: quelle vecchie non sono su questo dispositivo o non sono ancora nel cloud');return}
@@ -1143,22 +1176,27 @@ async function recompressPhotos(){
   const list=state.expenses.filter(e=>e.receipt&&!e.receipt.pdf);
   if(!list.length){toast('Non ci sono foto da ottimizzare');return}
   if(!confirm(`Ricomprimere le foto salvate su questo dispositivo con la qualità "${({low:'Risparmio',normal:'Normale',high:'Alta'})[pref('photo')]}" (lato lungo ${mx} px)?\nLe foto più leggere vengono lasciate come sono.`))return;
-  const btn=$('btnRecompress');btn.disabled=true;let saved=0,done=0;
-  for(const e of list){
+  const btn=$('btnRecompress');btn.disabled=true;let saved=0,done=0,olds=[];
+  // 81: la foto vecchia si toglie solo quando i dati salvati indicano già quella nuova (prima, chiudendo l'app a metà, si perdevano entrambe)
+  const flushOld=async()=>{if(!olds.length)return;persist();await flushSave();if(savePending||saving||saveFail)return;
+    const keep=await preReplaceFids();for(const f of olds)if(!keep.has(f))await idb.del(f).catch(()=>{});olds=[]};
+  for(const e0 of list){
     btn.textContent=`Ottimizzazione… ${++done}/${list.length}`;
-    const r=e.receipt, data=r.data||await idb.get(r.fid).catch(()=>null);if(!data||isPdfData(data))continue;
+    const r=e0.receipt;if(!r)continue;const data=r.data||await idb.get(r.fid).catch(()=>null);if(!data||isPdfData(data))continue;
     try{
       const blob=dataURLtoBlob(data,imgMime(data,'image/jpeg'));
       const out=await compressImage(blob);
       if(out.size<(r.size||Infinity)*.85){
-        const fid=`img_${e.id}_${Date.now()}`;
-        await idb.put(fid,out.data);await idb.del(r.fid).catch(()=>{});
+        const fid=`img_${e0.id}_${Date.now()}`;
+        await idb.put(fid,out.data);
+        const e=state.expenses.find(x=>x.id===e0.id);if(e?.receipt?.fid!==r.fid)continue;   // 81: spesa cambiata nel frattempo (sincronizzazione, altra scheda)
         saved+=(r.size||0)-out.size;e.receipt={fid,size:out.size};e.u=nowFor(e);
+        if(sync)sync.pdfDirty=true;olds.push(r.fid);if(olds.length>=10)await flushOld();
       }
     }catch{}
     await new Promise(res=>setTimeout(res,0));   // lascia respirare l'interfaccia
   }
-  btn.disabled=false;btn.textContent='Ottimizza';
+  await flushOld();btn.disabled=false;btn.textContent='Ottimizza';
   if(saved>0){if(sync){sync.pdfDirty=true;writeJSON(SYNC_KEY,sync)}save();toast(`Ottimizzazione completata: risparmiati ${fmtMB(saved)}`)}
   else toast('Le foto sono già ottimizzate');
   renderStorage();
@@ -1269,7 +1307,7 @@ function addCategory(raw,{reuse=false}={}){
 function catPrefsMove(old,name,dest=name){
   const P=state.prefs;if(!P)return;
   // A76: le spese annuali seguono la categoria (rinomina, unione, eliminazione con spostamento): prima il pagamento non si trovava più
-  if(dest&&Array.isArray(P.annual)&&P.annual.some(a=>a&&a.cat===old)){P.annual=P.annual.map(a=>a&&a.cat===old?{...a,cat:dest}:a);stamp('prefs','annual')}
+  if(dest&&Array.isArray(P.annual)&&P.annual.some(a=>a&&a.cat===old))annSet(P.annual.map(a=>a&&a.cat===old?{...a,cat:dest}:a))
   if(Array.isArray(P.needCats)&&P.needCats.includes(old)){P.needCats=[...new Set(P.needCats.map(c=>c===old?name:c).filter(Boolean))].sort();stamp('prefs','needCats')}
   const ko='c:'+old,kn=name?'c:'+name:null;
   if(P.carry&&ownKey(P.carry,ko)){const o={...P.carry};if(kn&&!ownKey(o,kn))o[kn]=o[ko];delete o[ko];P.carry=o;stamp('prefs','carry')}   // 75: il riporto segue la categoria
@@ -1476,7 +1514,8 @@ function saveExpense(){
   if(e.split?.paid==='me')for(const d of state.debts)if(d.exp===e.id&&!d.settled&&((d.acc||'')!==(e.acc||'')||d.date!==e.date)){d.acc=e.acc||'';d.date=e.date;d.u=nowFor(d)}   // C77: «nessun conto» è '' come in normalize (prima ogni salvataggio ritoccava il debito)
   idxValid=false;
   if(kind==='expenses'&&$('eCat').value&&$('eCat').value!==NEW_CAT)e.category=$('eCat').value;   // un campo vuoto non cancella mai la categoria
-  closeModal();if(curTab==='dash')tipsLater=true;save();toast(kind==='incomes'?'Entrata aggiornata':'Spesa aggiornata',{label:'Annulla',fn:()=>{const x=state[kind].find(v=>v.id===before.id);if(!x)return;for(const k of Object.keys(x))if(!(k in before))delete x[k];Object.assign(x,before,{u:nowFor(x)});for(const b of debtsBefore){const d=state.debts.find(v=>v.id===b.id);if(d)Object.assign(d,b,{u:nowFor(d)})}idxValid=false;save();toast('Modifica annullata')}});
+  const annCh=kind==='expenses'?annMoved(e,before.date):[];
+  closeModal();if(curTab==='dash')tipsLater=true;save();toast(kind==='incomes'?'Entrata aggiornata':'Spesa aggiornata',{label:'Annulla',fn:()=>{const x=state[kind].find(v=>v.id===before.id);if(!x)return;for(const k of Object.keys(x))if(!(k in before))delete x[k];Object.assign(x,before,{u:nowFor(x)});annBack(annCh);for(const b of debtsBefore){const d=state.debts.find(v=>v.id===b.id);if(d)Object.assign(d,b,{u:nowFor(d)})}idxValid=false;save();toast('Modifica annullata')}});
 }
 function duplicateExpense(){
   const{e,kind}=findItem($('eId').value);if(!e)return;
@@ -1493,14 +1532,15 @@ function duplicateExpense(){
 // 76: una spesa già fatta (o più, dalla selezione) diventa spesa annuale: si rinnova un anno dopo
 async function annFromExpenses(list){
   const ex=list.filter(e=>e&&!e.rec);if(!ex.length)return toast('Scegli una spesa (le entrate e le ricorrenti non vanno)');
-  let made=0;
+  let made=0,full=0;
   for(const e of ex){
-    const old=annList().find(a=>a.lastId===e.id);
+    const old=annList().find(a=>a.lastId===e.id);if(!old&&annList().length>=ANN_MAX){full++;continue}
     const due=idxYm(Math.max(ymIdx(e.date.slice(0,7))+12,ymIdx(todayStr().slice(0,7))));
     const draft=old?null:{name:(e.note||e.category).replace(/\s+/g,' ').trim().slice(0,40),amount:e.amount,day:e.date,due,cat:e.category,lastId:e.id,saved:''};
     if(await openAnnual(old?old.id:null,draft))made++;
   }
-  if(made>1)toast(`${made} spese annuali salvate`);
+  if(full)toast(`${made?made+(made===1?' salvata':' salvate')+', ':''}${full} non ${full===1?'aggiunta':'aggiunte'}: puoi avere al massimo ${ANN_MAX} spese annuali. Eliminane qualcuna e riprova`);   // 81
+  else if(made>1)toast(`${made} spese annuali salvate`);
 }
 // B76: «Rendi ricorrente» e «Spesa annuale» dalla finestra della spesa: se hai cambiato importo, data, nota, categoria o etichetta
 // prima si salva la modifica (prima si perdeva e la regola nasceva con i valori vecchi). Campo non valido: si resta nella finestra
@@ -2659,10 +2699,10 @@ async function xlBook(onProgress){
     SA.set(0,0,'Spese annuali',XS.title);
     SA.set(0,1,`Situazione al ${itDate(today)}. La quota messa da parte è denaro ancora sul conto: non è una spesa e non è nei totali degli altri fogli. Se una è già pagata, vedi la prossima scadenza.`,XS.muted);
     ['Nome','Categoria','Importo','Prossima scadenza','Quota al mese','Già messo da parte','Messo da parte finora','Quanto manca','Ultimo pagamento'].forEach((h,c)=>SA.set(c,3,h,XS.head));
-    const PA=annPays(today),L=annList().map(a=>{const I=annualInfo(a,today,PA),nx=!!I.pay,t=nx?ymIdx(I.next.due):I.dueIdx,cy=annCycle(a,t,ci);   // come annMonth: solo pagamenti fino a oggi, già pagata → ciclo dopo
+    const PA=annPays(today),L=annList().map(a=>{const I=annualInfo(a,today,PA),nx=!!I.pay,t=nx?ymIdx(I.next.due):I.dueIdx,cy=annCycle(a,t,ci,PA);   // come annMonth: solo pagamenti fino a oggi, già pagata → ciclo dopo
       const n=Math.max(1,t-cy.start+1),d=ci<cy.start?0:Math.min(n,ci-cy.start+1);   // mesi del ciclo e mesi già passati (questo compreso)
-      const paid=[I.pay,I.payPrev,I.last].filter(e=>e&&e.date<=today).map(e=>e.date).sort().pop()||'';
-      return{a,t,cy,n,d,acc:nx?I.next.s0:I.acc,paid}}).sort((x,z)=>x.t-z.t||x.a.name.localeCompare(z.a.name,'it'));
+      const paid=annLast(a,I,today,PA)?.date||'';
+      return{a,t,cy,n,d,acc:nx?I.next.acc:I.acc,paid}}).sort((x,z)=>x.t-z.t||x.a.name.localeCompare(z.a.name,'it'));
     L.forEach(({a,t,cy,n,d,acc,paid},i)=>{const r=4+i,rr=r+1;
       SA.set(0,r,a.name).set(1,r,a.cat).set(2,r,a.amount,XS.money).set(3,r,XL.serial(idxYm(t)+'-01'),XS.ym).set(4,r,cy.q,XS.money,`ROUND(MAX(0,C${rr}-F${rr})/${n},2)`).set(5,r,cy.s0,XS.moneyZ)
         .set(6,r,acc,XS.moneyZ,Math.abs(acc-cy.acc(ci))<.005?`ROUND(MIN(C${rr},F${rr}+MAX(0,C${rr}-F${rr})/${n}*${d}),2)`:undefined).set(7,r,Math.max(0,round2(a.amount-acc)),XS.moneyZ,`MAX(0,C${rr}-G${rr})`)
@@ -3294,8 +3334,24 @@ function mergeStates(a,b){
   if(cats.some(c=>!both.has(c)))cats.sort((x,z)=>x.localeCompare(z,'it'));
   return relinkGroups(dedupeGroups({...extra,loans:list(a.loans,b.loans),expenses,incomes:list(a.incomes,b.incomes),recurring,goals:list(a.goals,b.goals),goalMoves:list(a.goalMoves,b.goalMoves),groups:list(a.groups,b.groups),accounts:list(a.accounts,b.accounts),transfers:list(a.transfers,b.transfers),debts:list(a.debts,b.debts),docs:list(a.docs,b.docs),catGroup:map('catGroup'),
     cats,salary:map('salary'),budgets,payslips:map('payslips'),
-    prefs:map('prefs'),catStyle:map('catStyle'),
+    prefs:mergeAnnual(a,b,map('prefs'),stamps,key,tie),catStyle:map('catStyle'),
     stamps,tomb,meta:{...a.meta,okIds:[...new Set([...a.meta.okIds,...b.meta.okIds])]}}),a,b);
+}
+/* 81: spese annuali: l'elenco ha un timbro solo, quindi con due dispositivi offline restava l'elenco di uno e le spese aggiunte
+   sull'altro sparivano. Ora ogni voce ha il suo timbro («annual:<id>», messo da annSet anche quando si elimina) e vince la più recente,
+   presente o eliminata che sia. A parità, o senza timbri (dati fino alla 80), decide il timbro dell'elenco, come prima. Le versioni vecchie
+   conservano i timbri che non conoscono e continuano a prendere l'elenco più recente: se l'unione è diversa da quell'elenco, il
+   timbro avanza di 1 (uguale su ogni dispositivo), così lo prendono anche loro e non ci si rimanda i dati all'infinito. */
+function mergeAnnual(a,b,prefs,stamps,key,tie){
+  const K='prefs:annual',va=a.prefs.annual,vb=b.prefs.annual,sa=+a.stamps[K]||0,sb=+b.stamps[K]||0;
+  if(!va&&!vb)return prefs;
+  const w=sb>sa||(sb===sa&&(!va||(vb&&va!==vb&&tie(va,vb)===vb)))?b:a,o=w===a?b:a,W=w.prefs.annual||[];
+  const st=(s,id)=>+s.stamps['annual:'+id]||0,rest=new Map((o.prefs.annual||[]).map(x=>[x.id,x])),L=[];
+  for(const x of W){const y=rest.get(x.id);rest.delete(x.id);if(st(o,x.id)>st(w,x.id)){if(y)L.push(y)}else L.push(x)}
+  for(const y of[...rest.values()].sort((p,q)=>p.id<q.id?-1:1))if(st(o,y.id)>st(w,y.id))L.push(y);
+  if(key(L)!==key(W))stamps[K]=(stamps[K]||0)+1;
+  if(L.length||w.prefs.annual)prefs.annual=L;else delete prefs.annual;
+  return prefs;
 }
 /* Dopo un'unione una categoria può puntare a un gruppo che non c'è più (doppione eliminato
    su un altro dispositivo): la si ricollega a quella rimasta con lo stesso nome. */
@@ -3486,6 +3542,7 @@ async function syncNow(manual){
       const S0=state,q0=changeSeq;let before=await stableAsync(shared(state),()=>state===S0&&changeSeq===q0);
       if(state!==S0||changeSeq!==q0)before=null;   // modificati durante il conto: si ridisegna comunque
       if(remote){state=mergeStates(state,remote);await yieldNow()}
+      annMigrate();   // 81: spese annuali arrivate da un dispositivo non aggiornato
       generated=applyRecurring();
       persistLocal();
       let mine=null;await yieldNow();
@@ -3541,6 +3598,8 @@ async function syncPdfs(force){
     const g=await gh('/gists/'+sync.pdfGistId);
     sync.pdfCheckedAt=Date.now();
     remoteNames=pdfNames(g.files);
+    // 81: un allegato segnato come inviato ma non più nel cloud (tolto da un altro dispositivo che non lo conosceva ancora) si rimanda
+    if(!g.truncated&&Object.keys(g.files).length<300)for(const f of[...uploaded])if(!remoteNames.has(f))uploaded.delete(f);
     for(const fid of missing)if(remoteNames.has(fid)&&(force||fid.startsWith('pdf_'))){
       try{await idb.put(fid,await decrypt(readChunks(g.files,fid),undefined,fid))}catch{}
     }
@@ -4933,7 +4992,10 @@ if(typeof HTMLDialogElement!=='undefined'){const P=HTMLDialogElement.prototype,f
     if(!was&&this.open&&!this._dlgLv){const top=history.state?.dlg||0,live=dlgLive(this),lv=live+1;this._dlgLv=lv;
       if(top<lv)try{history.pushState({...(history.state||{}),dlg:lv},'',location.href)}catch{}   // passo nuovo; se c'è già (finestra appena chiusa e sostituita da questa) si riusa
       else dlgSync();
-      this.addEventListener('close',()=>{this._dlgLv=0;dlgSync()},{once:true})}
+      // 81: in fase di cattura, prima di chi riapre subito la stessa finestra alla chiusura (spesa annuale con un errore o più spese in fila):
+      // prima la finestra riaperta restava senza passo e Indietro cambiava scheda (o usciva dall'app) lasciandola aperta
+      this.addEventListener('close',()=>{this._dlgLv=0;dlgSync()},{once:true,capture:true})}
+    if(this.open)toastTop();
     return r}}
 // giudice 74: se la pagina si sta ricaricando (cambio profilo, aggiornamento, ricarica) il passo non si toglie: un «history.go»
 // partito in quel momento può annullare la ricarica
@@ -5146,6 +5208,9 @@ const isSubLimit=c=>!!(hasGroups()&&grpOf(c)?.budget>0);
 /* 80: data della spesa (paid) e scadenza (start): i mesi della divisione sono scadenza meno data della spesa (len), dal mese dopo la spesa.
    Dopo la prima scadenza si rinnova ogni per mesi (12 se non scelto): così vanno anche le polizze di 6 mesi o di 2 anni. */
 const annPer=a=>a.per||12,annAnchor=a=>a.start?ymIdx(a.start):2000*12+a.month-1,mod=(n,k)=>((n%k)+k)%k;
+/* 81: was = la voce com'era quando hai cambiato scadenza o rinnovo dopo un pagamento, valida fino al mese to compreso (quello del pagamento):
+   così il pagamento resta riconosciuto e coperto e i mesi passati non cambiano */
+const annPaidIdx=a=>a.paid?ymIdx(a.paid.slice(0,7)):-1,annAt=(a,i)=>a.was&&i<=ymIdx(a.was.to)?{id:a.id,name:a.name,cat:a.cat,amount:a.amount,lastId:a.lastId,...a.was}:a;
 const annList=()=>Array.isArray(state.prefs?.annual)?state.prefs.annual:[];
 const ymIdx=k=>{const[a,b]=k.split('-').map(Number);return a*12+b-1};
 const idxYm=i=>`${Math.floor(i/12)}-${pad(i%12+1)}`;
@@ -5169,18 +5234,20 @@ function annPays(lim='',x){
     for(const a of L){if(a.lastId&&!last.has(a.lastId))last.set(a.lastId,a);
       const cw=annWords(a.cat),nw=annWords(a.name),rest=nw.filter(w=>!annHit([w],cw)),W={a,cw:rest.length?cw:[],nw:rest.length?rest:nw,like:!rest.length,head:!!annHit(nw.slice(0,1),cw)};
       if(!by.has(a.cat))by.set(a.cat,[]);by.get(a.cat).push(W)}
-    const dueOf=(a,mi)=>{for(const k of[0,1,-1])if(mod(mi+k-annAnchor(a),annPer(a))===0)return mi+k;return null};
+    // 81: con la data della spesa: quella spesa (o una prima) non paga il ciclo che apre, e fino alla prima scadenza non ce ne sono altre
+    const dueOf=(x,e)=>{const mi=ymIdx(e.date.slice(0,7)),a=annAt(x,mi);for(const k of[0,1,-1]){const t=mi+k;if(mod(t-annAnchor(a),annPer(a)))continue;
+      if(a.paid&&a.start&&(t<ymIdx(a.start)?mi>annPaidIdx(a):e.date<=a.paid))continue;return t}return null};
     // categoria tranquilla: al massimo un'altra spesa nei 5 mesi prima della finestra (con la benzina di ogni mese in «Auto» il nome della categoria non basta)
     const calm=new Map(),quiet=(cat,t)=>{const k=cat+'\n'+t;let v=calm.get(k);if(v===undefined){let n=0;for(let j=2;j<=6;j++){const[Y,M]=idxYm(t-j).split('-').map(Number);for(const o of expMonth(Y,M))if(o.category===cat)n++}calm.set(k,v=n<2)}return v};
     const put=(a,e,t,isLast,cov,strong)=>c.push({a,e,t,isLast,cov,strong,real:t>=ymIdx(a.start||a.from)?1:0,diff:Math.abs(e.amount-a.amount)/a.amount,far:Math.abs(ymIdx(e.date.slice(0,7))-t)});
     if(L.length)for(const e of state.expenses){
-      const la=last.get(e.id);if(la){const t=dueOf(la,ymIdx(e.date.slice(0,7)));if(t!=null)put(la,e,t,1,1,true);continue}
+      const la=last.get(e.id);if(la){const t=dueOf(la,e);if(t!=null)put(la,e,t,1,1,true);continue}
       const G=by.get(e.category);if(!G)continue;
-      let S=null,mi=0;
+      let S=null;
       for(const W of G){const a=W.a;if(!(e.amount>=a.amount*.5))continue;
-        if(!S){mi=ymIdx(e.date.slice(0,7));const nk=e.category+'\n'+(e.note||'');S=seen.get(nk);   // stessa categoria e stessa nota: stesso confronto dei nomi
+        if(!S){const nk=e.category+'\n'+(e.note||'');S=seen.get(nk);   // stessa categoria e stessa nota: stesso confronto dei nomi
           if(!S){const ew=annWords(e.note);S=new Map(G.map(V=>{const w=ew.filter(z=>!annHit([z],V.cw)),h=annHit(V.nw,w);return[V,{cov:h/(V.nw.length||1),dice:2*h/((V.nw.length+w.length)||1)}]}));seen.set(nk,S)}}
-        const t=dueOf(a,mi);if(t==null)continue;
+        const t=dueOf(a,e);if(t==null)continue;
         const{cov,dice}=S.get(W);if([...S.values()].some(z=>z.dice>dice+1e-9))continue;
         const strong=cov>0||((W.like||(W.head&&G.length===1))&&quiet(e.category,t));   // «Assicurazione auto» in «Assicurazione»: la categoria è sua
         if(!strong){if(e.rec||e.amount>a.amount*1.5)continue;
@@ -5196,22 +5263,33 @@ function annPays(lim='',x){
   C.m.set(lim,P);return P;
 }
 const annPay=(a,t,P=annPays('',a))=>P.get(a.id+'|'+t)?.e||null;   // pagamento del ciclo che scade nel mese t (indice), o null
-function annCycle(a,t,ci=Infinity){   // quota e accantonato del ciclo che scade in t, visto dal mese ci
+function annCycle(a,t,ci=Infinity,P=null){   // quota e accantonato del ciclo che scade in t, visto dal mese ci
   // 79: «Già messo da parte» (saved) vale solo per il ciclo che scade in savedFor: si divide quello che manca.
   // Scritto dopo (savedAt): la quota si ricalcola da quel mese, i mesi prima restano com'erano
   const here=a.savedFor===idxYm(t),sa=here&&a.savedAt?ymIdx(a.savedAt):0,on=here&&ci>=sa;
-  const n=a.len&&a.start===idxYm(t)?a.len:annPer(a),start=Math.max(ymIdx(a.from),on?sa:0,t-n+1),m0=Math.max(1,t-start+1);
+  // 81: rinnovo pagato un mese prima o dopo la scadenza: anche qui i mesi sono scadenza meno data del pagamento
+  const len=a.len&&a.start===idxYm(t)?a.len:0,pe=len||!P?null:annPay(a,t-annPer(a),P),n=len||(pe?Math.max(1,t-ymIdx(pe.date.slice(0,7))):annPer(a)),start=Math.max(ymIdx(a.from),on?sa:0,t-n+1),m0=Math.max(1,t-start+1);
   const s0=on&&a.saved>0?Math.min(a.saved,a.amount):0,q=(a.amount-s0)/m0;
   return{t,start,s0,q:round2(q),acc:(ci)=>ci<ymIdx(a.from)?0:round2(Math.min(a.amount,s0+(ci<start?0:q*Math.min(m0,ci-start+1))))};
 }
+/* 81: l'ultimo pagamento riconosciuto fino a oggi (prima si vedeva solo la spesa collegata, cioè quella iniziale anche dopo i rinnovi) */
+function annLast(a,I,today=todayStr(),P=annPays(today)){
+  const f=I.last?.date||a.paid||a.from,L=[I.pay,I.payPrev,I.last];for(const z of P.values())if(z.a.id===a.id&&z.e.date>f)L.push(z.e);
+  return L.filter(e=>e&&e.date<=today).sort((x,z)=>x.date<z.date?-1:1).pop()||null;
+}
 function annualInfo(a,today=todayStr(),P=annPays('',a)){
   const ci=ymIdx(today.slice(0,7)),per=annPer(a);
+  if(a.was&&ci<=ymIdx(a.was.to)){   // 81: mesi fino al pagamento: conti di prima, poi la scadenza nuova
+    const O=annualInfo(annAt(a,ci),today,P),B={...a};delete B.was;
+    if(O.pay){const N=annCycle(a,ymIdx(a.start),ci,P);O.next={due:a.start,q:N.q,s0:N.s0,start:N.start,acc:N.acc(ci)}}
+    else if(O.payPrev){const I=annualInfo(B,today,P);I.payPrev=O.payPrev;I.cover=O.cover;I.a=a;return I}
+    O.a=a;return O}
   let t=ci+mod(annAnchor(a)-ci,per);   // il ciclo che contiene questo mese
   // 76: «prossima scadenza» con mese e anno (es. pagata a novembre 2026 → novembre 2027): prima di quella nessuna scadenza
-  const si=a.start?ymIdx(a.start):-1;while(t<si&&!annPay(a,t,P))t+=per;   // già pagata in questo ciclo → resta qui
-  const C=annCycle(a,t,ci),pay=annPay(a,t,P);
+  const si=a.start?ymIdx(a.start):-1,pi=annPaidIdx(a);while(t<si&&(a.paid&&ci>pi||!annPay(a,t,P)))t+=per;   // già pagata in questo ciclo → resta qui
+  const C=annCycle(a,t,ci,P),pay=annPay(a,t,P);
   // pagamento in ritardo del ciclo di prima (nel mese dopo la scadenza)
-  const tp=t-per,prev=(a.start&&!a.paid?tp>=si:tp>=ymIdx(a.from))?annCycle(a,tp,ci):null,payPrev=prev?annPay(a,tp,P):null;
+  const tp=t-per,prev=(a.start&&(!a.paid||ci>pi)?tp>=si:tp>=ymIdx(a.from))?annCycle(a,tp,ci,P):null,payPrev=prev?annPay(a,tp,P):null;
   const lateMiss=prev&&!payPrev&&tp>=si&&ci===tp+1;
   // A76: già pagata in un mese prima di questo (es. a ottobre per novembre): nei mesi che restano del ciclo non serve più accantonare
   const paidBefore=!!pay&&ymIdx(pay.date.slice(0,7))<ci;
@@ -5222,7 +5300,9 @@ function annualInfo(a,today=todayStr(),P=annPays('',a)){
   const cm=today.slice(0,7);
   if(!cut&&pay&&pay.date.slice(0,7)===cm)out.cover+=Math.min(pay.amount,C.acc(ci));
   if(payPrev&&payPrev.date.slice(0,7)===cm)out.cover+=Math.min(payPrev.amount,tp<ymIdx(a.from)?prev.s0:prev.acc(tp));   // aggiunta già in ritardo: c'è solo quello che avevi messo da parte
-  if(pay){const tn=Math.max(t+per,si),N=annCycle(a,tn,ci);out.next={due:idxYm(tn),q:N.q,s0:N.s0,start:N.start}}   // 79: scadenza scelta oltre 12 mesi: la prossima è quella, non un anno dopo
+  if(pay){const tn=Math.max(t+per,si),N=annCycle(a,tn,ci,P);out.next={due:idxYm(tn),q:N.q,s0:N.s0,start:N.start,acc:N.acc(ci)};
+    if(paidBefore&&ci>=N.start)out.quotaNow=N.q}   // 81: pagata in anticipo: la quota nuova parte dal mese dopo il pagamento
+    // 79: scadenza scelta oltre 12 mesi: la prossima è quella, non un anno dopo
   // spesa già fatta collegata come ultimo pagamento (cercata solo quando serve, cioè in Piani e nel file Excel)
   Object.defineProperty(out,'last',{enumerable:true,get:()=>a.lastId?state.expenses.find(e=>e.id===a.lastId)||null:null});
   return out;
@@ -5236,7 +5316,7 @@ function annMonth(Y,M,til){
   const k=ym(Y,M),o={q:0,cover:0,net:0,acc:0,amount:0,n:0},now=todayStr();if(til===undefined)til=k===now.slice(0,7)?now:'';
   const P=annPays(til||k+'-31');
   for(const a of annList()){if(k<a.from)continue;const I=annualInfo(a,k+'-28',P);o.n++;o.amount+=a.amount;o.q+=I.quotaNow;o.cover+=I.cover;
-    o.acc+=I.pay?I.next.s0:I.acc}
+    o.acc+=I.pay?I.next.acc:I.acc}
   for(const f of['q','cover','acc','amount'])o[f]=round2(o[f]);o.net=round2(o.q-o.cover);return o;
 }
 const annMonthTxt=k=>{const[Y,M]=k.split('-').map(Number);return MONl(M-1)+' '+Y};
@@ -5676,7 +5756,9 @@ function typicalAmount(e){
 function choose(title,html,btns){
   return new Promise(res=>{
     const d=$('pickDlg');$('pickTitle').textContent=title;$('pickMsg').innerHTML=html;d.returnValue='';
-    $('pickBtns').replaceChildren(...btns.map(b=>{const el=document.createElement('button');el.type='button';el.textContent=b.label;if(b.primary)el.className='primary';el.addEventListener('click',()=>d.close(b.v));return el}));
+    $('pickBtns').replaceChildren(...btns.map(b=>{const el=document.createElement('button');el.type='button';el.textContent=b.label;if(b.primary)el.className='primary';
+      // 81: un doppio tocco non risponde anche alla domanda che si apre subito dopo (più spese annuali in fila: la seconda si salvava senza vederla)
+      el.addEventListener('click',ev=>{if(b.primary&&(ev.detail>1||ev.timeStamp-choose.t<250))return;choose.t=ev.timeStamp;d.close(b.v)});return el}));
     d.addEventListener('close',()=>res(d.returnValue||''),{once:true});
     d.showModal();
   });
@@ -5905,7 +5987,7 @@ function buildTips(){
     if(!g.budget)continue;const f=groupForecast(g);if(!f)continue;if(!f.over&&f.overDay&&(/bollett|utenz|mutuo|affitt|assicur/i.test(g.name)||(f.spent<=0&&d<=5)))continue;
     if(f.over)add({id:`over:g:${g.id}:${cur}`,kind:'alert',icon:'⚠️',score:1100,text:`Hai già superato il budget <b>${esc(g.name)}</b>: finora ${euro(f.spent)} su ${euro(f.b)}${f.planned>0?` (più ${euro(f.planned)} già programmati)`:''}.`});
     else if(f.overDay){const perDay=Math.max(0,(f.b-f.spent-f.fixedLeft)/Math.max(1,f.daysLeft));
-      add({id:`fc:g:${g.id}:${cur}`,kind:'alert',icon:'📈',score:950,text:`Rischi di superare il budget <b>${esc(g.name)}</b> verso il <b>${f.overDay} ${mon}</b>: finora hai speso ${euro(f.spent)} su ${euro(f.b)} e, ${f.hist?(f.season>1.05?`con quanto spendi di solito ${aMon(mon)}`:'con quanto spendi di solito'):'a questo ritmo'}, a fine mese arriveresti a circa <b>${Math.round(f.proj)} €</b>. `+(f.once?`Di solito è un solo pagamento da circa <b>${euro(f.monthly)}</b> al mese: se l’importo è cambiato, aggiorna il budget.`:perDay>=1?`Per restarci dentro: circa <b>${euro(perDay)} al giorno</b> fino a fine mese.`:(f.b-f.spent-f.fixedLeft>.005?`Ti restano solo <b>${euro(f.b-f.spent-f.fixedLeft)}</b> fino a fine mese.`:`Le spese già in programma (${euro(f.fixedLeft)}) occupano già tutto il budget.`))})}
+      add({id:`fc:g:${g.id}:${cur}`,kind:'alert',icon:'📈',score:950,text:`Rischi di superare il budget <b>${esc(g.name)}</b> verso il <b>${f.overDay} ${mon}</b>: finora hai speso ${euro(f.spent)} su ${euro(f.b)} e, ${f.hist?(f.season>1.05?`con quanto spendi di solito ${aMon(mon)}`:'con quanto spendi di solito'):'a questo ritmo'}, a fine mese arriveresti a circa <b>${euroInt(f.proj)}</b>. `+(f.once?`Di solito è un solo pagamento da circa <b>${euro(f.monthly)}</b> al mese: se l’importo è cambiato, aggiorna il budget.`:perDay>=1?`Per restarci dentro: circa <b>${euro(perDay)} al giorno</b> fino a fine mese.`:(f.b-f.spent-f.fixedLeft>.005?`Ti restano solo <b>${euro(f.b-f.spent-f.fixedLeft)}</b> fino a fine mese.`:`Le spese già in programma (${euro(f.fixedLeft)}) occupano già tutto il budget.`))})}
   }
   // categorie «a bolletta» (al massimo un pagamento al mese): la previsione giorno per giorno non ha senso
   const BILL_RX=/bollett|luce|gas\b|acqua|utenz|energia|telefon|internet|condomin|assicur|mutuo|affitt|rata/i;
@@ -5914,7 +5996,7 @@ function buildTips(){
     const f=catForecast(c);if(!f)continue;if(!f.over&&f.overDay&&(fewPay(c)||(f.spent<=0&&d<=5)))continue;   // nei primi giorni, senza ancora spese, nessuna previsione
     if(f.over)add({id:`over:${c}:${cur}`,kind:'alert',icon:'⚠️',score:1000,text:`Hai già superato il budget <b>${esc(catBudLabel(c))}</b>: finora ${euro(f.spent)} su ${euro(f.b)}${f.planned>0?` (più ${euro(f.planned)} già programmati)`:''}.`});
     else if(f.overDay){const perDay=Math.max(0,(f.b-f.spent-f.fixedLeft)/Math.max(1,f.daysLeft));
-      add({id:`fc:${c}:${cur}`,kind:'alert',icon:'📈',score:900,text:`Rischi di superare il budget <b>${esc(catBudLabel(c))}</b> verso il <b>${f.overDay} ${mon}</b>: finora hai speso ${euro(f.spent)} su ${euro(f.b)} e, ${f.hist?(f.season>1.05?`con quanto spendi di solito ${aMon(mon)}`:'con quanto spendi di solito'):'a questo ritmo'}, a fine mese arriveresti a circa <b>${Math.round(f.proj)} €</b>. `+(f.once?`Di solito è un solo pagamento da circa <b>${euro(f.monthly)}</b> al mese: se l’importo è cambiato, aggiorna il budget.`:perDay>=1?`Per restarci dentro: circa <b>${euro(perDay)} al giorno</b> fino a fine mese.`:(f.b-f.spent-f.fixedLeft>.005?`Ti restano solo <b>${euro(f.b-f.spent-f.fixedLeft)}</b> fino a fine mese.`:`Le spese già in programma (${euro(f.fixedLeft)}) occupano già tutto il budget.`))})}
+      add({id:`fc:${c}:${cur}`,kind:'alert',icon:'📈',score:900,text:`Rischi di superare il budget <b>${esc(catBudLabel(c))}</b> verso il <b>${f.overDay} ${mon}</b>: finora hai speso ${euro(f.spent)} su ${euro(f.b)} e, ${f.hist?(f.season>1.05?`con quanto spendi di solito ${aMon(mon)}`:'con quanto spendi di solito'):'a questo ritmo'}, a fine mese arriveresti a circa <b>${euroInt(f.proj)}</b>. `+(f.once?`Di solito è un solo pagamento da circa <b>${euro(f.monthly)}</b> al mese: se l’importo è cambiato, aggiorna il budget.`:perDay>=1?`Per restarci dentro: circa <b>${euro(perDay)} al giorno</b> fino a fine mese.`:(f.b-f.spent-f.fixedLeft>.005?`Ti restano solo <b>${euro(f.b-f.spent-f.fixedLeft)}</b> fino a fine mese.`:`Le spese già in programma (${euro(f.fixedLeft)}) occupano già tutto il budget.`))})}
   }
   // a1b) sotto-limiti superati: avviso più debole di quelli dei budget veri (il gruppo può essere ancora a posto)
   if(hasGroups())for(const[c,b]of Object.entries(state.budgets)){
@@ -9415,15 +9497,15 @@ function selApply(ev){
   if(act==='date'&&!DATE_RE.test($('sdDate').value)){invalid($('sdDate'),'Inserisci una data valida');return}
   if(act==='cat'&&!state.cats.includes($('sdCat').value))return;
   $('selDlg').close();if(!it.length)return;
-  const snap=it.map(({e,kind})=>({kind,e,o:JSON.parse(JSON.stringify(e))}));
-  const restore=()=>{for(const s of snap){const u=nowFor(s.e);for(const k of Object.keys(s.e))delete s.e[k];Object.assign(s.e,s.o,{u})}idxValid=false;save()};
+  const snap=it.map(({e,kind})=>({kind,e,o:JSON.parse(JSON.stringify(e))})),annCh=[];
+  const restore=()=>{for(const s of snap){const u=nowFor(s.e);for(const k of Object.keys(s.e))delete s.e[k];Object.assign(s.e,s.o,{u})}annBack(annCh);idxValid=false;save()};
   let msg='',undo=restore,n=it.length;
   if(act==='cat'){const c=$('sdCat').value;if(!c||!state.cats.includes(c))return;let k=0;for(const{e,kind}of it)if(kind==='expenses'&&e.category!==c){e.category=c;e.u=nowFor(e);k++}
     msg=k?`Categoria “${c}” per ${k===1?'1 spesa':k+' spese'}`:'Erano già tutte in “'+c+'”'}
   else if(act==='acc'){const a=$('sdAcc').value;for(const{e}of it){if(a)e.acc=a;else delete e.acc;e.u=nowFor(e)}msg=a?`Conto “${accOf(a)?.name||''}” per ${n===1?'1 movimento':n+' movimenti'}`:'Conto tolto'}
   else if(act==='tag'){const t=$('sdTag').value.replace(/\s+/g,' ').trim().slice(0,30);for(const{e}of it){if(t)e.tag=t;else delete e.tag;e.u=nowFor(e)}msg=t?`Etichetta “${t}” su ${n===1?'1 movimento':n+' movimenti'}`:'Etichetta tolta'}
   else if(act==='date'){const d=$('sdDate').value;if(!DATE_RE.test(d)){invalid($('sdDate'),'Inserisci una data valida');$('selDlg').showModal();return}
-    for(const{e}of it){e.date=d;e.u=nowFor(e)}msg=`Spostati al ${itDate(d)}`}
+    for(const{e,kind}of it){const dt=e.date;e.date=d;e.u=nowFor(e);if(kind==='expenses')annCh.push(...annMoved(e,dt))}msg=`Spostati al ${itDate(d)}`}
   else if(act==='dup'){const how=$('sdDup').value,today=todayStr(),made=[];
     for(const{e,kind}of it){let date=e.date;
       if(how==='today')date=today;else if(how==='next'){const[Y,M,D]=e.date.split('-').map(Number),nk=nextYm(ym(Y,M)),[ny,nm]=nk.split('-').map(Number);date=`${nk}-${pad(Math.min(D,new Date(ny,nm,0).getDate()))}`}
@@ -10189,11 +10271,12 @@ function renderYearly(){
   const all=round2(rows.reduce((t,{I})=>t+(I.pay&&I.next?I.next.q:I.q),0));
   $('annTot').textContent=(Math.abs(all-A.q)<.005?euro(all)+' al mese':euro(A.q)+' questo mese, poi '+euro(all)+' al mese')+' · '+euro(A.acc)+' messi da parte';
   const h=rows.map(({a,I})=>{
+    const lp=I.pay?null:annLast(a,I,td);
     const pct=I.pay?100:Math.min(100,I.acc/a.amount*100),bud=state.budgets[a.cat]>0||grpOf(a.cat)?.budget>0;
     // 79: «già messo da parte» scritto da te, e da quando parte la quota
     const own=I.pay?I.next.s0:a.saved>0&&a.savedFor===I.due?Math.min(a.saved,a.amount):0,fut=!!I.pay&&I.pay.date>td;
-    const txt=I.pay?`${fut?`In programma il ${esc(itDate(I.pay.date))}`:`✓ Pagata il ${esc(itDate(I.pay.date))}`} (${euro(I.pay.amount)})${fut&&I.acc?` · accantonati ${euro(I.acc)}`:''} · prossima a ${esc(annMonthTxt(I.next.due))}: ${euro(I.next.q)} al mese da ${esc(annMonthTxt(idxYm(I.next.start)))}${own?`, con ${euro(own)} già messi da parte da te`:''}`
-      :`Accantonati ${euro(I.acc)} di ${euro(a.amount)}${own?` (${euro(own)} già messi da parte da te)`:''} · ${euro(I.q)} al mese${I.startIdx>I.dueIdx-I.left?' da '+esc(annMonthTxt(idxYm(I.startIdx))):''} · scade ${I.left===0?'questo mese':I.left===1?'il mese prossimo':'tra '+I.left+' mesi'} (${esc(annMonthTxt(I.due))})`+(I.last?` · ultimo pagamento il ${esc(itDate(I.last.date))} (${euro(I.last.amount)})`:a.paid&&a.paid<=td&&I.due===a.start?` · conto dal ${esc(itDate(a.paid))}`:'')+(I.per!==12?` · si rinnova ogni ${I.per} mesi`:'');
+    const txt=I.pay?`${fut?`In programma il ${esc(itDate(I.pay.date))}`:`✓ Pagata il ${esc(itDate(I.pay.date))}`} (${euro(I.pay.amount)})${fut&&I.acc?` · accantonati ${euro(I.acc)}`:''} · prossima a ${esc(annMonthTxt(I.next.due))}: ${euro(I.next.q)} al mese da ${esc(annMonthTxt(idxYm(I.next.start)))}${own?`, con ${euro(own)} già messi da parte da te`:''}${I.next.acc>I.next.s0?` · accantonati ${euro(I.next.acc)}`:''}`
+      :`Accantonati ${euro(I.acc)} di ${euro(a.amount)}${own?` (${euro(own)} già messi da parte da te)`:''} · ${euro(I.q)} al mese${I.startIdx>I.dueIdx-I.left?' da '+esc(annMonthTxt(idxYm(I.startIdx))):''} · scade ${I.left===0?'questo mese':I.left===1?'il mese prossimo':'tra '+I.left+' mesi'} (${esc(annMonthTxt(I.due))})`+(lp?` · ultimo pagamento il ${esc(itDate(lp.date))} (${euro(lp.amount)})`:a.paid&&a.paid<=td&&I.due===a.start?` · conto dal ${esc(itDate(a.paid))}`:'')+(I.per!==12?` · si rinnova ogni ${I.per} mesi`:'');
     return`<div class="annRow"><div class="annHd"><span><b>📅 ${esc(a.name)}</b> <span class="muted num">${euro(a.amount)} · ${esc(annMonthTxt(I.pay&&I.next?I.next.due:I.due))} · in «${esc(a.cat)}»</span></span>
       <span class="acts"><button class="ghost" data-ann-edit="${esc(a.id)}" aria-label="Modifica ${esc(a.name)}" title="Modifica">✎</button><button class="ghost del" data-ann-del="${esc(a.id)}" aria-label="Elimina ${esc(a.name)}" title="Elimina">🗑</button></span></div>
       <div class="annTr" role="progressbar" aria-label="${esc(a.name)}: accantonato ${Math.round(pct)}%" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><i style="width:${pct.toFixed(1)}%"></i></div>
@@ -10211,14 +10294,53 @@ function annCalc(){
   if(!isDay(day)||!isYm(due)){box.textContent='Scrivi la data della spesa e la scadenza: ti dico su quanti mesi divido.';return}
   const di=ymIdx(day.slice(0,7)),t=ymIdx(due),n=t-di;
   if(n<1){box.textContent='La scadenza deve essere in un mese dopo la data della spesa.';return}
+  if(n>120){box.textContent='Tra la data della spesa e la scadenza ci sono più di 10 anni: controlla l’anno.';return}
   const sel=$('annPer');if(!sel.dataset.touch)sel.innerHTML=annPerOpts(n,annPerOf(n));
   const mesi=`${annMesi(n)}, da ${annMonthTxt(idxYm(di+1))} a ${annMonthTxt(due)}`;
   if(!(amt>0)){box.textContent=mesi+'.';return}
-  const s0=sv?round2(parseNum(sv)):null,ci=ymIdx(cm),own=s0!=null&&s0>=0&&s0<=amt,C=annCycle({from:idxYm(own?Math.min(di+1,ci):di+1),start:due,len:n,...(own?{saved:s0,savedFor:due,savedAt:cm}:{})  ,amount:amt},t,ci);
-  const base=own?amt-s0:amt,k=Math.max(1,t-C.start+1);
-  box.innerHTML=`<b>${esc(mesi)}</b><br>${own&&(s0>0||k!==n)?`Hai già ${euro(s0)}: ne mancano ${euro(round2(base))}, `:''}${euro(round2(base))} ÷ ${k} = <b>${euro(C.q)} al mese</b>${k!==n?` (${k===1?'il mese che resta':'i '+k+' mesi che restano'})`:''}.${!own&&ci>di?` Con questo mese dovresti avere da parte <b>${euro(C.acc(ci))}</b>.`:''}`;
+  const s0=sv?round2(parseNum(sv)):null,ci=ymIdx(cm),own=s0!=null&&s0>=0&&s0<=amt,ct=$('annCat').value.trim()||$('annName').value.trim();
+  const R=annRec({name:$('annName').value,amount:amt,day,due,per:+sel.value,cat:state.cats.find(c=>sameCat(c,ct))||ct,lastId:annEd.lastId,sv:own?s0:null}),C=annCycle(R,t,ci,R.len&&R.start===due?null:annPays('',R));   // i pagamenti servono solo per un rinnovo già riconosciuto
+  const base=own?amt-s0:amt,k=Math.max(1,t-C.start+1),old=own&&R.savedAt<cm;   // 81: scritto in un mese passato: la quota conta da allora
+  box.innerHTML=`<b>${esc(mesi)}</b><br>${own&&(s0>0||k!==n)?`${old?`A ${annMonthTxt(R.savedAt)} avevi già`:'Hai già'} ${euro(s0)}: ne ${old?'mancavano':'mancano'} ${euro(round2(base))}, `:''}${euro(round2(base))} ÷ ${k} = <b>${euro(C.q)} al mese</b>${k!==n?` (${k===1?'il mese che '+(old?'restava':'resta'):'i '+k+' mesi che '+(old?'restavano':'restano')})`:''}.${(old||!own)&&ci>di?` Con questo mese dovresti avere da parte <b>${euro(C.acc(ci))}</b>.`:''}`;
 }
+/* 81: la voce com'è con i valori scritti nella finestra: la usano sia il conto mostrato sia «Salva», così sono sempre uguali */
+let annEd={};
+function annRec(v){
+  const{a,I0,due0,day0,sv0,pay0}=annEd,cm=todayStr().slice(0,7),{day,due,per,sv}=v,R=a?{...a}:{id:newId()};
+  Object.assign(R,{name:v.name,amount:v.amount,cat:v.cat});if(per===12)delete R.per;else R.per=per;if(v.lastId)R.lastId=v.lastId;
+  // data, scadenza o rinnovo cambiati (o voce delle versioni prima, senza data): si riparte da qui. Già pagata e niente di cambiato: resta il ciclo di prima, col pagamento coperto
+  if(!a||due!==due0||per!==I0.per||(pay0?a.paid&&a.start===due&&a.paid.slice(0,7)!==day.slice(0,7):day!==day0||!a.paid)){
+    if(a&&sv!=null&&!R.savedAt)R.savedAt=a.from;
+    const f=idxYm(ymIdx(day.slice(0,7))+1),pm=day.slice(0,7);
+    // 81: cambiata dopo un pagamento: i mesi fino al pagamento restano come prima
+    if(pay0&&a.from<=pm&&!(a.was&&a.was.to>=pm)){const w={to:pm};for(const k of['month','start','per','len','paid','from','saved','savedFor','savedAt'])if(a[k]!==undefined)w[k]=a[k];R.was=w}
+    R.paid=day;R.start=due;R.month=+due.slice(5,7);R.len=ymIdx(due)-ymIdx(pm);R.from=a&&a.from<f?a.from:f}
+  // «già messo da parte»: vale da questo mese. Vuoto = una quota per ogni mese passato dalla data della spesa
+  // non toccato e riferito a un ciclo già pagato: resta, serve alla copertura di quel pagamento
+  if(sv==null&&sv0==null&&R.savedFor!==due);
+  else if(sv==null){delete R.saved;delete R.savedFor;delete R.savedAt}
+  else{if(sv!==sv0||!R.savedAt){R.savedAt=sv!==sv0?cm:a.from;if(R.from>cm)R.from=cm}R.saved=sv;R.savedFor=due}
+  return R;
+}
+/* 81: la spesa da cui parte il conto della voce a, cercata tra quelle di quel giorno: se c'è una spesa collegata vale solo quella;
+   altrimenti solo se è l'unica possibile (categoria, importo) e la nota non parla d'altro. Nel dubbio nessuna */
+function annBase(a,day){
+  if(a.lastId){const e=day.find(e=>e.id===a.lastId);if(e||state.expenses.some(e=>e.id===a.lastId))return e||null}
+  const c=day.filter(e=>e.category===a.cat&&e.amount>=a.amount*.5);if(c.length!==1||annList().some(b=>b.id!==a.id&&b.paid===a.paid&&b.cat===a.cat))return null;
+  const w=annWords(c[0].note);return!w.length||annHit(w,annWords(a.name+' '+a.cat))?c[0]:null;
+}
+/* 81: corretta nei movimenti la data della spesa da cui parte il conto: la spesa annuale la segue. Restituisce [prima, dopo] per «Annulla» */
+function annMoved(e,old){
+  if(old===e.date)return[];const k=e.date.slice(0,7),ch=[],L=annList().map(a=>{
+    if(!a.start||a.paid!==old)return a;
+    const n=ymIdx(a.start)-ymIdx(k);if(n<1||n>120||annBase(a,[...state.expenses.filter(x=>x.date===old&&x!==e),e])!==e)return a;
+    const f=idxYm(ymIdx(k)+1),b={...a,paid:e.date,len:n,from:a.from<f?a.from:f};if(a.was&&a.was.to===old.slice(0,7))b.was={...a.was,to:k};
+    ch.push([a,b]);return b});
+  if(ch.length)annSet(L);return ch;
+}
+function annBack(ch){for(const[a,b]of ch.slice().reverse()){const t=stable(b);if(annList().some(x=>stable(x)===t))annSet(annList().map(x=>stable(x)===t?a:x))}}
 async function openAnnual(id,draft){
+  if(!id&&annList().length>=ANN_MAX){toast(`Puoi avere al massimo ${ANN_MAX} spese annuali: eliminane una`);return}   // 81: con 61 il controllo dei dati le scartava tutte alla riapertura
   const a=id?annList().find(x=>x.id===id):null,td=todayStr(),cm=td.slice(0,7);
   const I0=a?annualInfo(a):null,due0=I0?(I0.pay&&I0.next?I0.next.due:I0.due):'';
   // data da cui si conta: il pagamento riconosciuto (allora non si cambia qui), quella scritta, la spesa collegata o il mese prima della prima quota
@@ -10232,7 +10354,7 @@ async function openAnnual(id,draft){
     <label class="f">Nome<input id="annName" maxlength="40" value="${esc(d.name)}" placeholder="es. Assicurazione auto" autocomplete="off"></label>
     <label class="f">Importo €<input id="annAmt" inputmode="decimal" class="num" value="${esc(typeof d.amount==='number'?numIn(d.amount):d.amount)}" placeholder="es. 600" autocomplete="off"></label>
     <div class="annTwo"><label class="f">Data della spesa<input id="annDate" type="date" value="${esc(d.day||'')}"${pay0?' disabled':''}></label>
-    <label class="f">Scadenza (mese e anno)<input id="annDue" type="month" value="${esc(d.due||'')}" min="${minDue}" max="${maxDue}"></label></div>
+    <label class="f">Scadenza (mese e anno)<input id="annDue" type="month" value="${esc(d.due||'')}"${d.dueT?' data-touch="1"':''} min="${minDue}" max="${maxDue}"></label></div>
     <p class="small annCalc" id="annCalc" role="status"></p>
     ${pay0?`<p class="muted small">La data è quella del pagamento segnato nei movimenti: per cambiarla modifica quella spesa.</p>`:''}
     <label class="f">Poi si rinnova ogni<select id="annPer"${d.per?' data-touch="1"':''}>${annPerOpts(n0,d.per||annPerOf(n0))}</select></label>
@@ -10241,34 +10363,25 @@ async function openAnnual(id,draft){
     <datalist id="annCatDl">${state.cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
     <p class="muted small">Divido l'importo sui mesi tra la data della spesa e la scadenza. Non l'hai ancora mai pagata? Come data metti quella da cui vuoi iniziare. Se non hai messo da parte niente finora, scrivi 0 in «Già messo da parte». Quando paghi il rinnovo, segnalo in quella categoria col nome nella nota.</p></div>`,
     [{label:'Salva',v:'ok',primary:true},{label:'Annulla',v:''}]);
-  annCalc();
+  annEd={a,I0,due0,day0,sv0,pay0,lastId:d.lastId};annCalc();
   if(await pv!=='ok')return;
-  const name=$('annName').value.replace(/\s+/g,' ').trim().slice(0,40),amount=round2(parseNum($('annAmt').value)),day=$('annDate').value,due=$('annDue').value,month=+due.slice(5,7),per=+$('annPer').value;
+  const name=$('annName').value.replace(/\s+/g,' ').trim().slice(0,40),amount=round2(parseNum($('annAmt').value)),day=$('annDate').value,due=$('annDue').value,per=+$('annPer').value;
   let cat=$('annCat').value.replace(/\s+/g,' ').trim()||name;
-  const nd={name,amount:$('annAmt').value,day,due,per:$('annPer').dataset.touch?per:0,cat:$('annCat').value,lastId:d.lastId,saved:$('annSaved').value};
-  if(!name){toast('Scrivi il nome della spesa');return openAnnual(id,nd)}
-  if(!isDay(day)){toast('Scegli la data della spesa');return openAnnual(id,nd)}
-  if(!isYm(due)||due<minDue||due>maxDue){toast(`Scegli il mese e l’anno della scadenza (da ${annMonthTxt(minDue)} in poi)`);return openAnnual(id,nd)}
+  const nd={name,amount:$('annAmt').value,day,due,per:$('annPer').dataset.touch?per:0,cat:$('annCat').value,lastId:d.lastId,saved:$('annSaved').value,dueT:$('annDue').dataset.touch};   // 81: la scadenza scelta a mano resta anche dopo un errore
+  const bad=(k,msg)=>{const p=openAnnual(id,nd);invalid($(k),msg);return p};   // 81: si torna sul campo da correggere
+  if(!name)return bad('annName','Scrivi il nome della spesa');
+  if(!isDay(day))return bad('annDate','Scegli la data della spesa');
+  if(!isYm(due)||due<minDue||due>maxDue)return bad('annDue',`Scegli il mese e l’anno della scadenza (da ${annMonthTxt(minDue)} in poi)`);
   const n=ymIdx(due)-ymIdx(day.slice(0,7));
-  if(n<1){toast('La scadenza deve essere in un mese dopo la data della spesa');return openAnnual(id,nd)}
-  if(n>120){toast('Tra la data della spesa e la scadenza ci sono più di 10 anni: controlla l’anno');return openAnnual(id,nd)}
-  if(!(amount>0&&amount<1e9)){toast('Scrivi l’importo (es. 600)');return openAnnual(id,nd)}
+  if(n<1)return bad('annDue','La scadenza deve essere in un mese dopo la data della spesa');
+  if(n>120)return bad('annDue','Tra la data della spesa e la scadenza ci sono più di 10 anni: controlla l’anno');
+  if(!(amount>0&&amount<1e9))return bad('annAmt','Scrivi l’importo (es. 600)');
   const svT=$('annSaved').value.trim(),sv=svT?round2(parseNum(svT)):null;
-  if(sv!=null&&!(sv>=0&&sv<=amount)){toast('«Già messo da parte» deve essere tra 0 e l’importo');return openAnnual(id,nd)}
+  if(sv!=null&&!(sv>=0&&sv<=amount))return bad('annSaved','«Già messo da parte» deve essere tra 0 e l’importo');
   const ex=state.cats.find(c=>sameCat(c,cat));cat=ex||addCategory(cat,{reuse:true});if(!cat)return openAnnual(id,nd);
-  const L=[...annList()],R=a?{...a}:{id:newId()};
-  Object.assign(R,{name,amount,cat});if(per===12)delete R.per;else R.per=per;if(d.lastId)R.lastId=d.lastId;
-  // data o scadenza cambiate (o voce delle versioni prima, senza data): si riparte da qui. Già pagata e scadenza uguale: resta il ciclo di prima, col pagamento coperto
-  if(!a||(pay0?due!==due0||per!==I0.per:day!==day0||due!==due0||!a.paid)){
-    if(a&&sv!=null&&!R.savedAt)R.savedAt=a.from;
-    const f=idxYm(ymIdx(day.slice(0,7))+1);R.paid=day;R.start=due;R.month=month;R.len=n;R.from=a&&a.from<f?a.from:f}
-  // «già messo da parte»: vale da questo mese. Vuoto = una quota per ogni mese passato dalla data della spesa
-  // non toccato e riferito a un ciclo già pagato: resta, serve alla copertura di quel pagamento
-  if(sv==null&&sv0==null&&R.savedFor!==due);
-  else if(sv==null){delete R.saved;delete R.savedFor;delete R.savedAt}
-  else{if(sv!==sv0||!R.savedAt){R.savedAt=sv!==sv0?cm:a.from;if(R.from>cm)R.from=cm}R.saved=sv;R.savedFor=due}
-  if(a)L[L.findIndex(x=>x.id===a.id)]=R;else L.push(R);
-  state.prefs.annual=L;stamp('prefs','annual');save();render();
+  const L=[...annList()],R=annRec({name,amount,day,due,per,cat,lastId:d.lastId,sv});
+  const at=a?L.findIndex(x=>x.id===a.id):-1;if(at<0)L.push(R);else L[at]=R;   // 81: eliminata altrove mentre la modificavi: salvi, quindi resta (prima la modifica si perdeva in silenzio)
+  annSet(L);save();render();
   const I=annualInfo(R);
   toast(`${a?'Aggiornata':'Aggiunta'}: ${name}, ${euro(amount)} · scadenza ${annMonthTxt(I.pay&&I.next?I.next.due:I.due)} · metto da parte ${euro(I.pay&&I.next?I.next.q:I.q)} al mese`);
   return true;
@@ -10283,16 +10396,19 @@ $('pickDlg').addEventListener('input',ev=>{const k=ev.target.id;if(!['annAmt','a
    Ora si conta dalla data della spesa collegata. Chi ha scritto «già messo da parte» resta com'è. */
 function annMigrate(){
   let ch=false;const cm=todayStr().slice(0,7),L=annList().map(a=>{
+    // 81: scadenza cambiata da un dispositivo con la 79, che non conosce data e mesi (paid, len): i mesi si rifanno dalla stessa data
+    if(a.paid&&a.len&&a.start){const n=ymIdx(a.start)-ymIdx(a.paid.slice(0,7));if(n!==a.len){a={...a};if(n>=1&&n<=120)a.len=n;else{delete a.paid;delete a.len}ch=true}}
     if(a.paid||!a.lastId||!a.start||a.saved>0||a.savedAt||a.start<cm)return a;
     const e=state.expenses.find(x=>x.id===a.lastId),n=e?ymIdx(a.start)-ymIdx(e.date.slice(0,7)):0;if(n<1||n>120)return a;
     ch=true;const f=idxYm(ymIdx(e.date.slice(0,7))+1);return{...a,paid:e.date,len:n,from:a.from<f?a.from:f}});
-  if(ch){state.prefs.annual=L;stamp('prefs','annual')}return ch;
+  // 81: timbro «appena dopo» quello che c'era, non l'ora di adesso: una modifica vera fatta su un altro dispositivo vince sempre
+  if(ch){state.prefs.annual=L;state.stamps['prefs:annual']=(+state.stamps['prefs:annual']||0)+1}return ch;
 }
 async function delAnnual(id){
   const a=annList().find(x=>x.id===id);if(!a)return;
   const v=await choose('Eliminare la spesa annuale?',`<p><b>${esc(a.name)}</b> (${euro(a.amount)}, prossima scadenza ${esc(annMonthTxt((I=>I.pay&&I.next?I.next.due:I.due)(annualInfo(a))))}) non sarà più accantonata. Le spese che hai già segnato restano.</p>`,[{label:'Elimina',v:'ok',primary:true},{label:'Annulla',v:''}]);
   if(v!=='ok')return;
-  state.prefs.annual=annList().filter(x=>x.id!==id);stamp('prefs','annual');save();render();toast('Spesa annuale eliminata');
+  annSet(annList().filter(x=>x.id!==id));save();render();toast('Spesa annuale eliminata');
 }
 on('annNew','click',()=>openAnnual(null));
 on('annCard','click',ev=>{const b=ev.target.closest('button');if(!b)return;
@@ -10597,7 +10713,8 @@ function next30(days=30){
       items.push({date,amount:tot,title:'Rata '+L.name,category:'',icon:L.icon||'🏠',kind:'loan',out:1})}}
   // 75: spese annuali non ancora pagate che scadono nella finestra (nel mese della scadenza: dal giorno dopo, se il mese è già iniziato)
   // 79: anche l'ultimo giorno del mese (il giorno dopo cade nel mese nuovo); acc = quanto è già da parte
-  for(const a of annList()){const I=annualInfo(a,today);if(I.pay){const x=items.find(x=>x.kind==='planned'&&x.id===I.pay.id);if(x)x.acc=I.acc;continue}
+  for(const a of annList()){const I=annualInfo(a,today);if(I.pay){const x=items.find(x=>x.kind==='planned'&&x.id===I.pay.id);if(x)x.acc=I.acc;
+    const nd=I.next.due+'-01';if(nd>today&&nd<=end&&I.next.due!==I.pay.date.slice(0,7))items.push({date:nd,amount:round2(a.amount),title:a.name,category:a.cat,icon:'📅',kind:'annual',out:1,acc:I.next.acc});continue}   // 81: rinnovo di 1 mese: la prossima cade già qui
     const date=I.due+'-01'>today?I.due+'-01':dayOf(1);
     if(date<=end)items.push({date,amount:round2(a.amount),title:a.name,category:a.cat,icon:'📅',kind:'annual',out:1,acc:I.acc})}
   // stipendio dei mesi che iniziano nella finestra: solo quello già inserito (campo «Stipendio» di quel mese), segnato al 1° del mese

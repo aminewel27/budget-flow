@@ -154,7 +154,9 @@ Cosa cambia nel resto dell'app:
 - Quando segni la spesa in quella categoria (dal mese prima al mese dopo la scadenza, con un importo simile o il nome nella nota), l'app la conta come **pagata**: fino a quanto avevi accantonato non pesa sul mese. Se paghi 620 € e avevi accantonato 600 €, pesano solo i 20 € in più (più la quota del mese).
 - Nei **Prossimi 30 giorni** compare la spesa annuale non ancora pagata, e in **Da guardare** un avviso il mese prima e il mese della scadenza.
 - Se più spese annuali usano la **stessa categoria** (es. bollo e assicurazione in «Auto»), scrivi il nome nella nota quando paghi: l'app capisce quale hai pagato.
-- Dopo il pagamento la riga dice «Pagata il…» e quando sarà la prossima.
+- Dopo il pagamento la riga dice «Pagata il…» e quando sarà la prossima. Se paghi il rinnovo un mese prima o un mese dopo, la quota nuova si divide sui mesi veri: scadenza meno data del pagamento (13 o 11 mesi, es. 600 ÷ 13 = 46,15 €).
+- Se correggi nei movimenti la data della spesa collegata, il conto si aggiorna da solo.
+- Puoi avere al massimo 60 spese annuali.
 - Nei **movimenti** le spese riconosciute come pagamento di una spesa annuale hanno 📅.
 
 **Spese annuali già pagate quest'anno.** Se hai già segnato la spesa (es. l'assicurazione di marzo), non serve riscriverla:
@@ -484,7 +486,7 @@ Vengono tenuti gli ultimi 12 file. Questi file **non** sono protetti da password
 ## Spazio e allegati
 - **Qualità delle foto**: Risparmio, Normale o Alta, per le nuove foto degli scontrini.
 - **Ottimizza le foto già salvate**: le ricomprime con la qualità scelta (i PDF non vengono toccati).
-- **Libera spazio**: toglie da questo dispositivo le foto più vecchie del periodo scelto. Con la sincronizzazione restano nel cloud e si riscaricano quando le apri; senza, vengono eliminate (fai prima un backup completo).
+- **Libera spazio**: toglie da questo dispositivo le foto più vecchie del periodo scelto. Con la sincronizzazione restano nel cloud e si riscaricano quando le apri: prima l'app controlla che ci siano davvero e senza connessione non toglie niente; senza, vengono eliminate (fai prima un backup completo).
 
 ## Altri strumenti in Impostazioni
 - **Controllo importi sospetti**: trova importi molto più alti del solito per la loro categoria, per correggere errori di battitura.

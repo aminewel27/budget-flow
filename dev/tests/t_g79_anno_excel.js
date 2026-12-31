@@ -92,8 +92,11 @@ globalThis.EXTRA=[E('b1','2026-12-10',118.4,'Bollo','bollo moto'),E('old','2025-
     o.norm=S(normalize(js(state)).prefs.annual)===want;
     o.cloud=S(fromShared(JSON.parse(stable(shared(state)))).prefs.annual).length;o.cloudOk=stable({a:fromShared(JSON.parse(stable(shared(state)))).prefs.annual})===stable({a:JSON.parse(want)});
     // backup → eliminate → ripristino → unione con il cloud che ha ancora la versione vuota
-    const bk=js(state);state.prefs.annual=[];stamp('prefs','annual');const gist=stable(shared(state));replaceAll(bk);o.rest=S(state.prefs.annual)===want;
-    state=mergeStates(state,fromShared(JSON.parse(gist)));idxValid=false;o.rest2=stable({a:state.prefs.annual})===stable({a:JSON.parse(want)});
+    const bk=js(state);state.prefs.annual=[];stamp('prefs','annual');const gist=stable(shared(state));replaceAll(bk);
+    // 81: il ripristino converte subito le voci di prima della 80 (prima solo riaprendo l'app): paid, len e primo mese dalla spesa collegata, tutto il resto identico
+    const wm=JSON.parse(want).map(a=>{const e=a.lastId&&a.start&&!a.paid&&!(a.saved>0)&&!a.savedAt&&state.expenses.find(x=>x.id===a.lastId);const f=e&&idxYm(ymIdx(e.date.slice(0,7))+1);return e?{...a,paid:e.date,len:ymIdx(a.start)-ymIdx(e.date.slice(0,7)),from:a.from<f?a.from:f}:a});
+    o.conv=wm.filter((a,i)=>a.paid&&!JSON.parse(want)[i].paid).length;o.rest=stable({a:state.prefs.annual})===stable({a:wm});
+    state=mergeStates(state,fromShared(JSON.parse(gist)));idxValid=false;o.rest2=stable({a:state.prefs.annual})===stable({a:wm});
     // altro dispositivo con la modifica più recente (saved cambiato): vince, in entrambi i versi
     const A=js(state),B=js(state);B.prefs.annual[0].saved=200;B.stamps['prefs:annual']=(B.stamps['prefs:annual']||0)+5;
     o.m1=mergeStates(normalize(A),normalize(B)).prefs.annual[0].saved;o.m2=mergeStates(normalize(B),normalize(A)).prefs.annual[0].saved;
@@ -101,7 +104,7 @@ globalThis.EXTRA=[E('b1','2026-12-10',118.4,'Bollo','bollo moto'),E('old','2025-
     SET([{id:'v',name:'Vecchia',amount:120,month:5,cat:'Casa',from:'2026-11'}]);const I=annualInfo(annList()[0]);o.old=[I.q,I.acc,I.due,I.last];for(const t of['dash','budget','anno','graf','dom','mov'])show(t);
     // valori sbagliati in un file: scartati, l'app non si blocca
     o.bad=[{saved:-5},{saved:'x'},{savedFor:'2027'}].map(x=>(normalize({prefs:{annual:[{...ANN[0],...x}]}}).prefs.annual||[]).length);return o});
-  ok('C saved e savedFor restano dopo normalize, cloud, backup e ripristino, unione',d.norm&&d.cloudOk&&d.rest&&d.rest2,JSON.stringify(d));
+  ok('C saved e savedFor restano dopo normalize, cloud, backup e ripristino, unione',d.norm&&d.cloudOk&&d.rest&&d.rest2&&d.conv===1,JSON.stringify(d));
   ok('C due dispositivi: vince la modifica più recente nei due versi',d.m1===200&&d.m2===200,JSON.stringify(d));
   ok('C voce delle versioni 75-78 senza start, saved e lastId',d.old[0]===17.14&&d.old[1]===34.29&&d.old[2]==='2027-05'&&d.old[3]===null,JSON.stringify(d.old));
   ok('C valori non validi scartati senza errori',d.bad.join()==='0,0,0',d.bad.join());

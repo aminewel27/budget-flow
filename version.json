@@ -1,10 +1,10 @@
 {
-  "version": "2026.12.80",
+  "version": "2026.12.81",
   "date": "31/12/2026",
   "notes": [
-    "Spese annuali: ora scrivi la data della spesa e la scadenza, e l'app divide l'importo sui mesi tra le due",
-    "Il conto si vede mentre compili: mesi, quota al mese e quanto dovresti avere già da parte",
-    "Vanno anche le spese che durano 6 mesi, 2 anni o altro: scegli ogni quanto si rinnovano",
-    "Le spese annuali create da una spesa già fatta ora contano dalla data di quella spesa. Se non hai messo da parte niente, apri ✎ e scrivi 0 in «Già messo da parte»"
+    "I messaggi di errore ora si vedono anche con una finestra aperta (prima «Salva» sembrava non fare nulla)",
+    "Spese annuali aggiunte su due dispositivi senza rete: dopo la sincronizzazione restano tutte. Aggiorna l'app su ogni dispositivo",
+    "Foto degli scontrini più sicure: «Ottimizza» e «Libera spazio» non tolgono una foto finché la copia nuova o quella nel cloud non c'è",
+    "Spese annuali: conti corretti con durate particolari e con il rinnovo pagato prima o dopo la scadenza"
   ]
 }
