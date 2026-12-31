@@ -57,6 +57,8 @@ const T=[
  ['t_u76_annuali.js','richieste 76: prossima scadenza con mese e anno (calcoli, finestra, modifica, campo vuoto), spesa già fatta → spesa annuale dalla finestra della spesa e dalla selezione multipla (proposta compilata, ultimo pagamento, quota, 📅, nessun doppione, Annulla, entrate escluse, normalize)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_a76_piani.js','controllo A di Piani: spesa annuale già pagata prima della scadenza (nessuna quota in più), categoria rinominata/unita/eliminata, testo di eliminazione, budget a 0 per il riporto (Piani, righe, Home senza NaN)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_b76_controllo.js','controllo B 76: selezione multipla veloce con 10.000 spese (Tutti, tocco, Elimina e Annulla), Duplica al mese dopo senza foto e divisione condivise, Rendi ricorrente / Spesa annuale salvano prima le modifiche della finestra',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_c77_dati.js','agente C 77: unione a parità di orario, importi come testo nei backup, spesa divisa senza conto',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_d77_interfaccia.js','controllo D 77: vista «Oggi» con «spesi» come la Home, spiegazione con le spese annuali, nessun doppio consiglio «una volta l\'anno» per una spesa annuale, Domande e Grafici di un mese futuro, ricerca «dal 1/12 al 31/12» dopo il cambio d\'anno e «media al giorno», calendario .ics',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_b3_confronto.js','velocità: schede e dati uguali alla copia vecchia (se presente, OLD=...)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
 ];
 let fail=0;const t0=Date.now();

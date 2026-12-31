@@ -28,7 +28,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.77';
+const APP_VERSION='2026.12.78';
 /* giudice 74 · pagina e codice di versioni diverse (succede una volta, al passaggio da una versione precedente: il service worker
    VECCHIO cancella il codice vecchio mentre la pagina vecchia lo sta ancora chiedendo, e su GitHub Pages arriva il codice nuovo).
    Una sola ricarica (per versione, ricordata nella scheda) rimette insieme pagina e codice della stessa versione. */
@@ -250,6 +250,10 @@ function normalize(src){
   const fixA=v=>typeof v==='string'?parseNum(v):v==null?NaN:v;   // importo mancante: la riga si scarta, non diventa una spesa da 0 €
   for(const k of['expenses','incomes'])if(Array.isArray(s[k])&&s[k].some(e=>e&&(typeof e.amount==='string'||e.amount==null||!DATE_RE.test(e.date))))s[k]=s[k].map(e=>e&&typeof e==='object'?{...e,date:fixD(e.date),amount:fixA(e.amount)}:e);
   if(s.salary&&typeof s.salary==='object'&&Object.keys(s.salary).some(k=>!YM_RE.test(k)||typeof s.salary[k]==='string'))s.salary=Object.fromEntries(Object.entries(s.salary).map(([k,v])=>[k.replace(/^(\d{4})-(\d)$/,'$1-0$2'),fixA(v)]));
+  // C77: anche negli altri elenchi un importo scritto come testo all'italiana («12,50», «1.000,00») si legge, invece di far sparire la voce
+  for(const[k,fs]of[['recurring',['amount']],['debts',['amount']],['transfers',['amount']],['goals',['target']],['goalMoves',['amount']],['loans',['P','fee','bank']],['accounts',['initial']],['groups',['budget']]])
+    if(Array.isArray(s[k])&&s[k].some(x=>x&&fs.some(f=>typeof x[f]==='string'&&!Number.isFinite(+x[f]))))s[k]=s[k].map(x=>{if(!x||typeof x!=='object')return x;const y={...x};for(const f of fs)if(typeof y[f]==='string'&&!Number.isFinite(+y[f]))y[f]=parseNum(y[f]);return y});
+  if(s.budgets&&typeof s.budgets==='object'&&Object.values(s.budgets).some(v=>typeof v==='string'&&!Number.isFinite(+v)))s.budgets=Object.fromEntries(Object.entries(s.budgets).map(([k,v])=>[k,typeof v==='string'&&!Number.isFinite(+v)?parseNum(v):v]));
   const expenses=list(s.expenses,({rec,receipt:rc,tag,acc,split,...e})=>DATE_RE.test(e.date)&&Number.isFinite(fin(e.amount))
     ?{...e,id:uid(e.id,e),date:fixDay(e.date),amount:round2(+e.amount),category:cleanCat(e.category),note:String(e.note||'').slice(0,2000),u:num(e.u),
       ...(rec?{rec:String(rec)}:{}),...receipt(rc),...extras({tag,acc,split})}:null);
@@ -1459,7 +1463,7 @@ function saveExpense(){
   const tg=$('eTag').value.replace(/\s+/g,' ').trim().slice(0,30);if(tg)e.tag=tg;else delete e.tag;
   if(!$('eAcc').hidden){if($('eAcc').value)e.acc=$('eAcc').value;else delete e.acc}
   // spesa divisa pagata da te: la parte dell'altra persona segue il conto e la data della spesa
-  if(e.split?.paid==='me')for(const d of state.debts)if(d.exp===e.id&&!d.settled&&(d.acc!==e.acc||d.date!==e.date)){if(e.acc)d.acc=e.acc;else delete d.acc;d.date=e.date;d.u=nowFor(d)}
+  if(e.split?.paid==='me')for(const d of state.debts)if(d.exp===e.id&&!d.settled&&((d.acc||'')!==(e.acc||'')||d.date!==e.date)){d.acc=e.acc||'';d.date=e.date;d.u=nowFor(d)}   // C77: «nessun conto» è '' come in normalize (prima ogni salvataggio ritoccava il debito)
   idxValid=false;
   if(kind==='expenses'&&$('eCat').value&&$('eCat').value!==NEW_CAT)e.category=$('eCat').value;   // un campo vuoto non cancella mai la categoria
   closeModal();if(curTab==='dash')tipsLater=true;save();toast(kind==='incomes'?'Entrata aggiornata':'Spesa aggiornata',{label:'Annulla',fn:()=>{const x=state[kind].find(v=>v.id===before.id);if(!x)return;for(const k of Object.keys(x))if(!(k in before))delete x[k];Object.assign(x,before,{u:nowFor(x)});for(const b of debtsBefore){const d=state.debts.find(v=>v.id===b.id);if(d)Object.assign(d,b,{u:nowFor(d)})}idxValid=false;save();toast('Modifica annullata')}});
@@ -3226,10 +3230,16 @@ function mergeStates(a,b){
   const maxMap=(x,z)=>{const r=Object.create(null);for(const[k,v]of Object.entries(x))r[k]=v;for(const[k,v]of Object.entries(z))r[k]=Math.max(r[k]||0,v);return r};
   const tomb=maxMap(a.tomb,b.tomb), stamps=maxMap(a.stamps,b.stamps);
   // a parità di orario vince sempre la stessa versione, su ogni dispositivo: così i dispositivi convergono
-  const tie=(x,y)=>{const sx=JSON.stringify(x),sy=JSON.stringify(y);return sx>sy?x:y};
+  // il contenuto di ricevute e documenti (data) non conta: nel cloud viaggia a parte, e la scelta non deve dipendere da se è già caricato
+  const key=v=>JSON.stringify(v,(k,w)=>k==='receipt'?undefined:w&&typeof w==='object'&&!Array.isArray(w)?Object.fromEntries(Object.entries(w.fid!==undefined?{...w,data:0}:w).sort(([p],[q])=>p<q?-1:p>q?1:0)):w);   // anche l'ordine dei campi non conta
+  const tie=(x,y)=>{const sx=key(x),sy=key(y);return sx>sy?x:y};
+  /* C77: stesso orario = stessa versione solo se TUTTI i campi coincidono (prima si guardavano solo importo, data, nota,
+     categoria e nome: per mutui, conti, obiettivi, debiti… o per etichetta e conto delle spese ogni dispositivo teneva la sua copia
+     e non si allineavano mai). Il contenuto di ricevute e documenti (data) non conta: nel cloud viaggia a parte. */
+  const same=(x,c)=>key(x)===key(c);   // chiavi undefined ignorate come nel cloud
   const list=(la,lb)=>{
     const mp=new Map(la.map(x=>[x.id,x]));
-    for(const x of lb){const c=mp.get(x.id);if(!c||x.u>c.u)mp.set(x.id,x);else if(x.u===c.u&&x!==c&&!(x.amount===c.amount&&x.date===c.date&&x.note===c.note&&x.category===c.category&&x.name===c.name))mp.set(x.id,tie(x,c))}
+    for(const x of lb){const c=mp.get(x.id);if(!c||x.u>c.u)mp.set(x.id,x);else if(x.u===c.u&&x!==c&&!(x.amount===c.amount&&x.date===c.date&&x.note===c.note&&x.category===c.category&&x.name===c.name&&same(x,c)))mp.set(x.id,tie(x,c))}
     return[...mp.values()].filter(x=>!(tomb[x.id]>=x.u));
   };
   const map=name=>{
@@ -5839,7 +5849,9 @@ function buildTips(){
       ?`Il budget <b>${esc(x.name)}</b> (${euro(x.b)}) è superato da 3 mesi (${v})${nowOver?' e anche questo mese':''}. Un budget realistico è <b>${euro(x.sugg)}</b>: così l'avviso torna utile, e puoi provare ad abbassarlo piano piano.`
       :`Il budget <b>${esc(x.name)}</b> (${euro(x.b)}) negli ultimi 3 mesi l'hai usato poco (${v}). Portalo a <b>${euro(x.sugg)}</b>: ${artI(euro(x.b-x.sugg))} ${euro(x.b-x.sugg)} in più al mese puoi metterli da parte.`})}}catch(err){logError(err,'budget da aggiustare')}
   // a6) spese che arrivano una volta l'anno
-  try{for(const x of yearlySpends().slice(0,2))add({id:`yr:${nrm(x.name)}:${x.when}`,kind:'tip',icon:'🗓️',score:x.inM<=2?800:300+x.amt/10,
+  // D77: una spesa che hai già messo tra le spese annuali (stessa categoria e stesso mese, o pagamento già collegato) ha già il suo
+  // accantonamento: niente secondo consiglio «metti da parte» per la stessa spesa
+  try{const AL=annList(),AI=annIds();for(const x of yearlySpends().filter(x=>!AI.has(x.lastId)&&!AL.some(a=>a.cat===x.cat&&+a.month===x.mon)).slice(0,2))add({id:`yr:${nrm(x.name)}:${x.when}`,kind:'tip',icon:'🗓️',score:x.inM<=2?800:300+x.amt/10,
     text:`<b>${esc(x.name)}</b> arriva una volta l'anno: circa <b>${euro(x.amt)}</b> ${aMon(x.when)}${x.inM===1?' (il mese prossimo)':` (tra ${x.inM} mesi)`}. ${x.inM===1?`Tieni da parte <b>${euro(x.amt)}</b> per il mese prossimo.`:`Metti da parte <b>${euro(x.per)} al mese</b> e non ti coglie di sorpresa.`}`})}catch(err){logError(err,'spese annuali')}
   // a7) abbonamenti nuovi
   try{for(const e of newSubs().slice(0,2)){const tid=`nsub:${e.id}`;tipActs.set(tid,()=>recFromExpense(e));
@@ -5966,14 +5978,14 @@ function renderUpcoming(){
 }
 // File calendario (.ics) con le scadenze dei prossimi mesi
 function buildIcs(months,alarm){
-  const t=new Date(),end=isoDate(new Date(t.getFullYear(),t.getMonth()+months,t.getDate())),today=todayStr(),ev=[];
+  ensureIdx();const t=new Date(),end=isoDate(new Date(t.getFullYear(),t.getMonth()+months,t.getDate())),today=todayStr(),ev=[];
   const esc2=v=>String(v).replace(/\\/g,'\\\\').replace(/[,;]/g,c=>'\\'+c).replace(/\r\n?|\n/g,'\\n');
   for(let i=0;i<=months;i++){
     const Y=t.getFullYear(),M=t.getMonth()+1+i,dt=new Date(Y,M-1,1),k=ym(dt.getFullYear(),dt.getMonth()+1),dim=new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate();
     for(const r of state.recurring){
       if(r.start>k||(r.end&&r.end<k))continue;
       const date=`${k}-${pad(Math.min(r.day,dim))}`;
-      if(date<=today||date>end||state.tomb[`r_${r.id}_${k}`]||state.expenses.some(e=>e.id===`r_${r.id}_${k}`))continue;
+      if(date<=today||date>end||state.tomb[`r_${r.id}_${k}`]||recIds.has(`r_${r.id}_${k}`))continue;   // D77: indice delle ricorrenti già registrate (prima un giro su tutte le spese per ogni mese: ~9 ms → <1 ms con 11.000 spese)
       ev.push({uid:`r_${r.id}_${k}`,date,title:`${r.note||r.category} · ${euroRaw(r.amount)}`,desc:`Spesa ricorrente (${r.category}) registrata da Budget Flow`});
     }
   }
@@ -6061,7 +6073,7 @@ function yearlySpends(){
     // importo atteso: l'ultimo, più il rincaro medio se gli importi salgono di anno in anno
     const amts=past.slice(-3).map(e=>e.amount);let gr=amts.length>=2&&amts[amts.length-1]>amts[0]?Math.min(1.25,(amts[amts.length-1]/amts[0])**(1/(amts.length-1))):1;if(gr<1.05)gr=1;   // piccoli ritocchi non sono una tendenza
     const amt=round2(Math.max(...amts,amts[amts.length-1]*gr)),per=Math.ceil(amt/inM);
-    out.push({name:last.note,cat:last.category,amt,inM,per,when:MONTHS[(nextM%12)].toLowerCase()+' '+Math.floor(nextM/12),n:past.length});
+    out.push({name:last.note,cat:last.category,lastId:last.id,mon:nextM%12+1,amt,inM,per,when:MONTHS[(nextM%12)].toLowerCase()+' '+Math.floor(nextM/12),n:past.length});
   }
   out.sort((a,b)=>a.inM-b.inM||b.amt-a.amt);
   yearlySpends.memo={key,v:out};return out;
@@ -6476,7 +6488,7 @@ function renderHero(c){
   $('hBarCap').textContent=`Usati ${euro(used)} di ${euro(a.base)}${a.src==='budget'?' di budget':''} (${Math.round(pct)}%)`;
 }
 on('heroInfo','click',()=>{renderToday(dailyAllowance(),true);
-  choose('Come calcolo «Oggi puoi spendere»',`<p><b>${esc($('tcLabel').textContent)}: ${esc($('tcVal').textContent)}</b></p><p>${esc($('tcInfo').textContent)}</p><p class="muted">Calcolo: entrate del mese (o, senza entrate, il totale dei budget) meno le spese già fatte, quelle già previste, le ricorrenti in arrivo e il risparmio per gli obiettivi, diviso i giorni che restano (oggi compreso). La frase sotto la cifra usa la stessa stima della «Proiezione a fine mese».</p>`,[{v:'ok',label:'Ho capito',primary:true},{v:'set',label:'Cambia la Home'}]).then(v=>{if(v==='set')$('homeEditBtn').click()})});
+  choose('Come calcolo «Oggi puoi spendere»',`<p><b>${esc($('tcLabel').textContent)}: ${esc($('tcVal').textContent)}</b></p><p>${esc($('tcInfo').textContent)}</p><p class="muted">Calcolo: entrate del mese (o, senza entrate, il totale dei budget) meno le spese già fatte, quelle già previste, le ricorrenti in arrivo, il risparmio per gli obiettivi e la quota delle spese annuali, diviso i giorni che restano (oggi compreso). La frase sotto la cifra usa la stessa stima della «Proiezione a fine mese».</p>`,[{v:'ok',label:'Ho capito',primary:true},{v:'set',label:'Cambia la Home'}]).then(v=>{if(v==='set')$('homeEditBtn').click()})});
 on('htIncB','click',()=>{const s=$('salary');s.scrollIntoView({block:'center',behavior:SMOOTH()});s.focus({preventScroll:true});s.select?.()});
 on('htExpB','click',()=>{$('search').value='';$('fCat').value='';movType='';movLimit=MOV_PAGE;show('mov');scrollTo(0,0)});
 on('htUpB','click',()=>{const c=$('upCard');if(c&&!c.hidden&&!c.classList.contains('blkOff'))c.scrollIntoView({block:'start',behavior:SMOOTH()});else{movType='fut';show.keepMt=1;show('mov');scrollTo(0,0)}});
@@ -6516,7 +6528,7 @@ function renderToday(pre,force){
 // ---------- Domande in italiano ----------
 const MESI_IT=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
 const NUM_IT={un:1,uno:1,una:1,due:2,tre:3,quattro:4,cinque:5,sei:6,sette:7,otto:8,nove:9,dieci:10,undici:11,dodici:12};
-const ASK_STOP=new Set(('costa costano costato costati costata mi ci quanto quanti quante ho hai abbiamo ha speso spesa spese spendo spendere spend in al alla allo ai agli alle nel nella nei negli nelle per di del della dei degli delle da dal dalla dai dall nell dell all sull coll quell il lo la i gli le un una uno e ed o a ad tra fra con su sul sulla mio mia miei mie cosa dove quale quali qual che chi volte volta totale media mediamente piu meno quest questo questa questi anno anni mese mesi settimana settimane giorno giorni oggi ieri ultimo ultimi ultima ultime scorso scorsa sempre fino come mi ci ne c tutto tutti tutte soldi euro mostra mostrami elenca elenco dimmi vorrei sapere categoria categorie entrate entrata guadagnato guadagni incassato incassi ricevuto risparmiato risparmio risparmi cara caro care cari alta alto alte massima massimo grande grandi maggiore numero fatto fatte avuto sono stato stata movimenti movimento pagato pagati pagate corrente andato andata andati andate stato stati comprato comprata comprati acquistato acquistati preso presi uscito usciti mangiato bevuto fare fatti '+MESI_IT.join(' ')+' '+Object.keys(NUM_IT).join(' ')).split(' '));
+const ASK_STOP=new Set(('costa costano costato costati costata mi ci quanto quanti quante ho hai abbiamo ha speso spesa spese spendo spendere spend in al alla allo ai agli alle nel nella nei negli nelle per di del della dei degli delle da dal dalla dai dall nell dell all sull coll quell il lo la i gli le un una uno e ed o a ad tra fra con su sul sulla mio mia miei mie cosa dove quale quali qual che chi volte volta totale media mediamente piu meno quest questo questa questi anno anni mese mesi settimana settimane giorno giorni oggi ieri ultimo ultimi ultima ultime scorso scorsa sempre fino come mi ci ne c tutto tutti tutte soldi euro mostra mostrami elenca elenco dimmi vorrei sapere categoria categorie entrate entrata guadagnato guadagni incassato incassi ricevuto risparmiato risparmio risparmi cara caro care cari alta alto alte massima massimo grande grandi maggiore numero fatto fatte avuto sono stato stata movimenti movimento pagato pagati pagate corrente andato andata andati andate stato stati comprato comprata comprati acquistato acquistati preso presi uscito usciti mangiato bevuto fare fatti giornaliera giornaliero giornaliere giornalieri '+MESI_IT.join(' ')+' '+Object.keys(NUM_IT).join(' ')).split(' '));
 function parseAsk(raw){
   const q=nrm(raw).replace(/\bnatale\b/g,'dicembre');if(!q)return null;   // «regali a natale» = dicembre
   const W=q.split(' '),T=new Date(),today=todayStr(),Y0=T.getFullYear(),M0=T.getMonth()+1;
@@ -6527,7 +6539,10 @@ function parseAsk(raw){
   const per=(f,t,l)=>{from=f;to=t;plabel=l;structured=true};
   let mt;
   if(mt=q.match(/\bdal? (\d{1,2}[\/.\-]\d{1,2}(?:[\/.\-]\d{2,4})?) al? (\d{1,2}[\/.\-]\d{1,2}(?:[\/.\-]\d{2,4})?)/)||raw.match(/\bdal? (\d{1,2}[\/.\-]\d{1,2}(?:[\/.\-]\d{2,4})?) al? (\d{1,2}[\/.\-]\d{1,2}(?:[\/.\-]\d{2,4})?)/i)){
-    const fx=t=>parseBankDate(/\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}/.test(t)?t:t+'/'+Y0);const a=fx(mt[1]),b=fx(mt[2]);if(a&&b)per(a,b,`dal ${itDate(a)} al ${itDate(b)}`);
+    // D77: date senza anno: l'anno in corso, ma se così il periodo sarebbe tutto nel futuro (es. «dal 1/12 al 31/12» il 3 gennaio) è quello dell'anno scorso
+    const noY=t=>!/\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}/.test(t),fx=(t,Y)=>parseBankDate(noY(t)?t+'/'+Y:t);let a=fx(mt[1],Y0),b=fx(mt[2],Y0);
+    if(a&&b&&noY(mt[1])&&a>today){const a1=fx(mt[1],Y0-1),b1=noY(mt[2])?fx(mt[2],a1&&b<a?Y0:Y0-1):b;if(a1&&b1){a=a1;b=b1}}
+    if(a&&b)per(a,b,`dal ${itDate(a)} al ${itDate(b)}`);
   }
   if(!plabel){
     const yr=(q.match(/\b(19|20)\d{2}\b/)||[])[0];
@@ -6579,7 +6594,9 @@ function parseAsk(raw){
   if(!structured)return null;
   // R3-6: periodi a mesi interi che arrivano a oggi («questo mese», «quest'anno», «da marzo a oggi»): lo stipendio del mese in corso conta intero
   const wholeM=/^(questo mese|quest\u2019anno)$| a oggi$/.test(plabel);
-  return{from,to,plabel:plabel||'in tutto',kind,op,cats:[...cats],words,perMonth,wholeM};
+  // D77: «media al giorno» (o «giornaliera»): la media si fa sui giorni del periodo, non sui mesi
+  const perDay=op==='avg'&&!perMonth&&has(/\b(al|per|ogni|a) giorno\b|\bgiornalier/);
+  return{from,to,plabel:plabel||'in tutto',kind,op,cats:[...cats],words,perMonth,perDay,wholeM};
 }
 function askMatch(a){
   const inP=e=>(!a.from||e.date>=a.from)&&e.date<=a.to;
@@ -6615,7 +6632,10 @@ function renderAsk(a){
   // se usi l'app da meno di un anno, sui mesi da quando ci sono spese
   else if(a.op==='avg'){let mm=Math.max(1,months.size);
     if(a.perMonth){ensureIdx();let f=a.from.slice(0,7);const first=[...monthExp.keys()].reduce((x,k)=>k<x?k:x,'9999');if(first>f)f=first;
-      const[fy,fm]=f.split('-').map(Number),[ty,tm]=a.to.slice(0,7).split('-').map(Number);mm=Math.max(mm,(ty-fy)*12+tm-fm+1)}ans=`${cap(per)} ${what?'per '+what+' ':''}spendi in media <b>${euro(tot/mm)}</b> al mese (${euro(tot/n)} a spesa).`}
+      const[fy,fm]=f.split('-').map(Number),[ty,tm]=a.to.slice(0,7).split('-').map(Number);mm=Math.max(mm,(ty-fy)*12+tm-fm+1)}
+    if(a.perDay){const td=todayStr(),f=a.from||exp.reduce((x,e)=>e.date<x?e.date:x,td),t=a.to<td?a.to:td,dd=Math.max(1,Math.round((Date.parse(t+'T12:00:00')-Date.parse(f+'T12:00:00'))/864e5)+1);
+      ans=`${cap(per)} ${what?'per '+what+' ':''}spendi in media <b>${euro(tot/dd)}</b> al giorno (${dd} ${dd===1?'giorno':'giorni'}, ${euro(tot/n)} a spesa).`}
+    else ans=`${cap(per)} ${what?'per '+what+' ':''}spendi in media <b>${euro(tot/mm)}</b> al mese (${euro(tot/n)} a spesa).`}
   else if(a.op==='max'){const mx=exp.reduce((b,e)=>e.amount>b.amount?e:b);ans=`La spesa più cara ${what?'per '+what+' ':''}${per}: <b>${euro(mx.amount)}</b> il ${itDate(mx.date)} · ${esc(mx.note||mx.category)}.`}
   else if(a.op==='top'){
     const by=Object.create(null);for(const e of exp)by[e.category]=(by[e.category]||0)+e.amount;const top=Object.entries(by).sort((x,y2)=>y2[1]-x[1]);
@@ -8993,7 +9013,9 @@ function exitMini(){
 }
 function renderMini(){
   const a=dailyAllowance(),today=todayStr(),ex=state.expenses.filter(e=>e.date===today).sort((p,q)=>q.u-p.u);
-  const spent=round2(ex.reduce((s,e)=>s+e.amount,0));
+  // D77: con la quota del giorno, «spesi» è lo stesso numero della Home (rate e ricorrenti di oggi non sono «spese di oggi»):
+  // prima qui c'era tutto il giorno, es. «Quota 1.100 € · spesi 805 €» accanto a «puoi spendere ancora 1.095 €»
+  const spent=a?a.spentToday:round2(ex.reduce((s,e)=>s+e.amount,0));
   $('mvDate').textContent=new Date().toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
   if(!a){$('mvLabel').textContent='Spesi oggi';$('mvVal').textContent=euro(spent);$('mvVal').className='num';
     $('mvInfo').textContent='Inserisci lo stipendio o i budget per sapere quanto puoi spendere ogni giorno.'}
@@ -9832,7 +9854,7 @@ function gStory(P,cats,spent){
     for(let d=1;d<=dim;d++){a+=dayTotal(`${k}-${pad(d)}`);c1.push(round2(a))}
     for(let d=1;d<=pdim;d++){b+=dayTotal(`${pk}-${pad(d)}`);c0.push(round2(b))}
     const now=c1[upto-1]||0,prevSame=c0[Math.min(upto,pdim)-1]||0;
-    if(fut)head=`A ${MON[m-1]} non è ancora iniziato: le spese previste compaiono qui quando arrivano.`;
+    if(fut)head=`${cap(MON[m-1])} non è ancora iniziato: le spese previste compaiono qui quando arrivano.`;
     else if(isCur)head=now?(prevSame?`Finora${cmp(now,prevSame,MON[pM-1],' allo stesso giorno')}`:`Finora hai speso <em>${euro(now)}</em>`):`Nessuna spesa finora a ${MON[m-1]}`;
     else head=now?(b?`A ${MON[m-1]} hai speso${cmp(now,b,MON[pM-1],'')}`:`A ${MON[m-1]} hai speso <em>${euro(now)}</em>`):`Nessuna spesa a ${MON[m-1]}`;
     if(!fut&&(now||b)){
@@ -10562,11 +10584,14 @@ function renderDom(){
   const rows2=S2.list.map(x=>`<div class="e2Idea e2Tap" data-e2-mov="${esc(x.c)}" role="button" tabindex="0" title="Vedi le spese di ${esc(x.c)}"><div class="e2IdT"><b>${esc(x.c)}</b><span class="muted num">${S2.isCur?'previsto':'speso'} ${euroInt(x.proj)} · di solito ${euroInt(x.avg)}</span><span class="muted">${x.n} ${x.n===1?'spesa':'spese'}${S2.isCur?' finora':''} contro ${Math.round(x.nU)} di solito in un mese</span></div>${sparkSvg(x.spark,catColor(x.c))}<div class="e2IdV"><b class="num pos">${euroInt(x.save)}</b><small class="muted">da risparmiare</small></div></div>`).join('')
     +S2.other.map(o=>`<div class="e2Idea e2Tap" ${o.act} role="button" tabindex="0"><div class="e2IdT"><b>${esc(o.name)}</b><span class="muted num">${o.html}</span></div><span></span><div class="e2IdV"><b class="num">${o.big}</b><small class="muted">${o.bigL}</small></div></div>`).join('');
   const nIdeas=S2.list.length+S2.other.length;
-  if(S2.list.length){k2='~\u00a0'+euroInt(S2.tot);k2s=`${S2.isCur?'questo mese':'a '+Ml}, su ${S2.list.length} ${S2.list.length===1?'voce':'voci'}`}
+  // D77: mese futuro: niente «0 € · nessuna voce oltre il solito… bene così» (il mese non è ancora iniziato)
+  const futM=!isCur&&(y>t.getFullYear()||(y===t.getFullYear()&&m>t.getMonth()+1));
+  if(futM){k2='—';k2s='mese non ancora iniziato';k2c=''}
+  else if(S2.list.length){k2='~\u00a0'+euroInt(S2.tot);k2s=`${S2.isCur?'questo mese':'a '+Ml}, su ${S2.list.length} ${S2.list.length===1?'voce':'voci'}`}
   else if(S2.other.length){k2=String(S2.other.length);k2s=S2.other.length===1?'spunto: rincari, abbonamenti…':'spunti: rincari, abbonamenti…';k2c=''}
   else if(S2.few){k2='—';k2s='servono 2 mesi di spese';k2c=''}
   else{k2='0 €';k2s='nessuna voce oltre il solito'}
-  $('dqSaveHead').textContent=S2.few?'Per capire qual è il tuo solito servono le spese di almeno 2 mesi prima di questo: per ora non posso confrontare.'
+  $('dqSaveHead').textContent=futM?`${cap(Ml)} non è ancora iniziato: il confronto con il tuo solito compare quando ci sono le spese del mese.`:S2.few?'Per capire qual è il tuo solito servono le spese di almeno 2 mesi prima di questo: per ora non posso confrontare.'
     :S2.early?'Siamo ai primi giorni del mese: il confronto con il tuo solito compare dal giorno 7.'+(S2.other.length?' Intanto, qualche spunto:':'')
     :S2.list.length?`Voci che ${S2.isCur?'questo mese vanno':'a '+Ml+' sono andate'} oltre il tuo solito (media dei 3 mesi prima, tenendo conto della stagione).`
     :S2.other.length?`Nessuna categoria ${S2.isCur?'va':'è andata'} oltre il solito. Qualche spunto:`:`Nessuna categoria ${S2.isCur?'va':'è andata'} oltre il tuo solito${S2.isCur?' questo mese':' a '+Ml}: bene così.`;

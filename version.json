@@ -1,10 +1,10 @@
 {
-  "version": "2026.12.77",
+  "version": "2026.12.78",
   "date": "31/12/2026",
   "notes": [
-    "Spese annuali: se paghi prima della scadenza, nel mese della scadenza la quota non viene tolta una seconda volta; se rinomini o unisci la categoria, la spesa annuale la segue",
-    "Budget a zero o riporto negativo: niente più «NaN%» e righe senza budget",
-    "Selezione multipla nei Movimenti molto più veloce con tante spese",
-    "«Duplica al mese dopo» non condivide più foto e divisione con l'originale; «Rendi ricorrente» e «Spesa annuale» salvano prima le modifiche fatte nella finestra"
+    "Sincronizzazione più affidabile: due dispositivi ora si allineano sempre, anche con modifiche quasi contemporanee",
+    "Backup vecchi con importi scritti come «12,50»: ricorrenti, obiettivi, mutui, conti e budget vengono letti",
+    "Vista Oggi: «spesi» uguale alla Home; in «Da guardare» niente consiglio doppio per spese già messe tra le annuali",
+    "Domande e Grafici: un mese futuro dice «non ancora iniziato»; la ricerca capisce «dal 1/12 al 31/12» a gennaio e «media al giorno»"
   ]
 }
