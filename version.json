@@ -1,9 +1,10 @@
 {
-  "version": "2026.12.76",
+  "version": "2026.12.77",
   "date": "31/12/2026",
   "notes": [
-    "Spese annuali: la prossima scadenza ora ha mese e anno (es. pagata a novembre 2026 → scade a novembre 2027)",
-    "Spese annuali già pagate: apri la spesa e premi «📅 Spesa annuale», oppure seleziona più spese in Movimenti e premi «📅 Annuale». La finestra è già compilata e la spesa diventa l'ultimo pagamento; si rinnova un anno dopo",
-    "Nei movimenti le spese pagate come spesa annuale hanno 📅"
+    "Spese annuali: se paghi prima della scadenza, nel mese della scadenza la quota non viene tolta una seconda volta; se rinomini o unisci la categoria, la spesa annuale la segue",
+    "Budget a zero o riporto negativo: niente più «NaN%» e righe senza budget",
+    "Selezione multipla nei Movimenti molto più veloce con tante spese",
+    "«Duplica al mese dopo» non condivide più foto e divisione con l'originale; «Rendi ricorrente» e «Spesa annuale» salvano prima le modifiche fatte nella finestra"
   ]
 }

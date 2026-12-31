@@ -24,7 +24,7 @@ async function open(b,ctx,{scale=1,theme='light',data='demo'}={}){
   ok(!r.open&&r.t==='Marzo 2023'&&r.y===2023&&r.m===3,'tocco: anno 2023 → marzo → la Home mostra «Marzo 2023»',r);
   ok(r.tot===r.calc,'tocco: spese di marzo 2023 nella Home = somma delle spese del mese',r);
   // giorno con il dito
-  await p.evaluate(()=>{show('mov')});await p.tap('#mpMov');await p.tap('#mpModeD');await p.tap('#mpGrid button[data-k="15"]');
+  await p.waitForTimeout(400);await p.evaluate(()=>{show('mov')});await p.waitForSelector('#mpMov',{state:'visible',timeout:5000}).catch(async()=>{await p.evaluate(()=>show('mov'));await p.waitForSelector('#mpMov',{state:'visible'})});await p.tap('#mpMov');await p.tap('#mpModeD');await p.tap('#mpGrid button[data-k="15"]');
   ok(await p.evaluate(()=>sel==='2023-03-15'&&!$('mpDlg').open),'tocco: Movimenti › Giorno 15 → data 15/03/2023');
   ok(!p.errs.length,'tocco: nessun errore di pagina',p.errs);await p.ctx.close()}
  // 2. tastiera sul PC: Tab fino al titolo, Invio, frecce, Invio; Esc riporta il focus sul titolo
