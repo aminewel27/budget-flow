@@ -708,6 +708,8 @@ i.swOther{background:repeating-linear-gradient(45deg,var(--faint) 0 2px,color-mi
 #annTot{order:3;flex:1 0 100%;margin-top:-6px}#annTot:empty{display:none}
 .annForm label.f{display:block;margin:6px 0}
 .annForm input,.annForm select{width:100%}
+.annTwo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 10px}.annTwo input{min-width:0}
+.annCalc{margin:4px 0 8px;padding:9px 12px;border-radius:var(--r-ctl);background:var(--accent-soft)}
 
 /* ---------- Calendario ---------- */
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
@@ -3102,7 +3104,7 @@ html[data-hero="soft"] .hero h2 .mpBtn:focus-visible{outline-color:var(--accent)
 <input id="eCamPicker" type="file" accept="image/*" capture="environment" hidden>
 <input id="importFile" type="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=2026.12.79"></script>
+<script src="app.js?v=2026.12.80"></script>
 <script>/* se lo script non è arrivato (aggiornamento a metà senza rete) */if(typeof APP_VERSION==="undefined"){var b=document.getElementById("boot");if(b){b.hidden=false;b.innerHTML='<p style="max-width:22em;text-align:center;line-height:1.5">Aggiornamento non completato: collegati a internet e riapri l’app. I tuoi dati sono al sicuro sul telefono.</p><button type="button" style="margin-top:12px">Riprova</button>';b.querySelector("button").addEventListener("click",function(){location.reload()})}addEventListener("online",function(){location.reload()})}</script>
 </body>
 </html>

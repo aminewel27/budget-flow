@@ -89,7 +89,7 @@ const shot=async(p,n)=>{if(!SH)return;await p.evaluate(()=>{for(const id of['ban
     const d=Object.keys(a).filter(k=>k!=='dati'&&a[k]!==z[k]);ok(n+': ogni scheda uguale a dopo un ricaricamento',!d.length,d.map(k=>{let i=0;while(a[k][i]===z[k][i])i++;return k+': '+a[k].slice(Math.max(0,i-40),i+80)+' ≠ '+z[k].slice(Math.max(0,i-40),i+80)}))};
   await p.evaluate(()=>{seed();state.prefs.annual=[];save();show('dash')});await snap();
   await p.evaluate(()=>{openAnnual(null)});await W(250);
-  for(const[k,v]of[['#annName','Bollo auto'],['#annAmt','240'],['#annDue','2027-03'],['#annSaved','40'],['#annCat','Auto']])await p.fill(k,v);
+  for(const[k,v]of[['#annName','Bollo auto'],['#annAmt','240'],['#annDate','2026-11-10'],['#annDue','2027-03'],['#annSaved','40'],['#annCat','Auto']])await p.fill(k,v);
   await p.click('#pickBtns button:has-text("Salva")');
   await check('aggiunta',x=>!x.hid&&/50,00 € questo mese · 90,00 €/.test(x.t));
   await p.evaluate(()=>{openAnnual(state.prefs.annual[0].id)});await W(250);await p.fill('#annAmt','440');await p.click('#pickBtns button:has-text("Salva")');
@@ -106,8 +106,8 @@ const shot=async(p,n)=>{if(!SH)return;await p.evaluate(()=>{for(const id of['ban
   for(const[th,sc]of[['light',1],['dark',1],['dark',1.3]]){
     r=await q.evaluate(async([th,sc])=>{local.theme=th;local.scale=sc;writeJSON(LOCAL_KEY,local);applyTheme();if(typeof applyLook==='function')applyLook();document.documentElement.style.setProperty('--zoom',sc);document.documentElement.classList.toggle('zoomBig',sc>1.05);
       seed();const o={r:row()};const X=$('heroAnnX')||document.querySelector('.heroAnnX');o.cut=X?X.scrollWidth>X.clientWidth+1:true;show('budget');o.pi=document.documentElement.scrollWidth>innerWidth+1;
-      openAnnual('a');await new Promise(r=>setTimeout(r,250));const D=$('pickDlg'),R=D.getBoundingClientRect(),z=[...D.querySelectorAll('input,#pickBtns button')].map(e=>{e.scrollIntoView({block:'nearest'});const x=e.getBoundingClientRect();return x.left>=R.left&&x.right<=R.right+1&&x.top>=0&&x.bottom<=innerHeight+1&&x.height>=40});
-      o.fin=z.length===7&&z.every(Boolean)&&D.scrollWidth<=D.clientWidth+1;o.z=z;o.saved=$('annSaved').value;D.close();show('dash');return o},[th,sc]);
+      openAnnual('a');await new Promise(r=>setTimeout(r,250));const D=$('pickDlg'),R=D.getBoundingClientRect(),z=[...D.querySelectorAll('input,select,#pickBtns button')].map(e=>{e.scrollIntoView({block:'nearest'});const x=e.getBoundingClientRect();return x.left>=R.left&&x.right<=R.right+1&&x.top>=0&&x.bottom<=innerHeight+1&&x.height>=40});
+      o.fin=z.length===9&&z.every(Boolean)&&D.scrollWidth<=D.clientWidth+1;o.z=z;o.saved=$('annSaved').value;D.close();show('dash');return o},[th,sc]);
     ok(`360 px ${th} testo ×${sc}: riga intera, Piani senza scorrimento, finestra con ogni campo raggiungibile`,!r.r.hid&&r.r.h>=44&&!r.r.over&&!r.cut&&!r.pi&&r.fin&&r.saved==='300',r)}
   if(SH){await q.evaluate(()=>{show('budget');openAnnual('a')});await W(400);await q.screenshot({path:path.join(SH,'z_finestra360.png')});await q.evaluate(()=>{$('pickDlg').close();goPlan('#annCard')});await W(900);await q.screenshot({path:path.join(SH,'z_piani360.png')});await q.evaluate(()=>show('dash'));await shot(q,'z_home360')}
   ok('nessun errore in pagina (360 px)',!q.errs.length,q.errs.join(' | '));

@@ -1,10 +1,10 @@
 {
-  "version": "2026.12.79",
+  "version": "2026.12.80",
   "date": "31/12/2026",
   "notes": [
-    "Spese annuali: l'accantonamento ora si vede nella Home, nel riepilogo del mese, in Analisi › Anno e nel file Excel",
-    "Nuovo campo facoltativo «Già messo da parte»: l'app divide solo quello che manca sui mesi che restano",
-    "Senza stipendio nel mese la quota viene mostrata, ma non tolta dalla cifra calcolata sui budget",
-    "Bollo e assicurazione nella stessa categoria: un pagamento vale per una sola spesa annuale. Scrivi il nome nella nota per sicurezza"
+    "Spese annuali: ora scrivi la data della spesa e la scadenza, e l'app divide l'importo sui mesi tra le due",
+    "Il conto si vede mentre compili: mesi, quota al mese e quanto dovresti avere già da parte",
+    "Vanno anche le spese che durano 6 mesi, 2 anni o altro: scegli ogni quanto si rinnovano",
+    "Le spese annuali create da una spesa già fatta ora contano dalla data di quella spesa. Se non hai messo da parte niente, apri ✎ e scrivi 0 in «Già messo da parte»"
   ]
 }

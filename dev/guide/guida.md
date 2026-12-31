@@ -137,9 +137,9 @@ Nei mesi più corti una spesa del giorno 31 cade l'ultimo giorno del mese. Ogni 
 
 ## Spese annuali (bollo, assicurazione…)
 Le spese che paghi una volta l'anno fanno sembrare «caro» il mese in cui arrivano. In **Piani → Spese annuali** le scrivi una volta e l'app mette da parte ogni mese la quota giusta.
-1. Tocca {{＋ Aggiungi}} e scrivi **nome** (es. Assicurazione auto), **importo all'anno** (es. 600), **prossima scadenza** con mese e anno (es. pagata a novembre 2026 → novembre 2027) e la **categoria** in cui segnerai la spesa quando la paghi (vuota = come il nome; se non c'è, viene creata).
-2. (Facoltativo) In **Già messo da parte €** scrivi quanto hai già da parte per questa spesa: l'app divide solo quello che manca. Es. 600 € all'anno, 300 già da parte, 6 mesi alla scadenza → 50 € al mese.
-3. Premi {{Salva}}. Ogni mese l'app accantona 1/12 dell'importo (600 € → 50 € al mese). Se manca poco alla scadenza, divide su quei mesi: inserita ad aprile con scadenza a giugno, 200 € al mese.
+1. Tocca {{＋ Aggiungi}} e scrivi **nome** (es. Assicurazione auto), **importo** (es. 600), **data della spesa** (quando l'hai pagata), **scadenza** con mese e anno (proposta un anno dopo) e la **categoria** in cui segnerai il rinnovo (vuota = come il nome; se non c'è, viene creata).
+2. L'app divide l'importo sui **mesi tra la data della spesa e la scadenza**: pagata a novembre 2026 con scadenza novembre 2027 → 12 mesi, da dicembre a novembre, 600 ÷ 12 = 50 € al mese. Il conto si vede nella finestra mentre compili. Nel mese della spesa non c'è quota: i soldi escono tutti.
+3. Controlla **Poi si rinnova ogni** (di solito 12 mesi; per una polizza di 6 mesi l'app propone 6). (Facoltativo) In **Già messo da parte €** scrivi quanto hai davvero da parte: vuoto = una quota per ogni mese già passato; **0** = niente, e l'app divide sui mesi che restano. Premi {{Salva}}.
 4. Nel riquadro vedi per ognuna **quanto hai accantonato** (barra), la quota al mese e fra quanti mesi scade; in alto il totale al mese di tutte le spese annuali.
 
 Dove vedi l'accantonamento:
@@ -159,8 +159,8 @@ Cosa cambia nel resto dell'app:
 
 **Spese annuali già pagate quest'anno.** Se hai già segnato la spesa (es. l'assicurazione di marzo), non serve riscriverla:
 1. Apri la spesa e premi {{📅 Spesa annuale}}, oppure in **Movimenti** tieni premuto per selezionarne una o più e premi {{📅 Annuale}}.
-2. La finestra è già compilata: nome (dalla nota), importo, categoria e **prossima scadenza un anno dopo** il pagamento. Controlla e premi {{Salva}}; con più spese selezionate le finestre arrivano una dopo l'altra ({{Annulla}} salta quella).
-3. La spesa resta com'è e diventa l'**ultimo pagamento** («ultimo pagamento il…» nel riquadro). L'accantonamento parte da questo mese, quindi per il primo anno la quota è divisa sui mesi che restano fino alla scadenza.
+2. La finestra è già compilata: nome (dalla nota), importo, categoria **data della spesa** e **scadenza un anno dopo**. Controlla e premi {{Salva}}; con più spese selezionate le finestre arrivano una dopo l'altra ({{Annulla}} salta quella).
+3. La spesa resta com'è e diventa l'**ultimo pagamento** («ultimo pagamento il…» nel riquadro). La quota è divisa sui mesi tra quella spesa e la scadenza. Se finora non hai messo da parte niente, scrivi **0** in «Già messo da parte €».
 
 > Dai a queste spese una categoria **senza budget mensile**: altrimenti il mese della scadenza il budget risulta superato (l'app lo segnala sotto la riga). Con ✎ modifichi, con 🗑 elimini (le spese già segnate restano).
 

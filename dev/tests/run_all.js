@@ -62,6 +62,7 @@ const T=[
  ['t_e79_calcoli.js','2026.12.79: calcoli delle spese annuali (pagamenti riconosciuti, mesi passati, modifica, oggi puoi spendere, 30 giorni)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_f79_visibile.js','spese annuali visibili: riga in Home (con stipendio, solo budget, senza dati, «Oggi puoi spendere» spento, mesi passati/futuri, importi nascosti, tastiera, 360 px, testo grande, scuro, PC), riepilogo del mese e immagine, totale in Piani, ogni scheda aggiornata dopo aggiunta, modifica, pagamento, eliminazione',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_g79_anno_excel.js','79: accantonamento nella tabella Anno (colonna solo con spese annuali, totale, «Rimasto» invariato) e nel foglio Excel «Spese annuali» (formule, testi con = + - @, reimport), saved/savedFor in backup e unione, annualInfo senza girare tutto l\'archivio',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_u80_durata.js','2026.12.80: spese annuali divise sui mesi tra data della spesa e scadenza (6, 7, 12, 24 mesi, già da parte 0, rinnovo pagato, errori, voci delle versioni prima)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_j79_giudice.js','giudice 79: stessa quota e stesso totale messo da parte in Home, riepilogo, Piani, tabella Anno, Excel e «Oggi puoi spendere» (con e senza stipendio), pagamenti riconosciuti, memoria dei pagamenti mai vecchia, dati salvati',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_b3_confronto.js','velocità: schede e dati uguali alla copia vecchia (se presente, OLD=...)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
 ];
