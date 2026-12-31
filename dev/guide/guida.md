@@ -138,13 +138,22 @@ Nei mesi più corti una spesa del giorno 31 cade l'ultimo giorno del mese. Ogni 
 ## Spese annuali (bollo, assicurazione…)
 Le spese che paghi una volta l'anno fanno sembrare «caro» il mese in cui arrivano. In **Piani → Spese annuali** le scrivi una volta e l'app mette da parte ogni mese la quota giusta.
 1. Tocca {{＋ Aggiungi}} e scrivi **nome** (es. Assicurazione auto), **importo all'anno** (es. 600), **prossima scadenza** con mese e anno (es. pagata a novembre 2026 → novembre 2027) e la **categoria** in cui segnerai la spesa quando la paghi (vuota = come il nome; se non c'è, viene creata).
-2. Premi {{Salva}}. Ogni mese l'app accantona 1/12 dell'importo (600 € → 50 € al mese). Se manca poco alla scadenza, divide su quei mesi: inserita ad aprile con scadenza a giugno, 200 € al mese.
-3. Nel riquadro vedi per ognuna **quanto hai accantonato** (barra), la quota al mese e fra quanti mesi scade; in alto il totale al mese di tutte le spese annuali.
+2. (Facoltativo) In **Già messo da parte €** scrivi quanto hai già da parte per questa spesa: l'app divide solo quello che manca. Es. 600 € all'anno, 300 già da parte, 6 mesi alla scadenza → 50 € al mese.
+3. Premi {{Salva}}. Ogni mese l'app accantona 1/12 dell'importo (600 € → 50 € al mese). Se manca poco alla scadenza, divide su quei mesi: inserita ad aprile con scadenza a giugno, 200 € al mese.
+4. Nel riquadro vedi per ognuna **quanto hai accantonato** (barra), la quota al mese e fra quanti mesi scade; in alto il totale al mese di tutte le spese annuali.
+
+Dove vedi l'accantonamento:
+- **Home**: la riga «📅 Spese annuali» sotto la cifra di oggi, con la quota del mese e il totale messo da parte. Toccala per aprire Piani.
+- **Riepilogo del mese**: quota accantonata e «Rimasto dopo l'accantonamento».
+- **Analisi → Anno**: colonna «Accantonato» (scorri la tabella di lato).
+- **Excel**: foglio «Spese annuali».
 
 Cosa cambia nel resto dell'app:
-- **Oggi puoi spendere** toglie ogni mese la quota (solo quando c'è lo stipendio o un'entrata).
-- Quando segni la spesa in quella categoria (dal mese prima al mese dopo la scadenza, almeno metà dell'importo), l'app la conta come **pagata**: fino a quanto avevi accantonato non pesa sul mese. Se paghi 620 € e avevi accantonato 600 €, pesano solo i 20 € in più (più la quota del mese).
+- **Oggi puoi spendere** toglie la quota quando nel mese c'è lo stipendio o un'entrata. Se la cifra è calcolata sui budget, la quota è mostrata ma **non** è tolta.
+- La quota è denaro ancora sul tuo conto: non viene mai contata tra le spese.
+- Quando segni la spesa in quella categoria (dal mese prima al mese dopo la scadenza, con un importo simile o il nome nella nota), l'app la conta come **pagata**: fino a quanto avevi accantonato non pesa sul mese. Se paghi 620 € e avevi accantonato 600 €, pesano solo i 20 € in più (più la quota del mese).
 - Nei **Prossimi 30 giorni** compare la spesa annuale non ancora pagata, e in **Da guardare** un avviso il mese prima e il mese della scadenza.
+- Se più spese annuali usano la **stessa categoria** (es. bollo e assicurazione in «Auto»), scrivi il nome nella nota quando paghi: l'app capisce quale hai pagato.
 - Dopo il pagamento la riga dice «Pagata il…» e quando sarà la prossima.
 - Nei **movimenti** le spese riconosciute come pagamento di una spesa annuale hanno 📅.
 

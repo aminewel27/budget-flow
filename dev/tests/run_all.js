@@ -1,8 +1,8 @@
 // Esegue tutta la suite e controlla i risultati. Uso: node dev/tests/run_all.js   (APP=percorso/index.html per un'altra copia)
 // Tutti i test usano solo dati inventati. Alla fine controlla che nei file pubblicati non ci siano dati personali.
-const {execFileSync}=require('child_process'),fs=require('fs'),path=require('path');
+const {execFile}=require('child_process'),fs=require('fs'),path=require('path');
 const ROOT=path.resolve(__dirname,'../..');
-const run=f=>{try{return{out:execFileSync('node',[path.join(__dirname,f)],{encoding:'utf8',timeout:600000,env:process.env}),code:0}}catch(e){return{out:(e.stdout||'')+(e.stderr||''),code:e.status||1}}};
+const run=f=>new Promise(res=>execFile('node',[path.join(__dirname,f)],{encoding:'utf8',timeout:600000,maxBuffer:64*1024*1024,env:process.env},(e,o,x)=>res(e?{out:(o||'')+(x||''),code:typeof e.code==='number'?e.code:1}:{out:o,code:0})));
 const amounts=s=>[...s.matchAll(/(\d{1,3}(?:\.\d{3})*,\d{2})[\s\u00a0\u202f]*€/g)].map(m=>m[1]);
 const T=[
  ['t_consigli.js','avvisi e consigli in memoria = calcolo da zero (11.000 spese inventate)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
@@ -59,12 +59,21 @@ const T=[
  ['t_b76_controllo.js','controllo B 76: selezione multipla veloce con 10.000 spese (Tutti, tocco, Elimina e Annulla), Duplica al mese dopo senza foto e divisione condivise, Rendi ricorrente / Spesa annuale salvano prima le modifiche della finestra',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_c77_dati.js','agente C 77: unione a parità di orario, importi come testo nei backup, spesa divisa senza conto',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_d77_interfaccia.js','controllo D 77: vista «Oggi» con «spesi» come la Home, spiegazione con le spese annuali, nessun doppio consiglio «una volta l\'anno» per una spesa annuale, Domande e Grafici di un mese futuro, ricerca «dal 1/12 al 31/12» dopo il cambio d\'anno e «media al giorno», calendario .ics',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_e79_calcoli.js','2026.12.79: calcoli delle spese annuali (pagamenti riconosciuti, mesi passati, modifica, oggi puoi spendere, 30 giorni)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_f79_visibile.js','spese annuali visibili: riga in Home (con stipendio, solo budget, senza dati, «Oggi puoi spendere» spento, mesi passati/futuri, importi nascosti, tastiera, 360 px, testo grande, scuro, PC), riepilogo del mese e immagine, totale in Piani, ogni scheda aggiornata dopo aggiunta, modifica, pagamento, eliminazione',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_g79_anno_excel.js','79: accantonamento nella tabella Anno (colonna solo con spese annuali, totale, «Rimasto» invariato) e nel foglio Excel «Spese annuali» (formule, testi con = + - @, reimport), saved/savedFor in backup e unione, annualInfo senza girare tutto l\'archivio',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_j79_giudice.js','giudice 79: stessa quota e stesso totale messo da parte in Home, riepilogo, Piani, tabella Anno, Excel e «Oggi puoi spendere» (con e senza stipendio), pagamenti riconosciuti, memoria dei pagamenti mai vecchia, dati salvati',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_b3_confronto.js','velocità: schede e dati uguali alla copia vecchia (se presente, OLD=...)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
 ];
-let fail=0;const t0=Date.now();
-for(const[f,d,chk]of T){const s=Date.now(),r=run(f),ok=chk(r);if(!ok)fail++;
+// Tre test alla volta (PAR=1 per uno alla volta); quelli che misurano i tempi girano da soli, alla fine
+const SOLO=new Set(['t_consigli.js','t_b5_velocita.js','t_r5_prestazioni.js','t_s1_dati.js','t_b76_controllo.js','t_g79_anno_excel.js']);
+(async()=>{
+let fail=0;const t0=Date.now(),PAR=Math.max(1,+process.env.PAR||3);
+const one=async([f,d,chk])=>{const s=Date.now(),r=await run(f),ok=chk(r);if(!ok)fail++;
   console.log(`${ok?'✓':'✗'} ${f.padEnd(22)} ${d}  (${((Date.now()-s)/1000).toFixed(0)} s)`);
-  if(!ok)console.log(r.out.split('\n').slice(-15).map(l=>'    '+l.slice(0,220)).join('\n'));}
+  if(!ok){const L=r.out.split('\n'),F=L.filter(l=>/FAIL|Error|Timeout/.test(l)).slice(0,8);console.log([...F,...L.slice(-15)].map(l=>'    '+l.slice(0,220)).join('\n'))}};
+const Q=T.filter(x=>!SOLO.has(x[0]));await Promise.all(Array.from({length:PAR},async()=>{while(Q.length)await one(Q.shift())}));
+for(const x of T.filter(x=>SOLO.has(x[0])))await one(x);
 // dati personali: le parole da cercare stanno in dev/tests/privacy.local.txt (una per riga), file escluso da git,
 // oppure nella variabile PRIVACY_WORDS (separate da virgola). Così l'elenco non finisce mai nel repository.
 const LOCAL=path.join(__dirname,'privacy.local.txt');
@@ -74,3 +83,4 @@ if(!BAN.length)console.log('⚠ privacy                 elenco non configurato: 
 else{const hits=[];for(const f of FILES){const s=fs.readFileSync(path.join(ROOT,f),'utf8');BAN.forEach((k,n)=>{if(s.includes(k))hits.push(f+': parola n. '+(n+1))})}
   console.log(`${hits.length?'✗':'✓'} privacy                 nessun dato personale nei file pubblicati (${BAN.length} parole)${hits.length?'  → '+hits.join(', '):''}`);if(hits.length)fail++}
 console.log(fail?`\nFALLITI: ${fail}`:`\nTUTTO OK (${T.length+1} gruppi di test, ${((Date.now()-t0)/1000).toFixed(0)} s)`);process.exit(fail?1:0);
+})();

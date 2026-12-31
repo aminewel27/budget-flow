@@ -1,10 +1,10 @@
 {
-  "version": "2026.12.78",
+  "version": "2026.12.79",
   "date": "31/12/2026",
   "notes": [
-    "Sincronizzazione più affidabile: due dispositivi ora si allineano sempre, anche con modifiche quasi contemporanee",
-    "Backup vecchi con importi scritti come «12,50»: ricorrenti, obiettivi, mutui, conti e budget vengono letti",
-    "Vista Oggi: «spesi» uguale alla Home; in «Da guardare» niente consiglio doppio per spese già messe tra le annuali",
-    "Domande e Grafici: un mese futuro dice «non ancora iniziato»; la ricerca capisce «dal 1/12 al 31/12» a gennaio e «media al giorno»"
+    "Spese annuali: l'accantonamento ora si vede nella Home, nel riepilogo del mese, in Analisi › Anno e nel file Excel",
+    "Nuovo campo facoltativo «Già messo da parte»: l'app divide solo quello che manca sui mesi che restano",
+    "Senza stipendio nel mese la quota viene mostrata, ma non tolta dalla cifra calcolata sui budget",
+    "Bollo e assicurazione nella stessa categoria: un pagamento vale per una sola spesa annuale. Scrivi il nome nella nota per sicurezza"
   ]
 }

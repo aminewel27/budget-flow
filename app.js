@@ -28,7 +28,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.78';
+const APP_VERSION='2026.12.79';
 /* giudice 74 · pagina e codice di versioni diverse (succede una volta, al passaggio da una versione precedente: il service worker
    VECCHIO cancella il codice vecchio mentre la pagina vecchia lo sta ancora chiedendo, e su GitHub Pages arriva il codice nuovo).
    Una sola ricarica (per versione, ricordata nella scheda) rimette insieme pagina e codice della stessa versione. */
@@ -219,7 +219,7 @@ const PREF_OK={accent2:v=>v===''||HEX_RE.test(v),bg:v=>['plain','tint','dots','g
   closed:v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length<=40&&Object.entries(v).every(([k,x])=>/^\d{4}-\d{2}$/.test(k)&&!!x&&typeof x==='object'),
   // 75: riporto del budget («c:categoria» / «g:id» → modo, limite in mesi di budget, mese da cui vale) e spese annuali con accantonamento
   carry:v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length<=500&&Object.entries(v).every(([k,x])=>/^[cg]:/.test(k)&&k.length<=90&&!!x&&typeof x==='object'&&['a','as'].includes(x.m)&&Number.isInteger(x.cap)&&x.cap>=1&&x.cap<=12&&/^\d{4}-\d{2}$/.test(x.from)),
-  annual:v=>Array.isArray(v)&&v.length<=60&&v.every(x=>!!x&&typeof x==='object'&&typeof x.id==='string'&&x.id.length<=40&&typeof x.name==='string'&&x.name.length<=40&&Number.isFinite(x.amount)&&x.amount>0&&x.amount<1e9&&Number.isInteger(x.month)&&x.month>=1&&x.month<=12&&typeof x.cat==='string'&&x.cat.length<=80&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x.from)&&(x.start===undefined||/^\d{4}-(0[1-9]|1[0-2])$/.test(x.start))&&(x.lastId===undefined||(typeof x.lastId==='string'&&x.lastId.length<=80)))};
+  annual:v=>Array.isArray(v)&&v.length<=60&&v.every(x=>!!x&&typeof x==='object'&&typeof x.id==='string'&&x.id.length<=40&&typeof x.name==='string'&&x.name.length<=40&&Number.isFinite(x.amount)&&x.amount>0&&x.amount<1e9&&Number.isInteger(x.month)&&x.month>=1&&x.month<=12&&typeof x.cat==='string'&&x.cat.length<=80&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x.from)&&(x.start===undefined||/^\d{4}-(0[1-9]|1[0-2])$/.test(x.start))&&(x.lastId===undefined||(typeof x.lastId==='string'&&x.lastId.length<=80))&&(x.saved===undefined||(Number.isFinite(x.saved)&&x.saved>=0&&x.saved<1e9))&&(x.savedFor===undefined||/^\d{4}-(0[1-9]|1[0-2])$/.test(x.savedFor))&&(x.savedAt===undefined||/^\d{4}-(0[1-9]|1[0-2])$/.test(x.savedAt)))};
 const LOCAL_DEF={theme:'auto',scale:'1',density:'comfort',motion:'on',nav:'labels',start:'dash',keys:'off'};
 const pref=k=>state?.prefs?.[k]||PREF_DEF[k];
 const lpref=k=>local[k]||LOCAL_DEF[k];
@@ -561,9 +561,9 @@ function fixedCats(){
   if(fixedMemo&&idxValid&&Date.now()<fixedMemo.until)return fixedMemo.map;
   const today=todayStr();
   if(!idxValid)buildIndex();
-  const t=new Date(),per=Object.create(null),map=new Map();
+  const t=new Date(),per=Object.create(null),map=new Map(),AI=annIds();   // 79: il pagamento di una spesa annuale non fa nascere una spesa fissa del mese
   for(let k=1;k<=3;k++){const d=new Date(t.getFullYear(),t.getMonth()-k,1),arr=expMonth(d.getFullYear(),d.getMonth()+1);
-    const c=Object.create(null);for(const e of arr)if(!e.rec)(c[e.category]=c[e.category]||[]).push(e);
+    const c=Object.create(null);for(const e of arr)if(!e.rec&&!AI.has(e.id))(c[e.category]=c[e.category]||[]).push(e);
     for(const[cat,l]of Object.entries(c))(per[cat]=per[cat]||[]).push(l)}
   for(const[cat,ms]of Object.entries(per)){
     if(ms.length<2||ms.some(l=>l.length>1))continue;
@@ -574,7 +574,7 @@ function fixedCats(){
   }
   // primi mesi d'uso (meno di 2 mesi di storia): una categoria col nome da spesa fissa (mutuo, affitto…) pagata
   // una sola volta al mese conta già come fissa, con l'ultimo importo inserito
-  const curC=Object.create(null);for(const e of expMonth(t.getFullYear(),t.getMonth()+1))if(!e.rec)(curC[e.category]=curC[e.category]||[]).push(e);
+  const curC=Object.create(null);for(const e of expMonth(t.getFullYear(),t.getMonth()+1))if(!e.rec&&!AI.has(e.id))(curC[e.category]=curC[e.category]||[]).push(e);
   // solo se l'app si usa davvero da poco: con più storia, un pagamento isolato (bollo, assicurazione annuale) non è una spesa mensile
   let first='9999';for(const e of state.expenses)if(e.date<first)first=e.date;
   const young=first>=isoDate(new Date(t.getFullYear(),t.getMonth(),t.getDate()-60)),prevK=isoDate(new Date(t.getFullYear(),t.getMonth()-1,1));
@@ -585,7 +585,8 @@ function fixedCats(){
   }
   const mid=new Date();mid.setHours(24,0,0,0);fixedMemo={day:today,until:+mid,map};return map;
 }
-const isFixedExp=e=>!!e.rec||fixedCats().has(e.category);
+const isFixedExp=e=>!!e.rec||fixedCats().has(e.category)||annIds().has(e.id);   // 79: il pagamento di una spesa annuale non è una spesa di tutti i giorni
+const fixedPaid=(c,Y=y,M=m)=>expMonth(Y,M).some(e=>e.category===c&&!annIds().has(e.id));   // la spesa fissa di quel mese è già arrivata (un'annuale nella stessa categoria non conta)
 const ensureIdx=()=>{if(!idxValid)buildIndex()};
 const expMonth=(Y=y,M=m)=>{ensureIdx();return monthExp.get(ym(Y,M))||[]};
 const incMonth=(Y=y,M=m)=>{ensureIdx();return monthInc.get(ym(Y,M))||[]};
@@ -676,12 +677,15 @@ const KEEP_FOCUS=['annualTable','budgetList'];
 const focusKey=el=>{const d=Object.entries(el.dataset);return d.length?el.tagName+JSON.stringify(d.sort()):''};
 let annIdsC=null;
 function annIds(){   // 76: spese riconosciute come pagamento di una spesa annuale
-  if(annIdsC)return annIdsC;const S=new Set();
-  try{for(const a of annList()){if(a.lastId)S.add(a.lastId);const I=annualInfo(a);if(I.pay)S.add(I.pay.id);if(I.payPrev)S.add(I.payPrev.id)}}catch(err){}
-  return annIdsC=S;
+  ensureIdx();const L=state.prefs?.annual;if(annIdsC&&annIdsC.d===byDate&&annIdsC.l===L)return annIdsC.S;
+  const S=new Set();
+  try{const P=annPays();for(const a of annList()){if(a.lastId)S.add(a.lastId);const I=annualInfo(a);if(I.pay)S.add(I.pay.id);if(I.payPrev)S.add(I.payPrev.id);
+    // 79: anche il pagamento dell'anno prima di quando l'hai aggiunta, se nota o categoria dicono che è lei (non è una spesa di ogni mese)
+    const x=P.get(a.id+'|'+(I.dueIdx-12));if(x&&x.strong)S.add(x.e.id)}}catch(err){}
+  annIdsC={d:byDate,l:L,S};return S;
 }
 function render(){
-  if(!state)return;annIdsC=null;
+  if(!state)return;annIdsC=annPayC=null;
   if(BF_LOCKED){LKS.later=true;return}   // S1: bloccata col PIN: si ridisegna allo sblocco (nessun importo nella pagina)
   const a=document.activeElement;let keep=null;
   for(const id of KEEP_FOCUS){
@@ -773,7 +777,7 @@ function renderDash(){
     const today=todayStr(), cur=today.slice(0,7);
     const upcoming=recLeft()
       // spese fisse inserite a mano (es. mutuo) non ancora arrivate questo mese e non coperte da una ricorrente
-      +[...fixedCats()].reduce((s2,[c,f])=>expMonth().some(e=>e.category===c)||state.recurring.some(r=>r.category===c&&r.start<=cur&&(!r.end||r.end>=cur))?s2:s2+f.amount,0);
+      +[...fixedCats()].reduce((s2,[c,f])=>fixedPaid(c)||state.recurring.some(r=>r.category===c&&r.start<=cur&&(!r.end||r.end>=cur))?s2:s2+f.amount,0);
     $('forecast').textContent=t||upcoming?euro(t+rate*(dim-el)+upcoming):'—';
     heroFc={total:t+rate*(dim-el)+upcoming,rate,has:!!(t||upcoming)};
     $('forecast').parentElement.title='Spese già fatte + stima delle spese variabili fino a fine mese + ricorrenti ancora da registrare';
@@ -933,17 +937,21 @@ function renderBudget(){
 function renderAnnual(){
   setMonthTitle($('yearLabel'),String(year),'y');   // G72: tocco sull'anno → elenco degli anni
   const curKey=todayStr().slice(0,7);
-  let html='<tr><th>Mese</th><th>Spese</th><th>Stipendio</th><th>Altre entrate</th><th>Rimasto</th><th>% risparmio</th><th>Cedolino PDF</th></tr>';
+  // G79: quota messa da parte ogni mese per le spese annuali (soldi ancora sul conto: non è una spesa e «Rimasto» non cambia)
+  const an=annList().length>0;let ta=0;
+  let html=`<tr><th>Mese</th><th>Spese</th><th>Stipendio</th><th>Altre entrate</th><th>Rimasto</th>${an?'<th title="Quota del mese per le spese annuali: è ancora sul conto, dentro «Rimasto»">Accantonato</th>':''}<th>% risparmio</th><th>Cedolino PDF</th></tr>`;
   let ts=0,ti=0,tx=0;
   for(let M=1;M<=12;M++){
     const key=ym(year,M), sp=totalMonth(year,M), sal=Number(state.salary[key]||0), ex=sum(incMonth(year,M)), inc=sal+ex;
     const rim=inc-sp, pct=inc?rim/inc*100:null, pdf=state.payslips[key];
     ts+=sp;ti+=sal;tx+=ex;
+    const q=an&&key<=curKey?annMonth(year,M).q:0;ta+=q;
     html+=`<tr${key===curKey?' class="cur"':''}><td><a href="#/dash" data-goto="${key}">${MONTHS[M-1]}</a></td>
       <td>${sp?euro(sp):'<span class="muted">—</span>'}</td>
       <td><input value="${numIn(sal)}" data-salary="${key}" inputmode="decimal" placeholder="—" aria-label="Stipendio ${MONTHS[M-1]} ${year}"></td>
       <td>${ex?`<span class="pos">${euro(ex)}</span>`:'<span class="muted">—</span>'}</td>
-      <td class="${inc?(rim<0?'neg':'pos'):''}">${inc?euro(rim):'—'}</td>
+      <td class="${inc?(rim<0?'neg':'pos'):''}">${inc?euro(rim):'—'}</td>${an?`
+      <td>${q?euro(q):'<span class="muted">—</span>'}</td>`:''}
       <td>${pct!=null?pct1(pct):'—'}</td>
       <td>${pdf
         ?`<span class="muted">${esc(pdf.name)}</span>${pdf.read?.net?` <small class="psNet">netto letto ${euro(pdf.read.net)}</small>`:''} <button class="small" data-pdf-open="${key}">Apri</button>${aiOn()&&!pdf.read?` <button class="small" data-pdf-read="${key}" title="Leggi netto e mese con l'AI">✨ Leggi</button>`:''} <button class="small danger" data-pdf-remove="${key}" aria-label="Rimuovi cedolino ${MONTHS[M-1]}">✕</button>`
@@ -951,8 +959,10 @@ function renderAnnual(){
   }
   const inc=ti+tx, tr=inc-ts, tp=inc?tr/inc*100:null;
   html+=`<tr class="total"><td>Totale ${year}</td><td>${euro(ts)}</td><td>${euro(ti)}</td><td>${euro(tx)}</td>
-    <td class="${inc?(tr<0?'neg':'pos'):''}">${inc?euro(tr):'—'}</td><td>${tp!=null?pct1(tp):'—'}</td><td></td></tr>`;
+    <td class="${inc?(tr<0?'neg':'pos'):''}">${inc?euro(tr):'—'}</td>${an?`<td>${ta?euro(round2(ta)):'—'}</td>`:''}<td>${tp!=null?pct1(tp):'—'}</td><td></td></tr>`;
   $('annualTable').innerHTML=html;
+  // sul telefono la colonna «Accantonato» si vede solo scorrendo: il totale dell'anno sta anche sopra la tabella
+  $('yearAnn').hidden=!ta;$('yearAnn').textContent=ta?`📅 Accantonato per le spese annuali nel ${year}: ${euro(round2(ta))}. È ancora sul conto: «Rimasto» non lo toglie.`:'';
   renderYearCompare();renderYoY();renderTagCard();
 }
 
@@ -2642,6 +2652,27 @@ async function xlBook(onProgress){
   dvNum(RC,`D2:D${recs.length+RSP+200}`,'whole',1,31,'Il giorno va da 1 a 31.');
   dvNum(RC,`E2:F${recs.length+RSP+200}`,'date',DMIN,DMAX,'Scrivi una data, per esempio 01/03/2026.');
 
+  // ---------- 3b1. Spese annuali (solo se ce ne sono): accantonamento, stessi numeri di Piani e di annMonth ----------
+  if(annList().length){
+    const SA=add('Spese annuali',XP.amber),ci=ymIdx(cmK),AM=annMonth(+cmK.slice(0,4),+cmK.slice(5));SA.height(3,30);SA.print.titles='$4:$4';
+    [30,26,14,14,13,15,16,14,15].forEach((w,c)=>SA.width(c,w));
+    SA.set(0,0,'Spese annuali',XS.title);
+    SA.set(0,1,`Situazione al ${itDate(today)}. La quota messa da parte è denaro ancora sul conto: non è una spesa e non è nei totali degli altri fogli. Se una è già pagata, vedi la prossima scadenza.`,XS.muted);
+    ['Nome','Categoria','Importo all’anno','Prossima scadenza','Quota al mese','Già messo da parte','Messo da parte finora','Quanto manca','Ultimo pagamento'].forEach((h,c)=>SA.set(c,3,h,XS.head));
+    const PA=annPays(today),L=annList().map(a=>{const I=annualInfo(a,today,PA),nx=!!I.pay,t=nx?ymIdx(I.next.due):I.dueIdx,cy=annCycle(a,t,ci);   // come annMonth: solo pagamenti fino a oggi, già pagata → ciclo dopo
+      const n=Math.max(1,t-cy.start+1),d=ci<cy.start?0:Math.min(n,ci-cy.start+1);   // mesi del ciclo e mesi già passati (questo compreso)
+      const paid=[I.pay,I.payPrev,I.last].filter(e=>e&&e.date<=today).map(e=>e.date).sort().pop()||'';
+      return{a,t,cy,n,d,acc:nx?I.next.s0:I.acc,paid}}).sort((x,z)=>x.t-z.t||x.a.name.localeCompare(z.a.name,'it'));
+    L.forEach(({a,t,cy,n,d,acc,paid},i)=>{const r=4+i,rr=r+1;
+      SA.set(0,r,a.name).set(1,r,a.cat).set(2,r,a.amount,XS.money).set(3,r,XL.serial(idxYm(t)+'-01'),XS.ym).set(4,r,cy.q,XS.money,`ROUND(MAX(0,C${rr}-F${rr})/${n},2)`).set(5,r,cy.s0,XS.moneyZ)
+        .set(6,r,acc,XS.moneyZ,Math.abs(acc-cy.acc(ci))<.005?`ROUND(MIN(C${rr},F${rr}+MAX(0,C${rr}-F${rr})/${n}*${d}),2)`:undefined).set(7,r,Math.max(0,round2(a.amount-acc)),XS.moneyZ,`MAX(0,C${rr}-G${rr})`)
+        .set(8,r,paid?XL.serial(paid):'—',XS.date)});
+    const at=4+L.length;SA.set(0,at,'Totale',XS.labelT);for(const c of[1,3,8])SA.set(c,at,'',XS.labelT);
+    for(const c of[2,4,5,6,7])SA.set(c,at,sum(SA.rows.slice(4,at).map(r=>r[c].v)),XS.moneyT,`SUM(${XL.col(c)}5:${XL.col(c)}${at})`);
+    SA.set(0,at+2,`Quota di ${MONTHS[+cmK.slice(5)-1].toLowerCase()} ${cmK.slice(0,4)}`,XS.kpiL).set(2,at+2,AM.q,XS.money).set(3,at+2,'Può essere diversa dal totale delle quote: una spesa già pagata ricomincia dal ciclo dopo, una con scadenza lontana inizia 12 mesi prima.',XS.muted);
+    SA.cfRule(`A5:I${at}`,XCF.zebra);SA.freeze={r:4,c:1};
+  }
+
   await xlBreath(XB);
   // ---------- 3b2. Gruppi (segue l'anno del Riepilogo; legge da Categorie) ----------
   if(grp){
@@ -2869,7 +2900,7 @@ async function xlBook(onProgress){
     [12,34,10,16,13,16,3,26,15].forEach((w,c)=>P3.width(c,w));
     P3.set(0,0,'Prossimi 30 giorni',XS.title);
     P3.set(0,1,`Previsione fatta dall’app il ${itDate(today)}: ricorrenti, spese e entrate in programma, spese fisse, rate e stipendi già inseriti. Puoi cambiare gli importi o aggiungere righe.${contiTot?' Il saldo parte dal totale di oggi nel foglio Conti.':''}`,XS.muted);
-    const KIND={rec:'Ricorrente',planned:'In programma',inc:'Entrata in programma',fixed:'Spesa fissa',loan:'Rata',sal:'Stipendio'};
+    const KIND={rec:'Ricorrente',planned:'In programma',inc:'Entrata in programma',fixed:'Spesa fissa',loan:'Rata',sal:'Stipendio',annual:'Spesa annuale'};
     const ph=['Data','Descrizione','Tipo','Voce','Importo',...(contiTot?['Saldo previsto']:[])];
     ph.forEach((h,c)=>P3.set(c,3,h,XS.head));
     let bal=contiTot?contiTot.v:0;
@@ -2986,7 +3017,7 @@ async function xlBook(onProgress){
     Riepilogo:'I 12 mesi dell\u2019anno scelto con entrate, spese, saldo e 3 grafici',
     Anni:'Confronto anno per anno con grafico',Categorie:'Spese di ogni categoria mese per mese, mappa di colore e grafico',
     Budget:'Elenco delle categorie, budget mensili, gruppi, speso nel mese scelto e negli ultimi 12 mesi',Movimenti:'Tutte le spese ed entrate (la fonte dei riepiloghi), con filtri e menu a tendina',
-    Ricorrenti:'Mutuo, affitto, abbonamenti e altre spese automatiche, con stato e costo annuo',Gruppi:'Spese dei gruppi mese per mese, con grafico',Obiettivi:'Traguardi e quanto hai messo da parte',
+    Ricorrenti:'Mutuo, affitto, abbonamenti e altre spese automatiche, con stato e costo annuo','Spese annuali':'Quanto metti da parte ogni mese per le spese che paghi una volta l’anno, quanto hai già e quanto manca',Gruppi:'Spese dei gruppi mese per mese, con grafico',Obiettivi:'Traguardi e quanto hai messo da parte',
     'Versamenti obiettivi':'Soldi messi da parte (o ripresi) per ogni obiettivo',Stipendi:'Lo stipendio di ogni mese',Cedolini:'Elenco dei cedolini PDF allegati',
     Conti:'Saldo di ogni conto calcolato da movimenti, spostamenti e prestiti',Spostamenti:'Soldi spostati tra i tuoi conti',Debiti:'Chi deve a chi: prestiti e spese divise',
     'Mutui e prestiti':'Riepilogo dei mutui: rata, debito residuo, interessi','Prossimi 30 giorni':'Uscite ed entrate previste e saldo giorno per giorno'};
@@ -5110,40 +5141,99 @@ const isSubLimit=c=>!!(hasGroups()&&grpOf(c)?.budget>0);
 /* 75 · SPESE ANNUALI CON ACCANTONAMENTO (bollo, assicurazione…). Ogni voce: nome, importo, mese della scadenza, categoria in cui la
    segni quando la paghi, mese da cui l'hai inserita. Ogni anno ha un «ciclo» di 12 mesi che finisce nel mese della scadenza; ogni mese
    del ciclo mette da parte 1/12 (il primo ciclo, se l'hai inserita a pochi mesi dalla scadenza, si divide sui mesi che restano).
-   Pagata = una spesa in quella categoria, dal mese prima al mese dopo la scadenza, di almeno metà dell'importo. «Oggi puoi spendere»
+   Pagata = una spesa in quella categoria, dal mese prima al mese dopo la scadenza, di almeno metà dell'importo (regole in annPays). «Oggi puoi spendere»
    toglie la quota del mese e non conta il pagamento fino a quanto è stato accantonato: il mese della scadenza non ti prende alla sprovvista. */
 const annList=()=>Array.isArray(state.prefs?.annual)?state.prefs.annual:[];
 const ymIdx=k=>{const[a,b]=k.split('-').map(Number);return a*12+b-1};
 const idxYm=i=>`${Math.floor(i/12)}-${pad(i%12+1)}`;
-function annPay(a,t){   // pagamento del ciclo che scade nel mese t (indice), o null
-  let best=null;
-  if(a.lastId){const L=state.expenses.find(e=>e.id===a.lastId);if(L&&Math.abs(ymIdx(L.date.slice(0,7))-t)<=1)return L}
-  for(let k=-1;k<=1;k++){const K=idxYm(t+k),[Y,M]=K.split('-').map(Number);
-    for(const e of expMonth(Y,M))if(e.category===a.cat&&e.amount>=a.amount*.5&&(!best||e.amount>best.amount))best=e}
-  return best;
+/* 79: quale spesa paga quale annuale. Regole, in ordine:
+   1) la spesa collegata (lastId) vale solo per la sua annuale;
+   2) stessa categoria, dal mese prima al mese dopo la scadenza, almeno metà dell'importo;
+   3) se la nota somiglia al nome di un'altra annuale della stessa categoria, è quella;
+   4) se nota e categoria (col suo nome, solo sua e quasi vuota) non dicono che è lei: al massimo una volta e mezza l'importo, non una ricorrente, non una spesa abituale
+      (stessa nota e importo simile nei 5 mesi prima della finestra);
+   5) una spesa paga una sola annuale: prima la nota simile al nome, poi l'importo più vicino, poi il mese più vicino.
+   lim = ultimo giorno conosciuto (i pagamenti dopo non si guardano). Risultato: «id|scadenza» → {e, strong} */
+const ANN_STOP=new Set(['del','della','dello','delle','dei','per','con','anno','annua','annuale','rata','rinnovo','pagamento']);
+const annWords=s=>[...new Set(nrm(s).split(' ').filter(w=>w.length>2&&!/^\d+$/.test(w)&&!ANN_STOP.has(w)))];
+const annHit=(A,B)=>A.filter(w=>B.some(v=>v===w||(Math.min(v.length,w.length)>3&&(v.startsWith(w)||w.startsWith(v))))).length;
+let annPayC=null;
+function annPays(lim='',x){
+  ensureIdx();let L=annList();const own=!x||L.includes(x);if(!own)L=[...L.filter(a=>a.id!==x.id),x];
+  let C=own&&annPayC&&annPayC.d===byDate&&annPayC.l===L?annPayC:null;
+  if(!C){
+    const by=new Map(),last=new Map(),seen=new Map(),c=[];
+    for(const a of L){if(a.lastId&&!last.has(a.lastId))last.set(a.lastId,a);
+      const cw=annWords(a.cat),nw=annWords(a.name),rest=nw.filter(w=>!annHit([w],cw)),W={a,cw:rest.length?cw:[],nw:rest.length?rest:nw,like:!rest.length,head:!!annHit(nw.slice(0,1),cw)};
+      if(!by.has(a.cat))by.set(a.cat,[]);by.get(a.cat).push(W)}
+    const dueOf=(a,mi)=>{for(const k of[0,1,-1])if((mi+k)%12===a.month-1)return mi+k;return null};
+    // categoria tranquilla: al massimo un'altra spesa nei 5 mesi prima della finestra (con la benzina di ogni mese in «Auto» il nome della categoria non basta)
+    const calm=new Map(),quiet=(cat,t)=>{const k=cat+'\n'+t;let v=calm.get(k);if(v===undefined){let n=0;for(let j=2;j<=6;j++){const[Y,M]=idxYm(t-j).split('-').map(Number);for(const o of expMonth(Y,M))if(o.category===cat)n++}calm.set(k,v=n<2)}return v};
+    const put=(a,e,t,isLast,cov,strong)=>c.push({a,e,t,isLast,cov,strong,real:t>=ymIdx(a.start||a.from)?1:0,diff:Math.abs(e.amount-a.amount)/a.amount,far:Math.abs(ymIdx(e.date.slice(0,7))-t)});
+    if(L.length)for(const e of state.expenses){
+      const la=last.get(e.id);if(la){const t=dueOf(la,ymIdx(e.date.slice(0,7)));if(t!=null)put(la,e,t,1,1,true);continue}
+      const G=by.get(e.category);if(!G)continue;
+      let S=null,mi=0;
+      for(const W of G){const a=W.a;if(!(e.amount>=a.amount*.5))continue;
+        if(!S){mi=ymIdx(e.date.slice(0,7));const nk=e.category+'\n'+(e.note||'');S=seen.get(nk);   // stessa categoria e stessa nota: stesso confronto dei nomi
+          if(!S){const ew=annWords(e.note);S=new Map(G.map(V=>{const w=ew.filter(z=>!annHit([z],V.cw)),h=annHit(V.nw,w);return[V,{cov:h/(V.nw.length||1),dice:2*h/((V.nw.length+w.length)||1)}]}));seen.set(nk,S)}}
+        const t=dueOf(a,mi);if(t==null)continue;
+        const{cov,dice}=S.get(W);if([...S.values()].some(z=>z.dice>dice+1e-9))continue;
+        const strong=cov>0||((W.like||(W.head&&G.length===1))&&quiet(e.category,t));   // «Assicurazione auto» in «Assicurazione»: la categoria è sua
+        if(!strong){if(e.rec||e.amount>a.amount*1.5)continue;
+          const n=nrm(e.note);let usual=false;
+          for(let k=2;k<=6&&!usual;k++){const[Y,M]=idxYm(t-k).split('-').map(Number);usual=expMonth(Y,M).some(o=>o.category===e.category&&Math.abs(o.amount-e.amount)<=e.amount*.25&&nrm(o.note)===n)}
+          if(usual)continue}
+        put(a,e,t,0,cov,strong)}}
+    c.sort((p,q)=>q.isLast-p.isLast||q.real-p.real||q.cov-p.cov||p.diff-q.diff||p.far-q.far||(p.e.date<q.e.date?-1:p.e.date>q.e.date?1:0)||(p.e.id<q.e.id?-1:p.e.id>q.e.id?1:0)||(p.a.id<q.a.id?-1:1));
+    C={d:byDate,l:L,c,m:new Map()};if(own)annPayC=C}
+  let P=C.m.get(lim);if(P)return P;
+  P=new Map();const used=new Set();
+  for(const z of C.c){const k=z.a.id+'|'+z.t;if(P.has(k)||used.has(z.e.id)||(lim&&z.e.date>lim))continue;P.set(k,z);used.add(z.e.id)}
+  C.m.set(lim,P);return P;
 }
-function annCycle(a,t){   // quota e accantonato del ciclo che scade in t
-  const fi=ymIdx(a.from),start=Math.max(fi,t-11),m0=Math.max(1,t-start+1);
-  return{t,start,q:round2(a.amount/m0),acc:(ci)=>ci<start?0:round2(Math.min(a.amount,a.amount/m0*Math.min(m0,ci-start+1)))};
+const annPay=(a,t,P=annPays('',a))=>P.get(a.id+'|'+t)?.e||null;   // pagamento del ciclo che scade nel mese t (indice), o null
+function annCycle(a,t,ci=Infinity){   // quota e accantonato del ciclo che scade in t, visto dal mese ci
+  // 79: «Già messo da parte» (saved) vale solo per il ciclo che scade in savedFor: si divide quello che manca.
+  // Scritto dopo (savedAt): la quota si ricalcola da quel mese, i mesi prima restano com'erano
+  const here=a.savedFor===idxYm(t),sa=here&&a.savedAt?ymIdx(a.savedAt):0,on=here&&ci>=sa;
+  const start=Math.max(ymIdx(a.from),on?sa:0,t-11),m0=Math.max(1,t-start+1);
+  const s0=on&&a.saved>0?Math.min(a.saved,a.amount):0,q=(a.amount-s0)/m0;
+  return{t,start,s0,q:round2(q),acc:(ci)=>ci<ymIdx(a.from)?0:round2(Math.min(a.amount,s0+(ci<start?0:q*Math.min(m0,ci-start+1))))};
 }
-function annualInfo(a,today=todayStr()){
+function annualInfo(a,today=todayStr(),P=annPays('',a)){
   const ci=ymIdx(today.slice(0,7)),D=a.month,Y=+today.slice(0,4);
   let t=[Y-1,Y,Y+1].map(y=>y*12+D-1).find(x=>x>=ci);   // il ciclo che contiene questo mese
   // 76: «prossima scadenza» con mese e anno (es. pagata a novembre 2026 → novembre 2027): prima di quella nessuna scadenza
-  const si=a.start?ymIdx(a.start):-1;while(t<si&&!annPay(a,t))t+=12;   // già pagata in questo ciclo → resta qui
-  const C=annCycle(a,t),pay=annPay(a,t);
+  const si=a.start?ymIdx(a.start):-1;while(t<si&&!annPay(a,t,P))t+=12;   // già pagata in questo ciclo → resta qui
+  const C=annCycle(a,t,ci),pay=annPay(a,t,P);
   // pagamento in ritardo del ciclo di prima (nel mese dopo la scadenza)
-  const tp=t-12,prev=(a.start?tp>=si:tp>=ymIdx(a.from))?annCycle(a,tp):null,payPrev=prev?annPay(a,tp):null;
+  const tp=t-12,prev=(a.start?tp>=si:tp>=ymIdx(a.from))?annCycle(a,tp,ci):null,payPrev=prev?annPay(a,tp,P):null;
   const lateMiss=prev&&!payPrev&&ci===tp+1;
   // A76: già pagata in un mese prima di questo (es. a ottobre per novembre): nei mesi che restano del ciclo non serve più accantonare
   const paidBefore=!!pay&&ymIdx(pay.date.slice(0,7))<ci;
-  const out={a,q:C.q,acc:C.acc(ci),dueIdx:t,due:idxYm(t),left:t-ci,pay,payPrev,lateMiss,quotaNow:ci>=C.start&&!paidBefore?C.q:0,cover:0};
+  const out={a,q:C.q,acc:C.acc(ci),dueIdx:t,due:idxYm(t),left:t-ci,startIdx:C.start,pay,payPrev,lateMiss,quotaNow:ci>=C.start&&!paidBefore?C.q:0,cover:0};
+  // 79: ciclo prima della «prossima scadenza» scelta (es. spesa pagata questo mese e resa annuale ora): non si era accantonato nulla
+  if(t<si){out.quotaNow=0;out.acc=0}
   const cm=today.slice(0,7);
-  if(pay&&pay.date.slice(0,7)===cm)out.cover+=Math.min(pay.amount,C.acc(ci));
-  if(payPrev&&payPrev.date.slice(0,7)===cm)out.cover+=Math.min(payPrev.amount,prev.acc(tp));
-  if(pay){const N=annCycle(a,t+12);out.next={due:idxYm(t+12),q:N.q}}
-  out.last=a.lastId?state.expenses.find(e=>e.id===a.lastId)||null:null;   // spesa già fatta collegata come ultimo pagamento
+  if(t>=si&&pay&&pay.date.slice(0,7)===cm)out.cover+=Math.min(pay.amount,C.acc(ci));
+  if(payPrev&&payPrev.date.slice(0,7)===cm)out.cover+=Math.min(payPrev.amount,tp<ymIdx(a.from)?prev.s0:prev.acc(tp));   // aggiunta già in ritardo: c'è solo quello che avevi messo da parte
+  if(pay){const tn=Math.max(t+12,si),N=annCycle(a,tn,ci);out.next={due:idxYm(tn),q:N.q,s0:N.s0,start:N.start}}   // 79: scadenza scelta oltre 12 mesi: la prossima è quella, non un anno dopo
+  // spesa già fatta collegata come ultimo pagamento (cercata solo quando serve, cioè in Piani e nel file Excel)
+  Object.defineProperty(out,'last',{enumerable:true,get:()=>a.lastId?state.expenses.find(e=>e.id===a.lastId)||null:null});
   return out;
+}
+/* 79: accantonamento di un mese, unico conto per Home, riepilogo, Anno ed Excel.
+   q = quota del mese · cover = pagamenti del mese coperti dall'accantonato · net = q-cover · acc = totale messo da parte a fine mese
+   (le annuali già pagate non contano) · amount = totale all'anno · n = quante spese annuali
+   Si guardano solo i pagamenti fino a quel mese (nel mese in corso fino a oggi: uno con data futura non è ancora fatto; til diverso solo se
+   serve, '' = tutto il mese); prima del mese in cui l'hai aggiunta una spesa annuale non conta. */
+function annMonth(Y,M,til){
+  const k=ym(Y,M),o={q:0,cover:0,net:0,acc:0,amount:0,n:0},now=todayStr();if(til===undefined)til=k===now.slice(0,7)?now:'';
+  const P=annPays(til||k+'-31');
+  for(const a of annList()){if(k<a.from)continue;const I=annualInfo(a,k+'-28',P);o.n++;o.amount+=a.amount;o.q+=I.quotaNow;o.cover+=I.cover;
+    o.acc+=I.pay?I.next.s0:I.acc}
+  for(const f of['q','cover','acc','amount'])o[f]=round2(o[f]);o.net=round2(o.q-o.cover);return o;
 }
 const annMonthTxt=k=>{const[Y,M]=k.split('-').map(Number);return MONl(M-1)+' '+Y};
 const carryRule=id=>{const c=state.prefs&&state.prefs.carry;return ownKey(c,id)?c[id]:null};
@@ -5661,7 +5751,7 @@ function forecastFor(cs,b){
   for(const e of exps)if(e.date>today){const dd=+e.date.slice(8);extra[dd]=(extra[dd]||0)+e.amount}
   ensureIdx();for(const r of state.recurring)if(has(r.category)&&r.start<=cur&&(!r.end||r.end>=cur)){const dd=Math.min(r.day,dim);if(dd>d&&!state.tomb[`r_${r.id}_${cur}`]&&!recIds.has(`r_${r.id}_${cur}`))extra[dd]=(extra[dd]||0)+r.amount}
   // spese fisse inserite a mano (es. mutuo): se questo mese non c'è ancora e nessuna ricorrente la copre, arriva come al solito
-  for(const c of fixedIn){if(exps.some(e=>e.category===c)||state.recurring.some(r=>r.category===c&&r.start<=cur&&(!r.end||r.end>=cur)))continue;
+  for(const c of fixedIn){if(fixedPaid(c,Y,M)||state.recurring.some(r=>r.category===c&&r.start<=cur&&(!r.end||r.end>=cur)))continue;
     const f=fx.get(c),dd=Math.min(dim,Math.max(d+1,f.day));if(dd>d)extra[dd]=(extra[dd]||0)+f.amount}
   const fixedLeft=Object.values(extra).reduce((a,v)=>a+v,0);
   /* Spesa "una volta al mese" (mutuo, affitto, assicurazione…): nei mesi scorsi c'era al massimo un pagamento.
@@ -5804,7 +5894,7 @@ function buildTips(){
   if(!hasGroups()&&!local.orgAsked){tipActs.set('org',openOrg);add({id:'org',kind:'tip',icon:'🗂️',score:2000,act:'Vedi la proposta',text:`<b>Novità: gruppi.</b> Organizza le spese in Mutuo, Spesa, Trasporto, Bollette, Cena fuori, Salute… con sottocategorie e un budget per ognuno.`})}
   // 75: spesa annuale in scadenza questo mese o il prossimo, non ancora segnata
   for(const a of annList()){const I=annualInfo(a);
-    if(I.lateMiss)add({id:`annL:${a.id}:${cur}`,kind:'alert',icon:'📅',score:720,text:`<b>${esc(a.name)}</b> scadeva a ${esc(annMonthTxt(idxYm(I.dueIdx-12)))}: non trovo la spesa in «${esc(a.cat)}». Se l'hai pagata, segnala in quella categoria.`});
+    if(I.lateMiss)add({id:`annL:${a.id}:${cur}`,kind:'alert',icon:'📅',score:720,text:`<b>${esc(a.name)}</b> scadeva a ${esc(annMonthTxt(idxYm(I.dueIdx-12)))}: non trovo la spesa in «${esc(a.cat)}». Se l'hai pagata, segnala in quella categoria (col nome nella nota).`});
     else if(!I.pay&&I.left<=1)add({id:`ann:${a.id}:${I.due}`,kind:'alert',icon:'📅',score:700,text:`<b>${esc(a.name)}</b> scade ${I.left?'a '+esc(annMonthTxt(I.due)):'questo mese'}: ${euro(a.amount)}. Hai accantonato ${euro(I.acc)}${I.acc<a.amount-.005?`, mancano ${euro(a.amount-I.acc)}`:': ci sei'}. Quando la paghi, segnala in «${esc(a.cat)}».`})}
   // a) budget già superati o che verranno superati (gruppi e categorie)
   for(const g of state.groups){
@@ -6045,7 +6135,10 @@ function monthSummary(Y,M){
   const downs=cats.concat(Object.keys(pby).filter(c=>!(c in by)).map(c=>({c,v:0,p:round2(pby[c])}))).filter(x=>x.p-x.v>=10).sort((a,b)=>(b.p-b.v)-(a.p-a.v)).slice(0,2);
   // sotto-limiti superati: a parte, fuori da «over» e da «budN» (non sono budget che si sommano)
   const subOver=hasGroups()?Object.entries(state.budgets).filter(([c,b])=>b>0&&isSubLimit(c)).map(([c,b])=>({c,b,g:grpOf(c).name,v:round2(byCat[c]||0)})).filter(x=>x.v>x.b):[];
-  return{Y,M,key,isCur,spent,inc,saved:inc?round2(inc-spent):null,prevSpent,avg6,cats,over,biggest,noSpend,days,variable,fixed,avgDay,avgDayVar,goalIn,ups,downs,n:exps.length,pM,pY,budN,subOver};
+  // 79: spese annuali: quota del mese, pagamento coperto e quanto resta tolto l'accantonamento (le altre voci non cambiano)
+  const saved=inc?round2(inc-spent):null,A=annList().length&&key<=today.slice(0,7)?annMonth(Y,M):null;
+  const ann=A&&(A.q>0||A.cover>0)?{...A,after:saved==null?null:round2(saved-A.net)}:null;
+  return{Y,M,key,isCur,spent,inc,saved,ann,prevSpent,avg6,cats,over,biggest,noSpend,days,variable,fixed,avgDay,avgDayVar,goalIn,ups,downs,n:exps.length,pM,pY,budN,subOver};
 }
 // ---- 2. Spese che tornano una volta l'anno (bollo, assicurazione, TARI…): quanto mettere da parte prima che arrivino
 // nome senza l'anno («RC auto 2025» = «RC auto 2026»): dipende solo dalla nota, si calcola una volta per nome (prima: due
@@ -6189,6 +6282,11 @@ function summaryHtml(S){
     <div><span>Spese fisse / variabili</span><b class="num">${euro(S.fixed)} / ${euro(S.variable)}</b></div>
     <div><span>Media al giorno</span><b class="num">${euro(S.avgDay)}</b><small class="muted">${Math.abs(S.avgDay-S.avgDayVar)>=.005?`senza spese fisse ${euro(S.avgDayVar)} · `:''}${S.n} movimenti</small></div>
   </div>
+  ${S.ann?`<h4 class="sumSec">Spese annuali</h4>
+    <div class="sumRow sumAnn"><span>Quota da tenere da parte</span><b class="num">${euro(S.ann.q)}</b></div>
+    ${S.ann.cover?`<div class="sumRow sumAnn"><span>Pagamento coperto dall’accantonato</span><b class="num">${euro(S.ann.cover)}</b></div>`:''}
+    ${S.ann.after!=null?`<div class="sumRow sumAnn"><span>Rimasto dopo l’accantonamento</span><b class="num ${S.ann.after<0?'neg':'pos'}">${S.ann.after<0?'\u2212':''}${euro(Math.abs(S.ann.after))}</b></div>`:''}
+    <p class="sumNote muted">La quota è ancora sul conto: non è tra le spese.${S.ann.cover?' Il pagamento è tra le spese del mese, ma quei soldi li avevi già messi da parte.':''}</p>`:''}
   ${notes.length?`<h4 class="sumSec">In breve</h4>${notes.map(n=>`<p class="sumNote">• ${n}</p>`).join('')}`:''}
   ${S.cats.length?`<h4 class="sumSec">Dove sono andati i soldi</h4>${S.cats.slice(0,8).map(x=>`<div class="sumRow"><span>${esc(x.c)}</span><span class="muted num">${x.p?dPct(x.v,x.p):'nuova'}</span><b class="num">${euro(x.v)}</b><span class="bar"><i style="width:${(x.v/maxC*100).toFixed(1)}%;background:${bucketColor(x.c)}"></i></span></div>`).join('')}`:''}
   ${S.over.length?`<h4 class="sumSec">Budget superati</h4>${S.over.map(x=>`<div class="sumRow"><span>${esc(x.c)}</span><span class="muted num">budget ${euro(x.b)}</span><b class="num neg">+${euro(x.v-x.b)}</b></div>`).join('')}`:Object.keys(state.budgets).length&&S.n?(S.subOver?.length?`<p class="sumNote">Budget rispettati, ma ${S.subOver.length===1?'un sotto-limite superato':S.subOver.length+' sotto-limiti superati'}.</p>`:`<p class="sumNote pos">✓ Tutti i budget rispettati.</p>`):''}
@@ -6198,7 +6296,9 @@ function summaryHtml(S){
 }
 /* Immagine del riepilogo (1080×1350, adatta a WhatsApp e alle storie): disegnata su canvas, sempre in tema chiaro */
 function summaryImage(S){
-  const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+  // 79: l'altezza cresce se le righe in fondo non ci stanno (prima «Budget rispettati» finiva sopra «Creato con Budget Flow»)
+  const nTop=Math.min(5,S.cats.length),tail=(S.budN&&S.n?1:0)+(S.noSpend?1:0)+(S.ann?S.ann.after!=null?2:1:0);
+  const W=1080,H=Math.max(1350,530+(S.prevSpent?70:0)+40+(nTop?nTop*120:90)+40+tail*60+70),c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
   const F=getComputedStyle(document.body).fontFamily||'system-ui,sans-serif',font=(w,px)=>g.font=`${w} ${px}px ${F}`;
   const INK='#1d1b2e',MUT='#6b6880',POS='#12805c',NEG='#c2410c',BG='#f6f5fb';
   const grd=g.createLinearGradient(0,0,W,0);grd.addColorStop(0,'#7c5cff');grd.addColorStop(1,'#4f8cff');
@@ -6208,7 +6308,7 @@ function summaryImage(S){
   g.fillStyle='rgba(255,255,255,.85)';font(600,34);g.fillText('Budget Flow · riepilogo del mese',70,95);
   g.fillStyle='#fff';font(800,76);g.fillText(`${MONTHS[S.M-1]} ${S.Y}${S.isCur?' (finora)':''}`,70,190);
   const tiles=[[S.isCur?'Speso finora':'Speso',euro(S.spent),INK],['Entrate',S.inc?euro(S.inc):'—',S.inc?POS:INK],[S.isCur?'Rimasto':'Risparmiato',S.saved==null?'—':euro(S.saved),S.saved==null?INK:S.saved<0?NEG:POS]];
-  tiles.forEach(([l,v,col],i)=>{const x=70+i*320;rr(x,290,300,170,28,'#fff');g.fillStyle=MUT;font(600,30);g.fillText(l,x+28,345);g.fillStyle=col;font(800,46);g.fillText(fit(v,250),x+28,420)});
+  tiles.forEach(([l,v,col],i)=>{const x=70+i*320;rr(x,290,300,170,28,'#fff');g.fillStyle=MUT;font(600,30);g.fillText(l,x+28,345);g.fillStyle=col;let px=46;font(800,px);while(px>30&&g.measureText(v).width>250)font(800,--px);g.fillText(fit(v,250),x+28,420)});
   let yy=530;g.font='';
   if(S.prevSpent){const d=S.spent-S.prevSpent;font(600,34);g.fillStyle=d<=0?POS:NEG;g.fillText(`${d<=0?'▼':'▲'} ${euro(Math.abs(d))} ${d<=0?'in meno':'in più'} rispetto ${aMon(MONTHS[S.pM-1].toLowerCase())}${S.isCur?` (1–${S.days})`:''}`,70,yy);yy+=70}
   g.fillStyle=INK;font(800,40);g.fillText('Dove sono andati i soldi',70,yy);yy+=40;
@@ -6218,6 +6318,8 @@ function summaryImage(S){
   if(!top.length){font(500,32);g.fillStyle=MUT;g.fillText('Nessuna spesa registrata in questo mese.',70,yy+60);yy+=90}
   yy+=40;font(600,34);
   if(S.budN&&S.n){g.fillStyle=S.over.length?NEG:POS;g.fillText(S.over.length?`Budget rispettati: ${S.budN-S.over.length} su ${S.budN}`:`✓ Tutti ${artI(S.budN)} ${S.budN} budget rispettati`,70,yy);yy+=60}
+  if(S.ann){g.fillStyle=INK;g.fillText(fit(`Spese annuali: ${euro(S.ann.q)} da tenere da parte`,W-140),70,yy);yy+=60;
+    if(S.ann.after!=null){g.fillStyle=S.ann.after<0?NEG:POS;g.fillText(fit(`Rimasto dopo l’accantonamento: ${euro(S.ann.after)}`,W-140),70,yy);yy+=60}}
   if(S.noSpend){g.fillStyle=MUT;g.fillText(`${S.noSpend} ${S.noSpend===1?'giorno':'giorni'} senza spese variabili`,70,yy)}
   g.fillStyle=MUT;font(500,26);g.fillText('Creato con Budget Flow',70,H-60);
   return c;
@@ -6406,7 +6508,7 @@ function dailyAllowance(opt){
   const planned=round2(exps.reduce((a,e)=>e.date>today?a+e.amount:a,0));
   const upcoming=round2(recLeft(r=>src==='entrate'||budCats.has(r.category))
     // spese fisse inserite a mano (es. mutuo) che questo mese non sono ancora arrivate
-    +[...fixedCats()].reduce((a,[c,f])=>(src==='entrate'||budCats.has(c))&&!expMonth(Y,M).some(e=>e.category===c)&&!state.recurring.some(r=>r.category===c&&r.start<=cur&&(!r.end||r.end>=cur))?a+f.amount:a,0));
+    +[...fixedCats()].reduce((a,[c,f])=>(src==='entrate'||budCats.has(c))&&!fixedPaid(c,Y,M)&&!state.recurring.some(r=>r.category===c&&r.start<=cur&&(!r.end||r.end>=cur))?a+f.amount:a,0));
   let goals=0;
   // obiettivi: la quota del mese (o quanto ci hai già versato, se di più); i versamenti negli obiettivi senza scadenza
   // sono soldi già messi da parte. Versare in un obiettivo non fa mai salire la cifra «puoi spendere».
@@ -6419,13 +6521,13 @@ function dailyAllowance(opt){
   }
   goals=round2(goals);
   // 75: spese annuali (solo con le entrate): la quota del mese resta da parte; il pagamento, fino all'accantonato, non pesa sul mese
-  let annual=0,annQ=0,annCover=0;
-  if(src==='entrate')for(const a of annList()){const I=annualInfo(a,today);annQ+=I.quotaNow;annCover+=I.cover}
-  annQ=round2(annQ);annCover=round2(annCover);annual=round2(annQ-annCover);
+  // 79: calcolata sui budget: quota, coperto e accantonato si danno lo stesso (da mostrare), ma non cambiano la cifra (annual = 0)
+  // un pagamento annuale con data più avanti nel mese è già tolto tra le «previste»: l'accantonato lo copre lo stesso (annPlan)
+  const AM=annMonth(Y,M),annQ=AM.q,annCover=AM.cover,annAcc=AM.acc,cov=planned?annMonth(Y,M,'').cover:annCover,annPlan=round2(Math.max(0,cov-annCover)),annual=src==='entrate'?round2(annQ-cov):0;
   const avail=round2(base-spentBefore-planned-upcoming-goals-annual),daysLeft=dim-d+1;
   const perDay=round2(avail/daysLeft),left=round2(perDay-spentToday);
   const tomorrow=daysLeft>1?round2((avail-spentToday)/(daysLeft-1)):null;
-  return{src,base,perDay,left,spentToday,planned,upcoming,goals,annual,annQ,annCover,avail,daysLeft,tomorrow};
+  return{src,base,perDay,left,spentToday,planned,upcoming,goals,annual,annQ,annCover,annPlan,annAcc,avail,daysLeft,tomorrow};
 }
 // ---------- Riquadro principale della Home (design «E», tappa 1) ----------
 /* Mese in corso con «Oggi puoi spendere» acceso in «Personalizza la Home» e i dati per calcolarlo (stipendio/entrate o budget):
@@ -6438,9 +6540,19 @@ function heroMarks(){
     if(rs.length||pl.length)out.push({d,date,items:[...rs.map(r=>({title:r.note||r.category,category:r.category,amount:r.amount,rec:1})),...pl.map(e=>({title:e.note||e.category,category:e.category,amount:e.amount}))]})}
   return{dim,out};
 }
+/* 79: riga «Spese annuali» del riquadro principale: sempre visibile se ce ne sono. Dice se la quota è già tolta dalla cifra grande
+   (solo «Oggi puoi spendere» calcolato con le entrate) oppure no. Mesi passati: la quota di quel mese; mesi futuri: niente. */
+function renderHeroAnn(c,taken){
+  const b=$('heroAnn'),A=c.isFuture||!annList().length?null:annMonth(y,m),show=!!A&&(c.isCurrent||A.q>0||A.cover>0);
+  b.hidden=!show;if(!show){$('heroAnnT').textContent=$('heroAnnS').textContent='';return}
+  $('heroAnnT').innerHTML=`<span>Spese annuali: ${euro(A.q)} ${c.isCurrent?'questo mese':aMon(MONTHS[m-1].toLowerCase())}</span><i> · </i><span>${euro(A.acc)} messi da parte</span>`;
+  const paid=A.cover>0?`Pagamento di ${euro(A.cover)} coperto dall’accantonato. `:'';
+  $('heroAnnS').textContent=paid+(!(A.q>0)?(paid?'':'Per ora non serve mettere da parte altro.'):taken?'Quota già tolta dalla cifra qui sopra.':c.isCurrent?'Quota da mettere da parte: non è tolta dalla cifra qui sopra.':'La quota non è tolta dalla cifra qui sopra.');
+}
 function renderHero(c){
   const a=c.isCurrent?dailyAllowance():null;heroA=a;   // renderToday riusa lo stesso calcolo
   const on=!!a&&!homeOff('todayCard'),hero=$('saldoBig').closest('.hero');
+  try{renderHeroAnn(c,on&&a.src==='entrate')}catch(err){$('heroAnn').hidden=true;logError(err,'riga spese annuali')}
   hero.classList.toggle('heroToday',on);
   $('heroInfo').hidden=$('heroSub').hidden=$('hBar').hidden=!on;$('gaugeCaption').hidden=on;
   // tre caselle: entrate, spese, e (mese in corso) quello che deve ancora arrivare, altrimenti la media al giorno
@@ -6488,7 +6600,12 @@ function renderHero(c){
   $('hBarCap').textContent=`Usati ${euro(used)} di ${euro(a.base)}${a.src==='budget'?' di budget':''} (${Math.round(pct)}%)`;
 }
 on('heroInfo','click',()=>{renderToday(dailyAllowance(),true);
-  choose('Come calcolo «Oggi puoi spendere»',`<p><b>${esc($('tcLabel').textContent)}: ${esc($('tcVal').textContent)}</b></p><p>${esc($('tcInfo').textContent)}</p><p class="muted">Calcolo: entrate del mese (o, senza entrate, il totale dei budget) meno le spese già fatte, quelle già previste, le ricorrenti in arrivo, il risparmio per gli obiettivi e la quota delle spese annuali, diviso i giorni che restano (oggi compreso). La frase sotto la cifra usa la stessa stima della «Proiezione a fine mese».</p>`,[{v:'ok',label:'Ho capito',primary:true},{v:'set',label:'Cambia la Home'}]).then(v=>{if(v==='set')$('homeEditBtn').click()})});
+  choose('Come calcolo «Oggi puoi spendere»',`<p><b>${esc($('tcLabel').textContent)}: ${esc($('tcVal').textContent)}</b></p><p>${esc($('tcInfo').textContent)}</p><p class="muted">Calcolo: entrate del mese (o, senza entrate, il totale dei budget) meno le spese già fatte, quelle già previste, le ricorrenti in arrivo e, solo con le entrate, il risparmio per gli obiettivi e la quota delle spese annuali, diviso i giorni che restano (oggi compreso). La frase sotto la cifra usa la stessa stima della «Proiezione a fine mese».</p>`,[{v:'ok',label:'Ho capito',primary:true},{v:'set',label:'Cambia la Home'}]).then(v=>{if(v==='set')$('homeEditBtn').click()})});
+on('heroAnn','click',()=>{show('budget');
+  if($('annCard').classList.contains('blkOff')){const L=layoutOf('budget');
+    toast('Il riquadro «Spese annuali» è nascosto in Piani',{label:'Mostra',fn:()=>{saveLayout('budget',{order:L.order,off:L.off.filter(k=>k!=='annCard')});goAnn()}});return}
+  goAnn()});
+function goAnn(){goPlan('#annCard');$('annNew').focus({preventScroll:true})}
 on('htIncB','click',()=>{const s=$('salary');s.scrollIntoView({block:'center',behavior:SMOOTH()});s.focus({preventScroll:true});s.select?.()});
 on('htExpB','click',()=>{$('search').value='';$('fCat').value='';movType='';movLimit=MOV_PAGE;show('mov');scrollTo(0,0)});
 on('htUpB','click',()=>{const c=$('upCard');if(c&&!c.hidden&&!c.classList.contains('blkOff'))c.scrollIntoView({block:'start',behavior:SMOOTH()});else{movType='fut';show.keepMt=1;show('mov');scrollTo(0,0)}});
@@ -6508,8 +6625,8 @@ function renderToday(pre,force){
   if(a.planned)parts.push(`spese già previste ${euro(a.planned)}`);
   if(a.upcoming)parts.push(`spese fisse in arrivo ${euro(a.upcoming)}`);
   if(a.goals)parts.push(`risparmio per gli obiettivi ${euro(a.goals)}`);
-  if(a.annQ)parts.push(`quota per le spese annuali ${euro(a.annQ)}`);
-  const annCov=a.annCover?` La spesa annuale pagata questo mese (${euro(a.annCover)}) è coperta da quanto avevi accantonato.`:'';
+  const inc=a.src==='entrate';if(inc&&a.annQ)parts.push(`quota per le spese annuali ${euro(a.annQ)}`);
+  const annCov=!inc?(a.annQ?` La quota per le spese annuali (${euro(a.annQ)} questo mese) non è tolta da questa cifra.`:''):a.annCover?` La spesa annuale pagata questo mese (${euro(a.annCover)}) è coperta da quanto avevi accantonato.`:a.annPlan?` La spesa annuale in programma questo mese (${euro(a.annPlan)}) è coperta da quanto hai accantonato.`:'';
   const kept=(parts.length?` Ho già tenuto da parte: ${parts.join(', ')}.`:'')+annCov;
   const base=a.src==='budget'?' Calcolato sui budget delle categorie.':'';
   if(a.avail<=0){
@@ -10056,12 +10173,17 @@ function renderLoans(){
 function renderYearly(){
   const box=$('annList');if(!box)return;const L=annList();
   if(!L.length){$('annTot').textContent='';const h=`<div class="empty">Bollo, assicurazione, abbonamenti che paghi una volta l'anno: scrivili qui e l'app mette da parte ogni mese la quota giusta, così il mese della scadenza non ti prende alla sprovvista. <button type="button" class="small" id="annFirst">＋ Aggiungi spesa annuale</button></div>`;if(box._h!==h){box._h=h;box.innerHTML=h}return}
+  const td=todayStr(),A=annMonth(+td.slice(0,4),+td.slice(5,7));
   const rows=L.map(a=>{const I=annualInfo(a);return{a,I}}).sort((x,z)=>x.I.dueIdx-z.I.dueIdx||x.a.name.localeCompare(z.a.name,'it'));
-  $('annTot').textContent=euro(round2(rows.reduce((t,{I})=>t+(I.pay&&I.next?I.next.q:I.q),0)))+' al mese';
+  // la quota di questo mese è quella della Home; se da un altro mese cambia (una è già pagata o comincia più avanti) si dice anche quella
+  const all=round2(rows.reduce((t,{I})=>t+(I.pay&&I.next?I.next.q:I.q),0));
+  $('annTot').textContent=(Math.abs(all-A.q)<.005?euro(all)+' al mese':euro(A.q)+' questo mese, poi '+euro(all)+' al mese')+' · '+euro(A.acc)+' messi da parte';
   const h=rows.map(({a,I})=>{
     const pct=I.pay?100:Math.min(100,I.acc/a.amount*100),bud=state.budgets[a.cat]>0||grpOf(a.cat)?.budget>0;
-    const txt=I.pay?`✓ Pagata il ${esc(itDate(I.pay.date))} (${euro(I.pay.amount)}) · prossima a ${esc(annMonthTxt(I.next.due))}, ${euro(I.next.q)} al mese`
-      :`Accantonati ${euro(I.acc)} di ${euro(a.amount)} · ${euro(I.q)} al mese · scade ${I.left===0?'questo mese':I.left===1?'il mese prossimo':'tra '+I.left+' mesi'} (${esc(annMonthTxt(I.due))})`+(I.last?` · ultimo pagamento il ${esc(itDate(I.last.date))} (${euro(I.last.amount)})`:'');
+    // 79: «già messo da parte» scritto da te, e da quando parte la quota
+    const own=I.pay?I.next.s0:a.saved>0&&a.savedFor===I.due?Math.min(a.saved,a.amount):0,fut=!!I.pay&&I.pay.date>td;
+    const txt=I.pay?`${fut?`In programma il ${esc(itDate(I.pay.date))}`:`✓ Pagata il ${esc(itDate(I.pay.date))}`} (${euro(I.pay.amount)})${fut&&I.acc?` · accantonati ${euro(I.acc)}`:''} · prossima a ${esc(annMonthTxt(I.next.due))}: ${euro(I.next.q)} al mese da ${esc(annMonthTxt(idxYm(I.next.start)))}${own?`, con ${euro(own)} già messi da parte da te`:''}`
+      :`Accantonati ${euro(I.acc)} di ${euro(a.amount)}${own?` (${euro(own)} già messi da parte da te)`:''} · ${euro(I.q)} al mese${I.startIdx>I.dueIdx-I.left?' da '+esc(annMonthTxt(idxYm(I.startIdx))):''} · scade ${I.left===0?'questo mese':I.left===1?'il mese prossimo':'tra '+I.left+' mesi'} (${esc(annMonthTxt(I.due))})`+(I.last?` · ultimo pagamento il ${esc(itDate(I.last.date))} (${euro(I.last.amount)})`:'');
     return`<div class="annRow"><div class="annHd"><span><b>📅 ${esc(a.name)}</b> <span class="muted num">${euro(a.amount)} · ${esc(annMonthTxt(I.pay&&I.next?I.next.due:I.due))} · in «${esc(a.cat)}»</span></span>
       <span class="acts"><button class="ghost" data-ann-edit="${esc(a.id)}" aria-label="Modifica ${esc(a.name)}" title="Modifica">✎</button><button class="ghost del" data-ann-del="${esc(a.id)}" aria-label="Elimina ${esc(a.name)}" title="Elimina">🗑</button></span></div>
       <div class="annTr" role="progressbar" aria-label="${esc(a.name)}: accantonato ${Math.round(pct)}%" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><i style="width:${pct.toFixed(1)}%"></i></div>
@@ -10070,7 +10192,8 @@ function renderYearly(){
 }
 async function openAnnual(id,draft){
   const a=id?annList().find(x=>x.id===id):null,cm=todayStr().slice(0,7);
-  let d=draft;if(!d&&a){const I=annualInfo(a);d={...a,due:I.pay&&I.next?I.next.due:I.due}}
+  const I0=a?annualInfo(a):null,due0=I0?(I0.pay&&I0.next?I0.next.due:I0.due):'';
+  let d=draft;if(!d&&a)d={...a,due:due0,saved:a.savedFor===due0?a.saved:0};
   d=d||{name:'',amount:'',due:nextYm(cm),cat:''};
   const minDue=idxYm(ymIdx(cm)-1),maxDue=idxYm(ymIdx(cm)+60);
   const v=await choose(a?'Modifica spesa annuale':'Nuova spesa annuale',`<div class="annForm">
@@ -10078,20 +10201,28 @@ async function openAnnual(id,draft){
     <label class="f">Importo all'anno €<input id="annAmt" inputmode="decimal" class="num" value="${esc(d.amount===''?'':numIn(d.amount))}" placeholder="es. 600" autocomplete="off"></label>
     <label class="f">Prossima scadenza (mese e anno)<input id="annDue" type="month" value="${esc(d.due||'')}" min="${minDue}" max="${maxDue}"></label>
     ${d.lastId?`<p class="muted small">Collego la spesa del ${esc(itDate((state.expenses.find(e=>e.id===d.lastId)||{date:cm+'-01'}).date))} come ultimo pagamento: si rinnova un anno dopo.</p>`:''}
+    <label class="f">Già messo da parte € (facoltativo)<input id="annSaved" inputmode="decimal" class="num" value="${esc(d.saved?(typeof d.saved==='number'?numIn(d.saved):d.saved):'')}" placeholder="0" autocomplete="off"></label>
     <label class="f">Categoria in cui la segni quando la paghi<input id="annCat" list="annCatDl" maxlength="80" value="${esc(d.cat)}" placeholder="vuoto = come il nome" autocomplete="off"></label>
     <datalist id="annCatDl">${state.cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
-    <p class="muted small">Ogni mese metto da parte 1/12 dell'importo (se manca poco alla scadenza, divido su quei mesi) e lo tolgo da «Oggi puoi spendere». Quando segni la spesa in quella categoria, la conto come pagata con l'accantonato.</p></div>`,
+    <p class="muted small">Divido quello che manca sui mesi che restano fino alla scadenza (al massimo 12). La quota del mese si toglie da «Oggi puoi spendere» quando c'è lo stipendio. Quando segni la spesa in quella categoria, la conto come pagata con l'accantonato. Se in quella categoria hai anche altre spese, scrivi il nome nella nota: la riconosco meglio.</p></div>`,
     [{label:'Salva',v:'ok',primary:true},{label:'Annulla',v:''}]);
   if(v!=='ok')return;
   const name=$('annName').value.replace(/\s+/g,' ').trim().slice(0,40),amount=round2(parseNum($('annAmt').value)),due=$('annDue').value,month=+due.slice(5,7);
   let cat=$('annCat').value.replace(/\s+/g,' ').trim()||name;
-  const nd={name,amount:$('annAmt').value,due,cat:$('annCat').value,lastId:d.lastId};
+  const nd={name,amount:$('annAmt').value,due,cat:$('annCat').value,lastId:d.lastId,saved:$('annSaved').value};
   if(!name){toast('Scrivi il nome della spesa');return openAnnual(id,nd)}
   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(due)||due<minDue||due>maxDue){toast(`Scegli il mese e l’anno della prossima scadenza (da ${annMonthTxt(minDue)} in poi)`);return openAnnual(id,nd)}
   if(!(amount>0&&amount<1e9)){toast('Scrivi l’importo all’anno (es. 600)');return openAnnual(id,nd)}
+  const svT=$('annSaved').value.trim(),saved=svT?round2(parseNum(svT)):0;
+  if(!(saved>=0&&saved<=amount)){toast('«Già messo da parte» deve essere tra 0 e l’importo all’anno');return openAnnual(id,nd)}
   const ex=state.cats.find(c=>sameCat(c,cat));cat=ex||addCategory(cat,{reuse:true});if(!cat)return openAnnual(id,nd);
   const L=[...annList()];
-  const rec={name,amount,month,cat,start:due};if(d.lastId)rec.lastId=d.lastId;
+  // già pagata in questo ciclo e scadenza non cambiata: resta il ciclo di prima (il pagamento è ancora coperto dall'accantonato)
+  // 79: anche se pagata in ritardo (il mese dopo la scadenza): prima cambiare solo il nome faceva perdere la copertura
+  const rec={name,amount,month,cat,start:a&&due===due0?a.start:due},saved0=a&&a.savedFor===due0?a.saved||0:0;
+  // «già messo da parte» nuovo o cambiato: vale da adesso, la quota si ricalcola da questo mese (savedAt); se non lo tocchi resta quello del ciclo già pagato
+  if(!a||saved!==saved0||(saved&&due!==due0)){rec.saved=saved;rec.savedFor=due;if(a&&saved!==saved0)rec.savedAt=cm}
+  if(rec.start===undefined)delete rec.start;if(d.lastId)rec.lastId=d.lastId;
   let nid;
   if(a){const i=L.findIndex(x=>x.id===a.id);L[i]={...a,...rec};nid=a.id}
   else{nid=newId();L.push({id:nid,...rec,from:cm})}
@@ -10390,7 +10521,7 @@ function next30(days=30){
   const months=[];for(let k=0;k<=2;k++){const dd=new Date(Y,M-1+k,1);months.push([dd.getFullYear(),dd.getMonth()+1])}
   for(const[c,f]of fixedCats())for(const[py,pm]of months){
     const k=ym(py,pm),dim=new Date(py,pm,0).getDate();
-    if(expMonth(py,pm).some(e=>e.category===c)||state.recurring.some(r=>r.category===c&&r.start<=k&&(!r.end||r.end>=k)))continue;
+    if(fixedPaid(c,py,pm)||state.recurring.some(r=>r.category===c&&r.start<=k&&(!r.end||r.end>=k)))continue;
     let dd=Math.min(f.day,dim);if(k===cur)dd=Math.min(dim,Math.max(d+1,dd));
     const date=`${k}-${pad(dd)}`;if(date>today&&date<=end)items.push({date,amount:f.amount,title:c,category:c,kind:'fixed',out:1});
   }
@@ -10408,9 +10539,10 @@ function next30(days=30){
         ||state.recurring.some(r=>r.start<=mk&&(!r.end||r.end>=mk)&&!state.tomb[`r_${r.id}_${mk}`]&&same(r.amount)&&like(r.category,r.note)))continue;
       items.push({date,amount:tot,title:'Rata '+L.name,category:'',icon:L.icon||'🏠',kind:'loan',out:1})}}
   // 75: spese annuali non ancora pagate che scadono nella finestra (nel mese della scadenza: dal giorno dopo, se il mese è già iniziato)
-  for(const a of annList()){const I=annualInfo(a,today);if(I.pay)continue;
-    const date=I.due+'-01'>today?I.due+'-01':isoDate(new Date(+today.slice(0,4),+today.slice(5,7)-1,+today.slice(8,10)+1));
-    if(date<=end&&date.slice(0,7)===I.due)items.push({date,amount:round2(a.amount),title:a.name,category:a.cat,icon:'📅',kind:'annual',out:1})}
+  // 79: anche l'ultimo giorno del mese (il giorno dopo cade nel mese nuovo); acc = quanto è già da parte
+  for(const a of annList()){const I=annualInfo(a,today);if(I.pay){const x=items.find(x=>x.kind==='planned'&&x.id===I.pay.id);if(x)x.acc=I.acc;continue}
+    const date=I.due+'-01'>today?I.due+'-01':dayOf(1);
+    if(date<=end)items.push({date,amount:round2(a.amount),title:a.name,category:a.cat,icon:'📅',kind:'annual',out:1,acc:I.acc})}
   // stipendio dei mesi che iniziano nella finestra: solo quello già inserito (campo «Stipendio» di quel mese), segnato al 1° del mese
   // come fa l'app. Scelta dell'utente (giudice 68): nessuna stima «come l'ultimo stipendio»; le entrate future registrate contano già sopra.
   for(const[py,pm]of months.slice(1)){const k=ym(py,pm),date=k+'-01';if(date>end)continue;
@@ -10462,7 +10594,7 @@ function renderNext30(){
   const box=$('n30Body');if(!box)return;
   const N=next30();
   $('n30Out').textContent=N.items.length?euro(N.out)+' in uscita':'';
-  const kind={rec:'ricorrente',planned:'già inserita',inc:'entrata già inserita',fixed:'stima: spesa fissa del mese',loan:'rata del prestito',sal:'stipendio inserito',annual:'spesa annuale (accantonata)'};
+  const kind={rec:'ricorrente',planned:'già inserita',inc:'entrata già inserita',fixed:'stima: spesa fissa del mese',loan:'rata del prestito',sal:'stipendio inserito',annual:'spesa annuale'};
   const tiles=`<div class="n30Tiles"><div><span>Entrate previste</span><b class="num pos">${N.inc?'+'+euroInt(N.inc):'—'}</b></div><div><span>Uscite previste</span><b class="num">${N.out?'−'+euroInt(N.out):'—'}</b></div>`
     +(N.start!=null?`<div class="${N.min.v<0?'low':''}"><span>Punto più basso</span><b class="num${N.min.v<0?' neg':''}">${euroInt(N.min.v)}</b><small class="muted">${N.min.date===todayStr()?'oggi':'il '+esc(n30Day(N.min.date))}</small></div>`
       :`<div><span>Differenza</span><b class="num ${N.inc-N.out<0?'neg':'pos'}">${N.inc-N.out<0?'−':'+'}${euroInt(Math.abs(N.inc-N.out))}</b></div>`)+'</div>';
@@ -10471,7 +10603,7 @@ function renderNext30(){
   if(!N.items.length){box.innerHTML=`<div class="empty">Nei prossimi 30 giorni non c’è niente in programma: niente ricorrenti, rate, spese o entrate future, né lo stipendio di un mese che inizia nel periodo. Aggiungi le spese ricorrenti qui sotto o una spesa con una data futura.</div>`;return}
   const L=N.items,full=L.length,shown=n30All||full<=8?L:L.slice(0,7);
   box.innerHTML=tiles+fig+`<div class="n30List">${shown.map(x=>{const dd=new Date(x.date+'T12:00:00');
-    return`<div class="n30Row${x.out?'':' inc'}"${x.id?` data-id="${esc(x.id)}"`:''}><span class="n30D"><b>${dd.getDate()}</b>${esc(MONl(dd.getMonth()).slice(0,3))}</span>${x.icon?`<span class="av" style="--c:var(--accent)" aria-hidden="true">${esc(x.icon)}</span>`:avatar(x.category,catColor(x.category))}<span class="n30N"><span>${esc(x.title)}</span><small class="muted">${esc(kind[x.kind])}${x.category&&x.kind!=='fixed'?' · '+esc(x.category):''}</small></span><b class="num ${x.out?'':'pos'}">${x.out?'':'+'}${euro(x.amount)}</b></div>`}).join('')}</div>`
+    return`<div class="n30Row${x.out?'':' inc'}"${x.id?` data-id="${esc(x.id)}"`:''}><span class="n30D"><b>${dd.getDate()}</b>${esc(MONl(dd.getMonth()).slice(0,3))}</span>${x.icon?`<span class="av" style="--c:var(--accent)" aria-hidden="true">${esc(x.icon)}</span>`:avatar(x.category,catColor(x.category))}<span class="n30N"><span>${esc(x.title)}</span><small class="muted">${esc(kind[x.kind])}${x.category&&x.kind!=='fixed'?' · '+esc(x.category):''}${x.acc!=null?` · già da parte ${euro(Math.min(x.acc,x.amount))}${x.acc<x.amount-.005?`, mancano ${euro(x.amount-x.acc)}`:''}`:''}</small></span><b class="num ${x.out?'':'pos'}">${x.out?'':'+'}${euro(x.amount)}</b></div>`}).join('')}</div>`
     +(full>8?`<button type="button" class="small ghost" id="n30More">${n30All?'Mostra meno':`Mostra tutte (${full})`}</button>`:'');
   if(N.start!=null){const f=$('n30Fig');if(f)f.innerHTML=n30Chart(N)}
 }
