@@ -2630,6 +2630,7 @@ html[data-hero="soft"] .hero h2 .mpBtn:focus-visible{outline-color:var(--accent)
     <div class="sheetBtns">
       <button class="danger push" id="btnDelete">Elimina</button>
       <button id="btnRec" title="Crea una regola che la registra ogni mese">↻ Rendi ricorrente</button>
+      <button id="btnAnn" title="Spesa che paghi una volta l’anno: si rinnova un anno dopo">📅 Spesa annuale</button>
       <button id="btnDup" title="Copia al mese successivo">Duplica al mese dopo</button>
       <button id="btnCancel">Annulla</button>
       <button class="primary" id="btnSave">Salva</button>
@@ -2657,7 +2658,7 @@ html[data-hero="soft"] .hero h2 .mpBtn:focus-visible{outline-color:var(--accent)
 </dialog>
 <div id="selBar" role="region" aria-label="Movimenti selezionati" hidden>
   <div class="selTop"><button type="button" id="selClose" class="ghost small" aria-label="Esci dalla selezione">✕</button><span class="selInfo"><b id="selCount" aria-live="polite"></b><span class="muted num" id="selSum"></span></span><button type="button" id="selAll" class="small ghost"></button></div>
-  <div class="selActs"><button type="button" data-sa="cat">🗂 Categoria</button><button type="button" data-sa="acc">💳 Conto</button><button type="button" data-sa="tag">🏷 Etichetta</button><button type="button" data-sa="date">📅 Data</button><button type="button" data-sa="dup">⧉ Duplica</button><button type="button" data-sa="del" class="selDel">🗑 Elimina</button></div>
+  <div class="selActs"><button type="button" data-sa="cat">🗂 Categoria</button><button type="button" data-sa="acc">💳 Conto</button><button type="button" data-sa="tag">🏷 Etichetta</button><button type="button" data-sa="date">📅 Data</button><button type="button" data-sa="dup">⧉ Duplica</button><button type="button" data-sa="ann">📅 Annuale</button><button type="button" data-sa="del" class="selDel">🗑 Elimina</button></div>
 </div>
 <dialog id="selDlg" aria-labelledby="sdTitle">
   <form class="sheet" method="dialog" id="selForm">
@@ -3084,7 +3085,7 @@ html[data-hero="soft"] .hero h2 .mpBtn:focus-visible{outline-color:var(--accent)
 <input id="eCamPicker" type="file" accept="image/*" capture="environment" hidden>
 <input id="importFile" type="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=2026.12.75"></script>
+<script src="app.js?v=2026.12.76"></script>
 <script>/* se lo script non è arrivato (aggiornamento a metà senza rete) */if(typeof APP_VERSION==="undefined"){var b=document.getElementById("boot");if(b){b.hidden=false;b.innerHTML='<p style="max-width:22em;text-align:center;line-height:1.5">Aggiornamento non completato: collegati a internet e riapri l’app. I tuoi dati sono al sicuro sul telefono.</p><button type="button" style="margin-top:12px">Riprova</button>';b.querySelector("button").addEventListener("click",function(){location.reload()})}addEventListener("online",function(){location.reload()})}</script>
 </body>
 </html>

@@ -113,7 +113,7 @@ const E=`globalThis.E=(id,d,a,c)=>({id,date:d,amount:a,category:c,note:'',u:1});
   const empty=await p.evaluate(()=>$('annList').textContent);
   ok('riquadro vuoto con spiegazione',/una volta l'anno/.test(empty),empty);
   await p.click('#annNew');await p.waitForTimeout(250);
-  await p.fill('#annName','Bollo auto');await p.fill('#annAmt','250');await p.selectOption('#annMon','9');await p.fill('#annCat','');
+  await p.fill('#annName','Bollo auto');await p.fill('#annAmt','250');await p.fill('#annDue','2026-09');await p.fill('#annCat','');
   await p.click('#pickBtns button:has-text("Salva")');await p.waitForTimeout(300);
   const s1=await p.evaluate(()=>({L:state.prefs.annual,cats:state.cats,list:$('annList').textContent.replace(/\s+/g,' '),tot:$('annTot').textContent.replace(/\s+/g,' '),toast:$('toast').textContent}));
   ok('aggiunta: Bollo auto 250 € a settembre, categoria nuova «Bollo auto», da aprile 2026',s1.L.length===1&&s1.L[0].amount===250&&s1.L[0].month===9&&s1.L[0].cat==='Bollo auto'&&s1.L[0].from==='2026-04'&&s1.cats.includes('Bollo auto'),JSON.stringify(s1));
