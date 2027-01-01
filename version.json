@@ -1,9 +1,10 @@
 {
-  "version": "2026.12.85",
+  "version": "2026.12.86",
   "date": "01/01/2027",
   "notes": [
-    "Il riquadro del saldo «Pieno» ora si legge bene con ogni colore, anche oro, verde e turchese",
-    "Se cambi il token su un dispositivo, sull'altro «Sincronizza ora» prende subito quello nuovo",
-    "Aprendo una finestra il cursore non ti sposta più dal campo che hai già toccato"
+    "Sul telefono «Salva», «Annulla» ed «Elimina» restano sempre visibili in basso quando modifichi una spesa",
+    "«Annulla» toglie solo la tua ultima azione: le spese arrivate da un altro dispositivo restano",
+    "Budget con il riporto: Home, avvisi, Salute finanziaria e chiusura del mese dicono la stessa cosa di Piani",
+    "Spese divise: cambiando conto o data a più spese insieme i saldi restano giusti"
   ]
 }

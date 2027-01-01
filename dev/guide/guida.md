@@ -113,6 +113,8 @@ Il **tastierino** resta sempre intero sopra il pulsante {{Aggiungi}}, anche con 
 
 ## Modificare o eliminare
 Tocca un movimento in qualsiasi elenco (Home, Calendario, Movimenti): si apre **Modifica spesa**. Puoi cambiare tutto, aggiungere o sostituire la foto dello scontrino, **eliminare** la spesa oppure premere {{Rendi ricorrente}} per farla ripetere ogni mese.
+Sul telefono {{Elimina}}, {{Annulla}} e {{Salva}} restano sempre visibili in basso; gli altri pulsanti si trovano scorrendo la finestra.
+
 
 ## Entrate
 Lo **stipendio** va nel campo della Home, nel riquadro «Il mese giorno per giorno» (o in Analisi → Anno). Le **altre entrate** (rimborsi, tredicesima, regali…) si aggiungono con **Entrata** nell'aggiunta rapida: vengono sommate allo stipendio in tutti i calcoli. Toccando **Entrata** il pannello si semplifica: spariscono foto e bollette e compaiono le **entrate frequenti** (es. 💼 Stipendio 1.860 €): un tocco compila descrizione e ultimo importo.
@@ -143,6 +145,8 @@ Mutuo, affitto, bollette fisse, abbonamenti: impostale una volta e l'app le regi
 3. Premi {{Aggiungi ricorrente}}.
 
 Nei mesi più corti una spesa del giorno 31 cade l'ultimo giorno del mese. Ogni spesa generata si può modificare o eliminare come le altre. In alternativa usa **Rendi ricorrente** su una spesa esistente.
+
+Se restringi il periodo di una ricorrente, le spese dei mesi tolti spariscono; se poi lo riallarghi, tornano. Quelle che hai eliminato tu a mano no.
 
 ## Spese annuali (bollo, assicurazione…)
 Paghi l'assicurazione tutta insieme, ma ti dura un anno. In **Piani → Spese annuali** la scrivi una volta: la spesa esce per intero nel mese in cui la paghi, poi l'app ti dice quanto **tenere da parte ogni mese** per recuperarla entro la scadenza.
@@ -288,7 +292,7 @@ Per le spese che cambiano molto da un mese all'altro (bollette che arrivano ogni
 
 Esempio: Bollette con 60 € al mese e «Solo avanzo». A gennaio non arriva niente (avanzo 60 €), a febbraio la bolletta da 115 €: il budget di febbraio è 60 + 60 = 120 €, quindi resti in linea, e passano 5 € a marzo.
 - Il riporto vale dal mese in cui lo attivi e **si azzera ogni gennaio**.
-- Il budget del mese con il riporto compare in Piani, nella Home, in «Oggi puoi spendere» e nel riepilogo del mese; sotto il budget vedi «↻ +65 € di riporto dai mesi prima». Il pulsante ↻ è colorato quando il riporto è acceso.
+- Il budget del mese con il riporto compare in Piani, nella Home, in «Oggi puoi spendere», nel riepilogo del mese, negli avvisi, nella chiusura del mese e in Salute finanziaria; sotto il budget vedi «↻ +65 € di riporto dai mesi prima». Il pulsante ↻ è colorato quando il riporto è acceso.
 - Toccando di nuovo ↻ cambi scelta o premi {{Spegni il riporto}}. I sotto-limiti dentro un gruppo non hanno riporto; il file Excel mostra il budget mensile senza riporto.
 
 !(gruppo.jpg) Creare un gruppo

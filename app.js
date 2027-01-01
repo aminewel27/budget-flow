@@ -28,7 +28,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.85';
+const APP_VERSION='2026.12.86';
 /* giudice 74 · pagina e codice di versioni diverse (succede una volta, al passaggio da una versione precedente: il service worker
    VECCHIO cancella il codice vecchio mentre la pagina vecchia lo sta ancora chiedendo, e su GitHub Pages arriva il codice nuovo).
    Una sola ricarica (per versione, ricordata nella scheda) rimette insieme pagina e codice della stessa versione. */
@@ -63,7 +63,7 @@ const ilPct=p=>(/^(8|11)(?!\d)|^8\d(?!\d)|^8\d?,/.test(p)?"l'":/^0/.test(p)?'lo 
 // importi brevi nelle caselle strette del calendario: 1.250 € → «1,3k»
 const kEu=v=>Math.abs(v)>=1000?(v/1000).toFixed(1).replace('.',',').replace(/,0$/,'')+'k':Math.round(v)+'€';
 const SMOOTH=()=>matchMedia('(prefers-reduced-motion:reduce)').matches||document.documentElement.dataset.motion==='off'?'auto':'smooth';   // anche con Animazioni «No» in Impostazioni › Aspetto
-const euroRaw=n=>fmt.format(Number(n)||0);          // per esportazioni: sempre con l'importo vero
+const euroRaw=n=>{const v=Number(n)||0;return fmt.format(Math.abs(v)<.005?0:v)};   // per esportazioni: sempre con l'importo vero (86: mai «-0,00 €», resti di virgola mobile)
 let privOn=false;                                   // modalità privata: importi nascosti sullo schermo
 var BF_LOCKED=false;                                // S1: app bloccata col PIN: niente disegni né finestre finché non si sblocca
 const euro=n=>privOn?'••• €':euroRaw(n);
@@ -86,7 +86,7 @@ const numIn=n=>n?String(n).replace('.',','):'';
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 // articolo davanti a un numero: «gli 8 budget», «gli 11 giorni», «gli 800 €», ma «i 5 budget» (G72)
 const artI=n=>/^(8|11(?![\d.]))/.test(String(n).trim())?'gli':'i';
-const pct1=p=>p.toFixed(1).replace('.',',')+'%';
+const pct1=p=>(Math.abs(p)<.05?0:p).toFixed(1).replace('.',',')+'%';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const newId=()=>crypto.randomUUID?crypto.randomUUID():'id'+Date.now()+Math.random().toString(36).slice(2);
 const readJSON=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
@@ -357,6 +357,11 @@ const stamp=(map,k)=>{const K=map+':'+k;state.stamps[K]=Math.max(now(),(+state.s
 function markBud(id){const o={},lim=Date.now()-400*864e5;for(const[k,v]of Object.entries(state.prefs.budSince||{}))if(v>lim)o[k]=v;o[id]=now();prefSet('budSince',o)}
 const budSince=id=>{const o=state.prefs&&state.prefs.budSince;return o&&Object.prototype.hasOwnProperty.call(o,id)?+o[id]||0:0};
 const tombstone=(id,x)=>{state.tomb[id]=x?nowFor(x):now()};   // R2-3: con la voce eliminata, la lapide è sempre più recente della voce
+
+/* 86: «Annulla» campo per campo: o = com'era prima dell'azione, p = com'era subito dopo. Torna indietro solo ciò che l'azione ha
+   cambiato; quello che un altro dispositivo o un'altra scheda ha toccato nel frattempo resta (prima la voce intera tornava com'era) */
+const undoRec=(e,o,p)=>{let ch=false;for(const k of new Set([...Object.keys(o),...Object.keys(p)]))if(k!=='u'&&k!=='id'&&stable(o[k])!==stable(p[k])&&stable(e[k])===stable(p[k])){ch=true;if(o[k]===undefined)delete e[k];else e[k]=structuredClone(o[k])}
+  if(ch)e.u=nowFor(e);return ch};
 
 // ---------- Persistenza locale ----------
 /* I dati stanno in IndexedDB (molto più capiente e veloce di localStorage, che ha un limite di ~5 MB).
@@ -630,7 +635,7 @@ const incMonth=(Y=y,M=m)=>{ensureIdx();return monthInc.get(ym(Y,M))||[]};
 const sum=arr=>round2(arr.reduce((s,e)=>s+e.amount,0));
 const totalMonth=(Y=y,M=m)=>sum(expMonth(Y,M));
 const catMonth=(c,Y=y,M=m)=>sum(expMonth(Y,M).filter(e=>e.category===c));
-const dayTotal=d=>{ensureIdx();return byDate.get(d)?.total||0};
+const dayTotal=d=>{ensureIdx();return round2(byDate.get(d)?.total||0)};
 const byDateDesc=(a,b)=>b.date.localeCompare(a.date);
 function findItem(id){
   for(const kind of['expenses','incomes']){const e=state[kind].find(x=>x.id===id);if(e)return{e,kind}}
@@ -886,27 +891,29 @@ function renderCats(){
   if(hasGroups())return renderGroupCats();
   const map=Object.create(null);
   expMonth().forEach(e=>map[e.category]=(map[e.category]||0)+e.amount);
+  for(const c in map)map[c]=round2(map[c]);
   for(const c of Object.keys(state.budgets))map[c]??=0;
+  const effOf=c=>effB('c:'+c,state.budgets[c]);   // 86: budget con il riporto, come in Piani e nei budget della Home
   const entries=Object.entries(map);
   if(!entries.length){$('catBreakdown').innerHTML='<div class="empty">Le categorie del mese appariranno qui.</div>';return}
   const tot=Object.values(map).reduce((a,b)=>a+b,0)||1;
-  const budTot=Object.values(state.budgets).reduce((a,b)=>a+b,0);
+  const budTot=Object.keys(state.budgets).reduce((a,c)=>a+effOf(c),0);
   const budSpent=Object.keys(state.budgets).reduce((s,c)=>s+(map[c]||0),0);
   let html=budTot?`<p class="muted num" style="margin:0 0 var(--sp-2)">Categorie con budget: ${euro(budSpent)} di ${euro(budTot)}</p>`:'';
   html+=entries.sort((a,b)=>b[1]-a[1]).map(([c,v])=>{
-    const b=state.budgets[c], col=catColor(c);
+    const b=effOf(c), col=catColor(c);
     let right,bar,barCol=col;
-    if(b){
-      const p=v/b*100;
-      barCol=p>100?'var(--neg)':p>=80?'var(--warn)':col;
-      right=`<span class="muted num ${p>100?'neg':''}">${pct1(p)} di ${euro(b)}</span>`;
+    if(state.budgets[c]){
+      const p=budPct({v,b});
+      barCol=v>b?'var(--neg)':p>=80?'var(--warn)':col;
+      right=`<span class="muted num ${v>b?'neg':''}">${pct1(p)} di ${euro(b)}</span>`;
       bar=Math.min(p,100);
     }else{const p=v/tot*100;right=`<span class="muted num">${pct1(p)}</span>`;bar=p}
     return `<div class="catRow">
       ${avatar(c,col,'sm')}
       <span class="name">${esc(c)}</span>
       ${right}
-      <b class="num ${b&&v>b?'neg':''}">${euro(v)}</b>
+      <b class="num ${state.budgets[c]&&v>b?'neg':''}">${euro(v)}</b>
       <span class="catBarWrap"><i style="width:${bar.toFixed(1)}%;background:${barCol}"></i></span>
     </div>`;
   }).join('');
@@ -979,8 +986,8 @@ function renderAnnual(){
   let html=`<tr><th>Mese</th><th>Spese</th><th>Stipendio</th><th>Altre entrate</th><th>Rimasto</th>${an?'<th title="Quota del mese per le spese annuali: è ancora sul conto, dentro «Rimasto»">Accantonato</th>':''}<th>% risparmio</th><th>Cedolino PDF</th></tr>`;
   let ts=0,ti=0,tx=0;
   for(let M=1;M<=12;M++){
-    const key=ym(year,M), sp=totalMonth(year,M), sal=Number(state.salary[key]||0), ex=sum(incMonth(year,M)), inc=sal+ex;
-    const rim=inc-sp, pct=inc?rim/inc*100:null, pdf=state.payslips[key];
+    const key=ym(year,M), sp=totalMonth(year,M), sal=Number(state.salary[key]||0), ex=sum(incMonth(year,M)), inc=round2(sal+ex);
+    const rim=round2(inc-sp), pct=inc?rim/inc*100:null, pdf=state.payslips[key];
     ts+=sp;ti+=sal;tx+=ex;
     const q=an&&key<=curKey?annMonth(year,M).q:0;ta+=q;
     html+=`<tr${key===curKey?' class="cur"':''}><td><a href="#/dash" data-goto="${key}">${MONTHS[M-1]}</a></td>
@@ -994,7 +1001,8 @@ function renderAnnual(){
         ?`<span class="muted">${esc(pdf.name)}</span>${pdf.read?.net?` <small class="psNet">netto letto ${euro(pdf.read.net)}</small>`:''} <button class="small" data-pdf-open="${key}">Apri</button>${aiOn()&&!pdf.read?` <button class="small" data-pdf-read="${key}" title="Leggi netto e mese con l'AI">✨ Leggi</button>`:''} <button class="small danger" data-pdf-remove="${key}" aria-label="Rimuovi cedolino ${MONTHS[M-1]}">✕</button>`
         :`<button class="small" data-pdf-attach="${key}">Allega ${aiOn()?'PDF o foto':'PDF'}</button>`}</td></tr>`;
   }
-  const inc=ti+tx, tr=inc-ts, tp=inc?tr/inc*100:null;
+  ts=round2(ts);ti=round2(ti);tx=round2(tx);   // 86: entrate uguali alle spese = 0, non «-0,00 €» in rosso
+  const inc=round2(ti+tx), tr=round2(inc-ts), tp=inc?tr/inc*100:null;
   html+=`<tr class="total"><td>Totale ${year}</td><td>${euro(ts)}</td><td>${euro(ti)}</td><td>${euro(tx)}</td>
     <td class="${inc?(tr<0?'neg':'pos'):''}">${inc?euro(tr):'—'}</td>${an?`<td>${ta?euro(round2(ta)):'—'}</td>`:''}<td>${tp!=null?pct1(tp):'—'}</td><td></td></tr>`;
   $('annualTable').innerHTML=html;
@@ -1092,7 +1100,7 @@ function renderMoves(){
   if(!arr.length&&!recs.length){   // D1-4: mese vuoto senza ricerca né filtro: si dice cosa fare e c'è il pulsante per aggiungere
     const bare=!q&&!fc&&!rg&&!global&&!mt;
     $('moves').innerHTML=rgBtn+(bare?`<div class="empty">Nessun movimento in ${esc(MONTHS[m-1].toLowerCase())}&nbsp;${y}.<br><button type="button" class="primary" data-mov-add style="margin-top:var(--sp-2h)">＋ Aggiungi una spesa</button></div>`
-      :mt==='fut'&&!q&&!fc?`<div class="empty">Niente in programma ${rg?'nel periodo':global?'':'in '+esc(MONTHS[m-1].toLowerCase())+'&nbsp;'+y}.</div>`:'<div class="empty">Nessun movimento trovato.</div>');return}
+      :mt==='fut'&&!q&&!fc?`<div class="empty">Niente in programma ${rg?'nel periodo':global?'':'in '+esc(MONTHS[m-1].toLowerCase())+'&nbsp;'+y}.</div>`:`<div class="empty">Nessun movimento trovato${q?` per «${esc(q.slice(0,40))}»`:''}.${q||fc||mt?`<br><span class="muted">${q?'Prova una parola più corta, oppure un importo, es. 12,50.':'Qui vedi solo una parte dei movimenti.'}</span><br><button type="button" data-mov-clr>${q&&!fc&&!mt?'Cancella la ricerca':'Mostra tutti i movimenti'}</button>`:''}</div>`);return}   // 86: dice cosa fare e c'è il pulsante per uscirne
   const tagHead=q.startsWith('#')&&q.length>1?tagSummaryHtml(q,exp):'';
   const sub=new Map(),subI=new Map(),yNow=todayStr().slice(0,4);for(const{e,inc:i}of arr){const M=i?subI:sub;M.set(e.date,(M.get(e.date)||0)+e.amount)}
   let dMax=0;for(const v of sub.values())if(v>dMax)dMax=v;
@@ -1328,6 +1336,15 @@ function catPrefsMove(old,name,dest=name){
     for(const[k,v]of Object.entries(P.closed)){if(v&&v.b&&ownKey(v.b,ko)){const b={...v.b};if(kn&&!ownKey(b,kn))b[kn]=b[ko];delete b[ko];c2[k]={...v,b};ch=true}else c2[k]=v}
     if(ch)prefSet('closed',c2)}
 }
+// 86: anche le scelte di questo dispositivo seguono la categoria: budget scelti nella Home, memoria delle importazioni, filtro aperto in Movimenti
+function catLocalMove(old,dest){
+  const ko='c:'+old,kn=dest?'c:'+dest:null;let ch=false;
+  const pin=local.homeOpt?.bud;
+  if(Array.isArray(pin)&&pin.includes(ko)){local.homeOpt={...local.homeOpt,bud:[...new Set(pin.map(k=>k===ko?kn:k).filter(Boolean))]};ch=true}
+  for(const[k,v]of Object.entries(local.xlsMap||{}))if(v===ko){if(kn)local.xlsMap[k]=kn;else delete local.xlsMap[k];ch=true}
+  if(ch)writeJSON(LOCAL_KEY,local);
+  const f=$('fCat');if(f.value===old&&dest){if(movRange?.fc===old)movRange.fc=dest;if(![...f.options].some(o=>o.value===dest)){f.add(new Option(dest,dest));f._h=''}f.value=dest}
+}
 function renameCategory(old,raw){
   const[name,err]=validCatName(raw,old);
   if(!name)return err;
@@ -1339,7 +1356,7 @@ function renameCategory(old,raw){
   if(state.budgets[old]!=null){state.budgets[name]=state.budgets[old];delete state.budgets[old];stamp('budgets',old);stamp('budgets',name)}
   if(state.catStyle[old]){state.catStyle[name]=state.catStyle[old];delete state.catStyle[old];stamp('catStyle',old);stamp('catStyle',name)}
   if(state.catGroup[old]){state.catGroup[name]=state.catGroup[old];delete state.catGroup[old];stamp('catGroup',old);stamp('catGroup',name)}
-  catPrefsMove(old,name);
+  catPrefsMove(old,name);catLocalMove(old,name);
   state.tomb['cat:'+old]=now();stamp('cats',name);
   save();toast(`"${old}" rinominata in "${name}"`);
   return'';
@@ -1353,7 +1370,7 @@ function deleteCategory(name,moveTo){
   if(state.budgets[name]!=null){delete state.budgets[name];stamp('budgets',name)}
   if(state.catStyle[name]){delete state.catStyle[name];stamp('catStyle',name)}
   if(state.catGroup[name]){delete state.catGroup[name];stamp('catGroup',name)}
-  catPrefsMove(name,null,moveTo||null);
+  catPrefsMove(name,null,moveTo||null);catLocalMove(name,moveTo||null);
   state.cats=state.cats.filter(c=>c!==name);state.tomb['cat:'+name]=now();
   save();toast(`Categoria "${name}" eliminata`+(moveTo?`: spese spostate in "${moveTo}"`:''));
 }
@@ -1406,12 +1423,12 @@ function setMapValue(map,key,raw,el,label){
 }
 // Avviso quando una spesa porta la categoria all'80% o oltre il budget
 function budgetWarning(cat,date,before){
-  const b=state.budgets[cat];if(!b)return'';
+  const b0=state.budgets[cat];if(!b0)return'';
   // dentro un gruppo con budget è un «sotto-limite»: avvisa, ma non si somma al budget del gruppo (vedi activeBudgets)
   const w=isSubLimit(cat)?'sotto-limite':'budget';
-  const[Y,M]=date.split('-').map(Number), after=catMonth(cat,Y,M);
+  const[Y,M]=date.split('-').map(Number), after=catMonth(cat,Y,M),b=isSubLimit(cat)?b0:effB('c:'+cat,b0,Y,M);   // 86: con il riporto, come in Piani (i sotto-limiti non ce l'hanno)
   if(after>b&&before<=b)return ` — ⚠ ${w} "${cat}" superato (${euro(after)} di ${euro(b)})`;
-  if(after>=.8*b&&before<.8*b)return ` — ${Math.round(after/b*100)}% del ${w} "${cat}"`;
+  if(b>0&&after>=.8*b&&before<.8*b)return ` — ${Math.round(after/b*100)}% del ${w} "${cat}"`;
   return'';
 }
 
@@ -1516,7 +1533,7 @@ function saveExpense(){
   if(!(amount>0)&&!refund){invalid($('eAmount'),'Inserisci un importo valido');return}
   if(Math.abs(amount)>MAX_AMT){invalid($('eAmount'),'Importo troppo alto: al massimo 1.000.000 €');return}
   if(!DATE_RE.test(date)){invalid($('eDate'),'Inserisci una data valida');return}
-  const before=JSON.parse(JSON.stringify(e)),debtsBefore=state.debts.filter(d=>d.exp===e.id&&!d.settled).map(d=>({...d}));
+  const before=JSON.parse(JSON.stringify(e)),debts0=state.debts.filter(d=>d.exp===e.id&&!d.settled).map(d=>({...d}));
   // spesa divisa: se cambi la tua parte, cambia in proporzione anche quella dell'altra persona (e il totale)
   if(e.split&&e.amount>0&&Math.abs(amount-e.amount)>.004){const f=amount/e.amount;e.split.total=round2(e.split.total*f);for(const d of state.debts)if(d.exp===e.id&&!d.settled){d.amount=round2(d.amount*f);d.u=nowFor(d)}}
   Object.assign(e,{date,amount,note:$('eNote').value.trim(),u:nowFor(e)});
@@ -1526,8 +1543,8 @@ function saveExpense(){
   if(e.split?.paid==='me')for(const d of state.debts)if(d.exp===e.id&&!d.settled&&((d.acc||'')!==(e.acc||'')||d.date!==e.date)){d.acc=e.acc||'';d.date=e.date;d.u=nowFor(d)}   // C77: «nessun conto» è '' come in normalize (prima ogni salvataggio ritoccava il debito)
   idxValid=false;
   if(kind==='expenses'&&$('eCat').value&&$('eCat').value!==NEW_CAT)e.category=$('eCat').value;   // un campo vuoto non cancella mai la categoria
-  const annCh=kind==='expenses'?annMoved(e,before.date,before.amount):[];
-  closeModal();if(curTab==='dash')tipsLater=true;save();toast(kind==='incomes'?'Entrata aggiornata':'Spesa aggiornata'+(annCh.length?', anche in «Spese annuali»':''),{label:'Annulla',fn:()=>{const x=state[kind].find(v=>v.id===before.id);if(!x)return;for(const k of Object.keys(x))if(!(k in before))delete x[k];Object.assign(x,before,{u:nowFor(x)});annBack(annCh);for(const b of debtsBefore){const d=state.debts.find(v=>v.id===b.id);if(d)Object.assign(d,b,{u:nowFor(d)})}idxValid=false;save();toast('Modifica annullata')}});
+  const annCh=kind==='expenses'?annMoved(e,before.date,before.amount):[],after=structuredClone(e),debtsBefore=debts0.map(b=>[b,{...state.debts.find(d=>d.id===b.id)}]);
+  closeModal();if(curTab==='dash')tipsLater=true;save();toast(kind==='incomes'?'Entrata aggiornata':'Spesa aggiornata'+(annCh.length?', anche in «Spese annuali»':''),{label:'Annulla',fn:()=>{const x=state[kind].find(v=>v.id===before.id);if(!x)return;undoRec(x,before,after);annBack(annCh);for(const[b,a]of debtsBefore){const d=state.debts.find(v=>v.id===b.id);if(d)undoRec(d,b,a)}idxValid=false;save();toast('Modifica annullata')}});
 }
 function duplicateExpense(){
   const{e,kind}=findItem($('eId').value);if(!e)return;
@@ -1571,8 +1588,8 @@ function recFromExpense(e,fromModal){
   if(state.recurring.some(r=>nrm(r.note||r.category)===nrm(e.note||e.category)&&r.amount===e.amount&&(r.end===''||r.end>=todayStr().slice(0,7))))return toast('C\'è già una ricorrente uguale');
   const day=+e.date.slice(8), start=nextYm(e.date.slice(0,7));
   state.recurring.push({id:newId(),day,amount:e.amount,category:e.category,note:e.note,start,end:'',u:now()});
-  if(fromModal)closeModal();runRecurring();save();
-  toast(`Ricorrente creata: ogni mese il giorno ${day}, dal ${itYm(start)}`,{label:'Vedi',fn:()=>show('budget')});
+  if(fromModal)closeModal();const n=runRecurring();save();
+  toast(`Ricorrente creata: ogni mese il giorno ${day}, dal ${itYm(start)}`+(n?` · ${n===1?'registrata 1 spesa':`registrate ${n} spese`} dei mesi passati`:''),{label:'Vedi',fn:()=>show('budget')});
 }
 
 // ---------- Azioni: regole ricorrenti ----------
@@ -1599,14 +1616,20 @@ function saveRec(){
   if(start<'2000-01')return invalid($('rStart'),'Mese di partenza non valido');
   if(!state.cats.includes($('rCat').value))return invalid($('rCat'),'Scegli la categoria');
   const data={day,amount,category:$('rCat').value,note:$('rNote').value.trim(),start,end,u:now()};
-  if(editingRec){const r=state.recurring.find(x=>x.id===editingRec);if(r){Object.assign(r,data,{u:nowFor(r)});
+  const back=new Map();
+  if(editingRec){const r=state.recurring.find(x=>x.id===editingRec);if(r){
+    // 86: i mesi che prima erano fuori dal periodo e ora ci rientrano si registrano di nuovo (le spese tolte restringendo il periodo per sbaglio non tornavano più)
+    // «per:<id>» = tolta restringendo il periodo: un mese eliminato a mano (lapide senza segno, o più recente del segno) non torna mai
+    for(const id of Object.keys(state.tomb))if(id.startsWith(`r_${r.id}_`)&&state.tomb['per:'+id]>=state.tomb[id]){const k=id.slice(-7);if(k>=start&&(!end||k<=end)){back.set(id,state.tomb[id]);delete state.tomb[id]}}
+    Object.assign(r,data,{u:nowFor(r)});
     const pre=`r_${r.id}_`,out=state.expenses.filter(e=>e.id.startsWith(pre)&&(e.id.slice(pre.length)<start||(end&&e.id.slice(pre.length)>end)));
     if(out.length&&confirm(`Ci sono ${out.length} ${out.length===1?'spesa già registrata':'spese già registrate'} da questa regola fuori dal nuovo periodo (${out.map(e=>itYm(e.date.slice(0,7))).join(', ')}).\nLe tolgo?`)){
-      for(const e of out)tombstone(e.id,e);state.expenses=state.expenses.filter(e=>!out.includes(e));idxValid=false}}}
+      for(const e of out){tombstone(e.id,e);state.tomb['per:'+e.id]=state.tomb[e.id]}state.expenses=state.expenses.filter(e=>!out.includes(e));idxValid=false}}}
   else state.recurring.push({id:newId(),...data});
   const wasEdit=!!editingRec;
   resetRecForm();
-  const n=applyRecurring();save();
+  const n=applyRecurring();if(back.size)for(const e of state.expenses){const t=back.get(e.id);if(t>=e.u)e.u=t+1}   // più recente della lapide che torna dal cloud
+  save();
   toast((wasEdit?'Regola aggiornata (vale per i prossimi mesi)':'Spesa ricorrente aggiunta')+(n?` · ${n===1?'registrata 1 spesa':`registrate ${n} spese`}`:''));
 }
 function deleteRec(id){
@@ -3826,8 +3849,15 @@ on('salary','change',ev=>{if(setMapValue('salary',ym(),ev.target.value,ev.target
 let searchT=0;
 on('search','input',()=>{clearTimeout(searchT);searchT=setTimeout(()=>{movLimit=MOV_PAGE;renderMoves()},160)});
 on('fCat','change',()=>{movLimit=MOV_PAGE;renderMoves()});
-on('btnSave','click',saveExpense);
-on('btnDelete','click',()=>{const id=$('eId').value;closeModal();removeItem(id);setTimeout(()=>{const f=document.querySelector(`#${curTab==='mov'?'moves':curTab==='cal'?'calDayList':'dash'} button.item`)||$('navAdd');f?.focus({preventScroll:true})},50)});
+// 86: la lista si ridisegna e il fuoco finiva in cima alla pagina: torna sulla spesa modificata, o su quella che prende il posto di quella eliminata
+const itemBox=()=>curTab==='mov'?'#moves':curTab==='cal'?'#calDayList':'#dash';
+function focusItem(id,i=0){setTimeout(()=>{if(document.querySelector('dialog[open]'))return;const a=document.activeElement;if(a&&a!==document.body&&a.isConnected)return;
+  const L=[...document.querySelectorAll(itemBox()+' button.item')].filter(x=>x.offsetParent);((id&&L.find(x=>x.dataset.id===id))||L[Math.min(i,L.length-1)]||$('navAdd'))?.focus({preventScroll:true})},50)}
+const saveEdit=()=>{const id=$('eId').value;saveExpense();if(!$('modal').open)focusItem(id)};
+on('btnSave','click',saveEdit);
+on('btnDelete','click',()=>{const id=$('eId').value,i=[...document.querySelectorAll(itemBox()+' button.item')].filter(x=>x.offsetParent).findIndex(x=>x.dataset.id===id);closeModal();removeItem(id);focusItem('',Math.max(0,i))});
+// 86: sul telefono «Elimina» sta nella riga fissa in basso, sul computer resta il primo a sinistra: si sposta davvero, così il tasto Tab segue l'ordine che si vede
+{const q=matchMedia('(max-width:640px)'),put=()=>($('modal').querySelector(q.matches?'.eMain':'.sheetBtns')||$('btnCancel').parentElement).prepend($('btnDelete'));q.addEventListener('change',put);put()}
 on('btnDup','click',duplicateExpense);
 on('btnRec','click',makeRecurring);
 on('btnAnn','click',()=>{const e=saveIfEdited();if(!e)return;closeModal();annFromExpenses([e])});
@@ -3836,7 +3866,7 @@ for(const id of['aCat','eCat','rCat'])on(id,'change',()=>handleCatSelect($(id)))
 on('btnPreRestore','click',restorePreReplace);
 async function renderPreRestore(){const b=$('btnPreRestore');if(!b)return;const p=await getPreReplace();b.hidden=!p;if(p)b.textContent='↩ Ripristina i dati del '+new Date(p.at).toLocaleDateString('it-IT')}
 ['aAmount','aNote'].forEach(id=>on(id,'keydown',ev=>{if(ev.key==='Enter')addQuick()}));
-['eAmount','eNote','eDate'].forEach(id=>on(id,'keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();saveExpense()}}));
+['eAmount','eNote','eDate'].forEach(id=>on(id,'keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();saveEdit()}}));
 
 on('chart','click',ev=>{const r=ev.target.closest('.bar');if(r)setSel(r.dataset.date)});
 on('calendar','click',ev=>{const d=ev.target.closest('.d[data-date]');if(d)setSel(d.dataset.date)});
@@ -3849,7 +3879,7 @@ on('calendar','keydown',ev=>{
   const dt=new Date(d.dataset.date+'T12:00:00');dt.setDate(dt.getDate()+step);
   setSel(isoDate(dt));$('calendar').querySelector('.sel')?.focus();
 });
-on('moves','click',ev=>{if(ev.target.closest('[data-more]')){movLimit+=MOV_PAGE;renderMoves()}if(ev.target.closest('[data-mov-all]')){movRange=null;movLimit=MOV_PAGE;renderMoves()}if(ev.target.closest('[data-mov-add]')){const t=todayStr(),d=`${y}-${String(m).padStart(2,'0')}`;openAdd(t.startsWith(d)?t:d+'-01')}});
+on('moves','click',ev=>{if(ev.target.closest('[data-more]')){movLimit+=MOV_PAGE;renderMoves()}if(ev.target.closest('[data-mov-all]')){movRange=null;movLimit=MOV_PAGE;renderMoves()}if(ev.target.closest('[data-mov-clr]')){$('search').value='';$('fCat').value='';movType='';movRange=null;movLimit=MOV_PAGE;renderMoves();focusItem()}if(ev.target.closest('[data-mov-add]')){const t=todayStr(),d=`${y}-${String(m).padStart(2,'0')}`;openAdd(t.startsWith(d)?t:d+'-01')}});
 for(const id of['dayList','moves','hrList'])on(id,'click',ev=>{const it=ev.target.closest('button.item');if(it)openEdit(it.dataset.id)});
 on('hrList','click',ev=>{if(ev.target.closest('[data-hr-add]'))openAdd(todayStr())});   // A1-9: «Ultimi movimenti» vuoto → pannello + su oggi
 on('moves','click',ev=>{if(!ev.target.closest('[data-fut-tog]'))return;local.futOpen=local.futOpen?0:1;writeJSON(LOCAL_KEY,local);renderMoves();$('moves').querySelector('[data-fut-tog]')?.focus()});
@@ -5200,14 +5230,14 @@ function renderGroupCats(){
   const fix=other.length?grpFixPlan():[];
   const fixHtml=fix.length?`<div class="grpFix" role="note"><span>⚠️ <b>${esc(fix.slice(0,3).map(x=>x.c).join(', '))}${fix.length===4?' e un’altra':fix.length>4?` e altre ${fix.length-3}`:''}</b> ${fix.length===1?'non è collegata':'non sono collegate'} a nessun gruppo, per questo ${fix.length===1?'finisce':'finiscono'} in «Altre categorie» e il budget del gruppo resta a zero.</span><span class="row"><button class="small primary" data-grp-fix>Collega</button><button class="small ghost" data-goto-tab="budget">Scegli io</button></span></div>`:'';
   $('catBreakdown').innerHTML=fixHtml+show.sort((a,b)=>b.v-a.v).map(({g,v,subs})=>{
-    const b=g.budget,col=g.id?groupColor(g):'var(--faint)',p=b?v/b*100:v/tot*100,barCol=b?(p>100?'var(--neg)':p>=80?'var(--warn)':col):col;
+    const hb=g.budget>0,b=hb?effB('g:'+g.id,g.budget):0,col=g.id?groupColor(g):'var(--faint)',p=hb?budPct({v,b}):v/tot*100,barCol=hb?(v>b?'var(--neg)':p>=80?'var(--warn)':col):col;
     return`<div class="catRow">
       <span class="av sm" style="--c:${col}" aria-hidden="true">${esc(g.id?groupIcon(g):g.icon)}</span>
       <span class="name">${esc(g.name)}</span>
-      <span class="muted num ${b&&v>b?'neg':''}">${b?`${pct1(p)} di ${euro(b)}`:pct1(p)}</span>
-      <b class="num ${b&&v>b?'neg':''}">${euro(v)}</b>
+      <span class="muted num ${hb&&v>b?'neg':''}">${hb?`${pct1(p)} di ${euro(b)}`:pct1(p)}</span>
+      <b class="num ${hb&&v>b?'neg':''}">${euro(v)}</b>
       <span class="catBarWrap"><i style="width:${Math.min(p,100).toFixed(1)}%;background:${barCol}"></i></span>
-    </div>${subs.length&&!(subs.length===1&&sameCat(subs[0][0],g.name))?`<div class="catLine" style="margin:-4px 0 6px 40px">${subs.slice(0,5).map(([c,a])=>`${esc(c)} ${euro(a)}${b&&state.budgets[c]>0&&a>state.budgets[c]?' <b class="neg">⚠ oltre il sotto-limite</b>':''}`).join(' · ')}</div>`:''}`;
+    </div>${subs.length&&!(subs.length===1&&sameCat(subs[0][0],g.name))?`<div class="catLine" style="margin:-4px 0 6px 40px">${subs.slice(0,5).map(([c,a])=>`${esc(c)} ${euro(a)}${hb&&state.budgets[c]>0&&round2(a)>state.budgets[c]?' <b class="neg">⚠ oltre il sotto-limite</b>':''}`).join(' · ')}</div>`:''}`;
   }).join('');
 }
 // ---------- Gruppi e sottocategorie ----------
@@ -5296,7 +5326,7 @@ function grpFix(){
   const prev=plan.map(x=>[x.c,state.catGroup[x.c]||'']);
   for(const x of plan)setCatGroup(x.c,x.g.id);
   save();
-  toast(plan.length===1?'Categoria collegata':`${plan.length} categorie collegate`,{label:'Annulla',fn:()=>{for(const[c,v]of prev)setCatGroup(c,v);save()}});
+  toast(plan.length===1?'Categoria collegata':`${plan.length} categorie collegate`,{label:'Annulla',fn:()=>{for(const[c,v]of prev)if(state.catGroup[c]===plan.find(x=>x.c===c).g.id)setCatGroup(c,v);save()}});
 }
 const groupColor=g=>g.color||catColor(g.name);
 const groupIcon=g=>g.icon||catIcon(g.name);
@@ -5315,9 +5345,9 @@ function catOptionsHtml(selected,{only}={}){
 const groupSpent=(g,Y=y,M=m)=>{const cs=new Set(groupCats(g.id));return round2(expMonth(Y,M).reduce((a,e)=>cs.has(e.category)?a+e.amount:a,0))};
 function groupWarning(c,date,beforeCat,amount){
   const g=grpOf(c);if(!g||!g.budget)return'';
-  const[Y,M]=date.split('-').map(Number),after=groupSpent(g,Y,M),before=round2(after-amount);
-  if(after>g.budget&&before<=g.budget)return ` — ⚠ budget "${g.name}" superato (${euro(after)} di ${euro(g.budget)})`;
-  if(after>=.8*g.budget&&before<.8*g.budget)return ` — ${Math.round(after/g.budget*100)}% del budget "${g.name}"`;
+  const[Y,M]=date.split('-').map(Number),after=groupSpent(g,Y,M),before=round2(after-amount),b=effB('g:'+g.id,g.budget,Y,M);   // 86: con il riporto, come in Piani
+  if(after>b&&before<=b)return ` — ⚠ budget "${g.name}" superato (${euro(after)} di ${euro(b)})`;
+  if(b>0&&after>=.8*b&&before<.8*b)return ` — ${Math.round(after/b*100)}% del budget "${g.name}"`;
   return'';
 }
 function addGroup(name,{icon='',color='',budget=0,order,id,u}={}){
@@ -5338,7 +5368,7 @@ function mergeCategory(old,name){
   if(state.catStyle[old]){delete state.catStyle[old];stamp('catStyle',old)}
   if(state.catGroup[old]){delete state.catGroup[old];stamp('catGroup',old)}
   if(!state.cats.includes(name)){state.cats.push(name);stamp('cats',name)}
-  catPrefsMove(old,null,name);
+  catPrefsMove(old,null,name);catLocalMove(old,name);
   state.cats=state.cats.filter(c=>c!==old);state.tomb['cat:'+old]=t;
 }
 
@@ -5393,7 +5423,7 @@ function orgProposal(){
   return{plan,moves};
 }
 function applyOrg(){
-  const snap=structuredClone(state),{plan,moves}=orgProposal(),gid={};
+  const loc=structuredClone({h:local.homeOpt,x:local.xlsMap}),snap=structuredClone(state),{plan,moves}=orgProposal(),gid={};
   sortedGroups();let order=1;
   for(const d of plan){const g=addGroup(d.name,{icon:d.icon,color:d.color,order:order++,id:'g_'+d.k,u:state.tomb['g_'+d.k]?0:1});gid[d.k]=g.id}
   const t=now();
@@ -5414,18 +5444,34 @@ function applyOrg(){
   }
   state.cats.sort((a,b)=>a.localeCompare(b,'it'));
   idxValid=false;learnIdx=null;save();
+  orgPost.set(snap,structuredClone({cats:state.cats,tomb:state.tomb,stamps:state.stamps,groups:state.groups,prefs:state.prefs,...Object.fromEntries(ORG_MAPS.map(k=>[k,state[k]])),
+    cat:['expenses','recurring'].map(k=>{const was=new Map(snap[k].map(x=>[x.id,x.category]));return state[k].filter(x=>was.get(x.id)!==x.category).map(x=>[x.id,was.get(x.id),x.category])}),loc,locP:{h:local.homeOpt,x:local.xlsMap}}));
   return snap;
 }
+/* 86: «Annulla» disfa solo ciò che l'organizzazione ha cambiato e che nessuno ha toccato dopo (prima rimetteva TUTTO l'archivio di
+   prima: le spese arrivate nel frattempo da un altro dispositivo venivano eliminate ovunque e quelle eliminate tornavano). */
+const ORG_MAPS=['budgets','catStyle','catGroup'],orgPost=new WeakMap();   // copia di prima → com'era subito dopo
 function undoOrg(snap){
-  const t=now();
-  for(const c of state.cats)if(!snap.cats.includes(c))state.tomb['cat:'+c]=t;
-  for(const g of state.groups)if(!snap.groups.some(x=>x.id===g.id))state.tomb[g.id]=t;
-  const keys=new Set([...Object.keys(state.catGroup),...Object.keys(snap.catGroup)]);
-  const tombs={...state.tomb};replaceAll(snap);Object.assign(state.tomb,tombs);
-  for(const c of keys)stamp('catGroup',c);
-  for(const c of state.cats)delete state.tomb['cat:'+c];
-  for(const c of state.cats)stamp('cats',c);
-  idxValid=false;save();toast('Organizzazione annullata');
+  const P=orgPost.get(snap);if(!P)return;orgPost.delete(snap);
+  const eq=(a,b)=>stable(a)===stable(b),
+    back=(o,p,c,m)=>{const r={};for(const k of new Set([...Object.keys(c),...Object.keys(o)])){const v=eq(c[k],p[k])&&(c[k]!==undefined||state.stamps[m+':'+k]===P.stamps[m+':'+k])?o[k]:c[k];if(v!==undefined)r[k]=structuredClone(v)}return r};   // o prima, p subito dopo, c adesso (assente ma col timbro nuovo = eliminata altrove: resta via)
+  for(const[i,k]of[[0,'expenses'],[1,'recurring']]){const ch=new Map(P.cat[i].map(x=>[x[0],x]));
+    for(const e of state[k]){const x=ch.get(e.id);if(x&&e.category===x[2]){e.category=x[1];e.u=nowFor(e)}}}
+  for(const k of ORG_MAPS){const v=back(snap[k],P[k],state[k],k);for(const key of new Set([...Object.keys(state[k]),...Object.keys(v)]))if(!eq(v[key],state[k][key])){if(v[key]===undefined)delete state[k][key];else state[k][key]=v[key];stamp(k,key)}}
+  for(const k of PREF_PARTS)if(!eq(snap.prefs[k],P.prefs[k])){
+    if(eq(state.prefs[k],P.prefs[k])){prefSet(k,structuredClone(snap.prefs[k]));if(!snap.prefs[k])delete state.prefs[k];continue}
+    const m=x=>Object.fromEntries(prefEnts(k,x.prefs[k])),v=back(m(snap),m(P),m(state),k);
+    prefSet(k,k==='annual'?Object.values(v):k==='needCats'?Object.keys(v).sort():v)}
+  const was=new Map(snap.groups.map(g=>[g.id,g])),post=new Map(P.groups.map(g=>[g.id,g])),used=new Set(Object.values(state.catGroup));
+  for(const g of state.groups.slice()){const o=was.get(g.id),p=post.get(g.id);if(!p)continue;
+    if(o)undoRec(g,o,p);else if(g.u===p.u&&!used.has(g.id)){state.groups=state.groups.filter(x=>x!==g);tombstone(g.id,g)}}
+  // categorie: via quelle create dall'organizzazione e rimaste vuote, di nuovo quelle che aveva tolto (se intanto non le ha eliminate qualcun altro)
+  const inUse=new Set([...state.expenses,...state.recurring].map(e=>e.category).concat(Object.keys(state.budgets))),old=new Set(snap.cats),now1=new Set(P.cats);
+  for(const c of state.cats.slice())if(now1.has(c)&&!old.has(c)&&!inUse.has(c)&&!state.catGroup[c]){state.cats=state.cats.filter(x=>x!==c);state.tomb['cat:'+c]=Math.max(now(),(+state.stamps['cats:'+c]||0)+1)}
+  for(const c of old)if(!state.cats.includes(c)&&(inUse.has(c)||(!now1.has(c)&&state.tomb['cat:'+c]===P.tomb['cat:'+c]))){state.cats.push(c);delete state.tomb['cat:'+c];stamp('cats',c)}
+  state.cats=[...snap.cats.filter(c=>state.cats.includes(c)),...state.cats.filter(c=>!old.has(c)).sort((a,b)=>a.localeCompare(b,'it'))];
+  for(const[k,v,p]of[['homeOpt',P.loc.h,P.locP.h],['xlsMap',P.loc.x,P.locP.x]])if(eq(local[k],p)){if(v)local[k]=v;else delete local[k]}writeJSON(LOCAL_KEY,local);
+  idxValid=false;learnIdx=null;save();toast('Organizzazione annullata');
 }
 function openOrg(){
   const{plan}=orgProposal();
@@ -5519,7 +5565,7 @@ function drawGroupColors(){
   $('grpForm').addEventListener('submit',ev=>{
     const name=$('grpName').value.replace(/\s+/g,' ').trim(),b=$('grpBudget').value.trim()?parseNum($('grpBudget').value):0;
     if(!name){ev.preventDefault();return invalid($('grpName'),'Scrivi un nome')}
-    if(Number.isNaN(b)||b<0){ev.preventDefault();return invalid($('grpBudget'),'Budget non valido')}
+    if(Number.isNaN(b)||b<0){ev.preventDefault();return invalid($('grpBudget'),'Budget non valido: scrivi solo la cifra, es. 300 (vuoto = nessun budget)')}
     const dup=state.groups.find(g=>sameCat(g.name,name)&&g.id!==grpEdit);if(dup){ev.preventDefault();return invalid($('grpName'),`Esiste già "${dup.name}"`)}
     const fresh=$('grpNewSubs').value.split(/[,;\n]/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
     for(const n of fresh){const bad=validCatName(n)[1];if(validCatName(n)[0]==null&&!state.cats.some(c=>sameCat(c,n))){ev.preventDefault();return invalid($('grpNewSubs'),`"${n}": ${bad}`)}}
@@ -5552,7 +5598,7 @@ function drawGroupColors(){
   });
   $('budgetList').addEventListener('change',ev=>{
     const id=ev.target.dataset.gBudget;if(id==null)return;const g=state.groups.find(x=>x.id===id);
-    const v=ev.target.value.trim()?parseNum(ev.target.value):0;if(Number.isNaN(v)||v<0)return invalid(ev.target,'Budget non valido');
+    const v=ev.target.value.trim()?parseNum(ev.target.value):0;if(Number.isNaN(v)||v<0)return invalid(ev.target,'Budget non valido: scrivi solo la cifra, es. 300 (vuoto = nessun budget)');
     const subB=subSet();g.budget=round2(v);g.u=nowFor(g);markBud('g:'+g.id);const subTxt=subChangeTxt(subB);save();toast((g.budget?`Budget di ${g.name}: ${euro(g.budget)} al mese – salvato`:`Budget di ${g.name} tolto`)+subTxt);
   });
   $('styleGroup').addEventListener('change',ev=>{if(styleCat){setCatGroup(styleCat,ev.target.value);save();toast('Spostata in '+(grpOf(styleCat)?.name||'"Altre categorie"'))}});
@@ -5932,8 +5978,8 @@ function buildTips(){
   }
   // a1b) sotto-limiti superati: avviso più debole di quelli dei budget veri (il gruppo può essere ancora a posto)
   if(hasGroups())for(const[c,b]of Object.entries(state.budgets)){
-    if(!(b>0)||!isSubLimit(c))continue;const v=catMonth(c,Y,M);if(v<=b)continue;const g=grpOf(c),gv=groupSpent(g,Y,M);
-    add({id:`sub:${c}:${cur}`,kind:'alert',icon:'⚠️',score:400,text:`<b>${esc(c)}</b> ha superato il sotto-limite: ${euro(v)} su ${euro(b)}. `+(gv>g.budget?`Anche il gruppo <b>${esc(g.name)}</b> è oltre il budget (${euro(gv)} su ${euro(g.budget)}).`:`Il gruppo <b>${esc(g.name)}</b> è ancora a posto (${euro(gv)} su ${euro(g.budget)}).`)});
+    if(!(b>0)||!isSubLimit(c))continue;const v=catMonth(c,Y,M);if(v<=b)continue;const g=grpOf(c),gv=groupSpent(g,Y,M),gb=effB('g:'+g.id,g.budget,Y,M);   // 86: gruppo con il riporto
+    add({id:`sub:${c}:${cur}`,kind:'alert',icon:'⚠️',score:400,text:`<b>${esc(c)}</b> ha superato il sotto-limite: ${euro(v)} su ${euro(b)}. `+(gv>gb?`Anche il gruppo <b>${esc(g.name)}</b> è oltre il budget (${euro(gv)} su ${euro(gb)}).`:`Il gruppo <b>${esc(g.name)}</b> è ancora a posto (${euro(gv)} su ${euro(gb)}).`)});
   }
   // a2) mese "caro" in arrivo secondo la stagione (regali a dicembre, vacanze ad agosto…): nei primi giorni del mese per questo mese, negli ultimi 10 per il prossimo
   try{seasonTip(add,Y,M,d,dim)}catch(err){logError(err,'avviso stagione')}
@@ -6368,7 +6414,7 @@ function closeRows(){
   const rows=[],sumOf=(o,cs)=>round2(cs.reduce((a,c)=>a+(o[c]||0),0));
   for(const g of state.groups)if(g.budget>0){const cs=groupCats(g.id);rows.push({id:'g:'+g.id,name:g.name,grp:true,b:g.budget,v:sumOf(by,cs),p2:sumOf(b1,cs)+sumOf(b2,cs)})}
   for(const[c,b]of activeBudgets())rows.push({id:'c:'+c,name:c,b,v:round2(by[c]||0),p2:round2((b1[c]||0)+(b2[c]||0))});
-  for(const r of rows){const x=fx.get(r.id);r.fix=x||null;r.sugg=x?x.sugg:r.b}
+  for(const r of rows){const x=fx.get(r.id);r.fix=x||null;r.sugg=x?x.sugg:r.b;r.e=effB(r.id,r.b,pY,pM)}   // 86: e = budget del mese finito con il riporto, come nel riepilogo sopra (prima lo stesso mese era «superato» qui e rispettato lì)
   return rows;
 }
 function setBudById(id,x){
@@ -6383,7 +6429,7 @@ function closeHtml(){
   return `<section class="closeBud" id="closeBud"><h4>Budget di ${mon}</h4><p class="muted small">Nei campi ci sono i budget di adesso: se non li tocchi restano uguali.${nFix?` Per ${nFix===1?'una voce':nFix+' voci'} ti propongo una cifra diversa (✎): premi «Usa» se ti va bene.`:''} Poi premi <b>Conferma</b>.</p>`
     +(nFix>1?`<p><button type="button" class="small" id="closeUseAll">✎ Usa tutte le proposte (${nFix})</button></p>`:'')
     +rows.map(r=>{const once=!r.fix&&r.v>3*r.b&&r.p2<r.b;
-      return `<div class="cbRow" data-row="${esc(r.id)}"><div class="cbName"><b>${esc(r.name)}</b>${r.grp?'<span class="muted small cbKind">gruppo</span>':''}<span class="muted small">A ${pmon}: ${euro(r.v)} di ${euro(r.b)}${r.v>r.b?' · <span class="neg">superato</span>':''}</span>`
+      return `<div class="cbRow" data-row="${esc(r.id)}"><div class="cbName"><b>${esc(r.name)}</b>${r.grp?'<span class="muted small cbKind">gruppo</span>':''}<span class="muted small">A ${pmon}: ${euro(r.v)} di ${euro(r.e)}${r.v>r.e?' · <span class="neg">superato</span>':''}</span>`
       +(once?`<span class="small muted">Sembra una spesa che capita di rado (nei 2 mesi prima: ${euro(r.p2)}): se è annuale non serve alzare il budget del mese.</span>`:'')
       +(r.fix?`<span class="small cbWhy">✎ Proposta: ${euro(r.sugg)} invece di ${euro(r.b)}. ${why(r)}</span><button type="button" class="small cbUse" data-close-use="${esc(r.id)}" data-sugg="${numIn(r.sugg)}" data-b="${numIn(r.b)}">Usa ${euro(r.sugg)}</button>`:'')
       +`</div><span class="cbIn"><input class="num" data-close="${esc(r.id)}" data-b0="${r.b}" value="${numIn(r.b)}" inputmode="decimal" enterkeyhint="next" placeholder="${numIn(r.b)}" aria-label="Budget di ${mon} per ${esc(r.name)}${r.grp?' (gruppo)':''}, in euro"><span aria-hidden="true">€</span></span></div>`}).join('')
@@ -6828,7 +6874,7 @@ function renderAsk(a){
     const curT=a.to>td?sum(exp.filter(e=>e.date<=td)):tot;
     const pt=sum(askMatch({...a,from:isoDate(p1),to:pTo}).exp);
     if(pt&&curT){const dd=(curT-pt)/pt*100;const ref=part?'allo stesso periodo '+(isMonth?'del mese prima':isYear?'dell\u2019anno prima':'del periodo precedente'):isMonth?'al mese prima':isYear?'all\u2019anno prima':'al periodo precedente';
-      cmp=`${dd>=0?'+':''}${dd.toFixed(0)}% rispetto ${ref} (${euro(pt)}${part?` contro ${euro(curT)} finora`:''})`}
+      cmp=`${Math.abs(dd)<.5?'Più o meno uguale':(dd>=0?'+':'')+dd.toFixed(0)+'% rispetto'} ${ref} (${euro(pt)}${part?` contro ${euro(curT)} finora`:''})`}
   }
   if(a.kind==='exp'&&a.op!=='top'&&months.size>=2&&months.size<=24){
     const by={};for(const e of exp){const k=e.date.slice(0,7);by[k]=(by[k]||0)+e.amount}
@@ -7348,7 +7394,7 @@ function buildTxs(){
       if(lab){lt=labelTarget(lab);if(lt.skip)continue;({cat,doubt}=catFor(lt,note))}
       else{cat=suggestCat(desc);if(!cat){cat=fallback;doubt='Categoria da controllare'}}
     }
-    const tx={date,amount:refund?-amount:amount,kind,desc,note:note.slice(0,70),id:'bk_'+hashStr(key+'|'+occ[key]),future:date>today,
+    const tx={date,amount:refund?-amount:amount,kind,desc,note:bf?note:note.slice(0,70),id:'bk_'+hashStr(key+'|'+occ[key]),future:date>today,
       sal:kind==='inc'&&SAL_RE.test(desc),cat,doubt,manual:false};
     if(bf){const tg=bfCell(r[5]).replace(/\s+/g,' ').slice(0,30),an=bfCell(r[6]).replace(/\s+/g,' ').toLowerCase();if(tg)tx.tag=tg;
       // conto: solo se ne esiste già uno con lo stesso nome (non se ne creano di nuovi)
@@ -7753,7 +7799,7 @@ function doImport(){
   if(created.length)state.cats.sort((a,b)=>a.localeCompare(b,'it'));
   const have=new Set([...state.expenses,...state.incomes].map(e=>e.id));
   for(const t of chosen){
-    if(t.upd){const e=state.expenses.find(x=>x.id===t.upd);if(e){updPrev.push({...e});e.amount=t.amount;if(t.note)e.note=t.note;e.u=nowFor(e);nu++;continue}}
+    if(t.upd){const e=state.expenses.find(x=>x.id===t.upd);if(e){const o={...e};e.amount=t.amount;if(t.note)e.note=t.note;e.u=nowFor(e);updPrev.push([o,{...e}]);nu++;continue}}
     let id=t.id;while(have.has(id))id=t.id+'_'+Math.random().toString(36).slice(2,6);have.add(id);
     if(t.kind==='exp'){const o={id,date:t.date,amount:t.amount,category:state.cats.includes(t.cat)?t.cat:(state.cats.includes('Altro')?'Altro':state.cats[0]),note:t.note,u:now(),src};if(t.tag)o.tag=t.tag;if(t.acc)o.acc=t.acc;state.expenses.push(o);added.push(id);ne++}
     // due stipendi nello stesso mese (es. tredicesima): il secondo si somma, non cancella il primo
@@ -7774,16 +7820,18 @@ function doImport(){
   if(imp.qs.some(q=>q.id==='ann'))local.xlsAnn=ansOf('ann');
   writeJSON(LOCAL_KEY,local);
   idxValid=false;learnIdx=null;save();$('impDlg').close();
+  const post={s:{...state.salary},b:{...state.budgets},g:Object.fromEntries(state.groups.map(g=>[g.id,g.budget]))};
   const nb=Object.keys(budPrev.b).length+Object.keys(budPrev.g).length;
   const parts=[ne&&`${ne} ${ne===1?'spesa':'spese'}`,nu&&`${nu} ${nu===1?'spesa aggiornata':'spese aggiornate'}`,ni&&`${ni} ${ni===1?'entrata':'entrate'}`,ns&&`${ns} ${ns===1?'stipendio':'stipendi'}`,nb&&`${nb} budget`].filter(Boolean);
   toast('Importati: '+parts.join(', '),{label:'Annulla',fn:()=>{
     const del=new Set(added);for(const id of added){tombstone(id);impUndone.add(id)}
     local.impUndo=[...impUndone].slice(-IMP_UNDO_MAX);writeJSON(LOCAL_KEY,local);
     state.expenses=state.expenses.filter(e=>!del.has(e.id));state.incomes=state.incomes.filter(e=>!del.has(e.id));
-    for(const o of updPrev){const e=state.expenses.find(x=>x.id===o.id);if(e)Object.assign(e,o,{u:nowFor(e)})}
-    for(const[k,v]of Object.entries(salPrev)){if(v)state.salary[k]=v;else delete state.salary[k];stamp('salary',k)}
-    for(const[c,v]of Object.entries(budPrev.b)){if(v==null)delete state.budgets[c];else state.budgets[c]=v;stamp('budgets',c)}
-    for(const[id,v]of Object.entries(budPrev.g)){const g=state.groups.find(x=>x.id===id);if(g){g.budget=v||0;g.u=nowFor(g)}}
+    for(const[o,p]of updPrev){const e=state.expenses.find(x=>x.id===o.id);if(e)undoRec(e,o,p)}
+    // 86: stipendi e budget tornano solo se hanno ancora la cifra del file: un valore cambiato altrove nel frattempo resta
+    for(const[k,v]of Object.entries(salPrev)){if(state.salary[k]!==post.s[k])continue;if(v)state.salary[k]=v;else delete state.salary[k];stamp('salary',k)}
+    for(const[c,v]of Object.entries(budPrev.b)){if(state.budgets[c]!==post.b[c])continue;if(v==null)delete state.budgets[c];else state.budgets[c]=v;stamp('budgets',c)}
+    for(const[id,v]of Object.entries(budPrev.g)){const g=state.groups.find(x=>x.id===id);if(g&&g.budget===post.g[id]){g.budget=v||0;g.u=nowFor(g)}}
     const t=now();
     for(const n of created)if(!state.expenses.some(e=>e.category===n)&&!state.recurring.some(r=>r.category===n)){state.cats=state.cats.filter(c=>c!==n);state.tomb['cat:'+n]=t;if(state.catGroup[n]){delete state.catGroup[n];stamp('catGroup',n)}}
     idxValid=false;learnIdx=null;save();toast('Importazione annullata');
@@ -8357,8 +8405,8 @@ function healthScore(){
         good:'hai una buona riserva',bad:`la riserva copre solo ${mesiTxt(months)}`,
         tip:`Per avere 3 mesi di riserva ti mancano circa <b>${euro(Math.max(0,3*sp-reserve))}</b>: crea un obiettivo «Fondo emergenze» e versa un po' ogni mese.`});
       // 4) budget rispettati nei mesi scorsi
-      const bl=[...activeBudgets().map(([c,b])=>({cs:new Set([c]),b})),...state.groups.filter(g=>g.budget>0).map(g=>({cs:new Set(groupCats(g.id)),b:g.budget}))];
-      let ok=0,tot=0;for(const[py,pm]of prev){const a=expMonth(py,pm);for(const x of bl){tot++;if(a.reduce((s,e)=>x.cs.has(e.category)?s+e.amount:s,0)<=x.b+.005)ok++}}
+      const bl=[...activeBudgets().map(([c,b])=>({id:'c:'+c,cs:new Set([c]),b})),...state.groups.filter(g=>g.budget>0).map(g=>({id:'g:'+g.id,cs:new Set(groupCats(g.id)),b:g.budget}))];   // 86: budget di quel mese, con il riporto, come nel riepilogo
+      let ok=0,tot=0;for(const[py,pm]of prev){const a=expMonth(py,pm);for(const x of bl){tot++;if(a.reduce((s,e)=>x.cs.has(e.category)?s+e.amount:s,0)<=effB(x.id,x.b,py,pm)+.005)ok++}}
       parts.push({k:'bud',name:'Budget rispettati',max:20,pts:tot?20*ok/tot:null,
         txt:tot?`${ok} su ${tot} negli ultimi ${N===1?'mese':N+' mesi'}`:'Non calcolato: imposta un budget per le categorie principali (scheda Piani)',
         good:'rispetti i budget',bad:'superi spesso i budget',
@@ -9451,10 +9499,10 @@ function selApply(ev){
   if(act==='date'&&!DATE_RE.test($('sdDate').value)){invalid($('sdDate'),'Inserisci una data valida');return}
   if(act==='cat'&&!state.cats.includes($('sdCat').value))return;
   $('selDlg').close();if(!it.length)return;
-  const snap=it.map(({e,kind})=>({kind,e,o:JSON.parse(JSON.stringify(e))})),annCh=[];
+  const snap=it.map(({e,kind})=>({kind,e,o:JSON.parse(JSON.stringify(e))})),annCh=[],debtsBefore=[];
   // 82: si cerca per id: se intanto un'altra scheda ha salvato, le voci in memoria sono nuove e «Annulla» non faceva niente
   const restore=()=>{const by={};for(const k of['expenses','incomes'])by[k]=new Map(state[k].map(x=>[x.id,x]));
-    for(const s of snap){const e=by[s.kind].get(s.o.id);if(!e)continue;const u=nowFor(e);for(const k of Object.keys(e))delete e[k];Object.assign(e,s.o,{u})}annBack(annCh);idxValid=false;save()};
+    for(const s of snap){const e=by[s.kind].get(s.o.id);if(e)undoRec(e,s.o,s.p)}for(const[b,a]of debtsBefore){const d=state.debts.find(v=>v.id===b.id);if(d)undoRec(d,b,a)}annBack(annCh);idxValid=false;save()};
   let msg='',undo=restore,n=it.length;
   if(act==='cat'){const c=$('sdCat').value;if(!c||!state.cats.includes(c))return;let k=0;for(const{e,kind}of it)if(kind==='expenses'&&e.category!==c){e.category=c;e.u=nowFor(e);k++}
     msg=k?`Categoria “${c}” per ${k===1?'1 spesa':k+' spese'}`:'Erano già tutte in “'+c+'”'}
@@ -9475,7 +9523,12 @@ function selApply(ev){
     const linked=state.debts.filter(d=>selIds.has(d.exp)&&!d.settled);
     if(linked.length){state.debts=state.debts.filter(d=>!linked.includes(d));linked.forEach(d=>tombstone(d.id,d))}
     msg=n===1?'Movimento eliminato':n+' movimenti eliminati';
-    undo=()=>{for(const[e,kind]of gone){e.u=nowFor(e);state[kind].push(e)}for(const d of linked){d.u=nowFor(d);state.debts.push(d)}idxValid=false;save()}}
+    undo=()=>{const has={};for(const k of['expenses','incomes','debts'])has[k]=new Set(state[k].map(x=>x.id));   // 86: se intanto è già tornata da un altro dispositivo non si raddoppia
+      for(const[e,kind]of gone)if(!has[kind].has(e.id)){e.u=nowFor(e);state[kind].push(e)}for(const d of linked)if(!has.debts.has(d.id)){d.u=nowFor(d);state.debts.push(d)}idxValid=false;save()}}
+  // 86: spesa divisa pagata da te: la parte dell'altra persona segue conto e data, come in Modifica (prima i saldi dei conti restavano sbagliati)
+  if(act==='acc'||act==='date'){const by=new Map();for(const{e}of it)if(e.split?.paid==='me')by.set(e.id,e);
+    if(by.size)for(const d of state.debts){const e=by.get(d.exp);if(!e||d.settled||((d.acc||'')===(e.acc||'')&&d.date===e.date))continue;const b={...d};d.acc=e.acc||'';d.date=e.date;d.u=nowFor(d);debtsBefore.push([b,{...d}])}}
+  if(undo===restore)for(const s of snap)s.p=JSON.parse(JSON.stringify(s.e));   // com'è subito dopo: serve a undoRec
   idxValid=false;stopSel();save();
   toast(msg,{label:'Annulla',fn:undo});
 }
@@ -9665,7 +9718,7 @@ function renderHomeRecent(){
 }
 function budPins(){
   const all=[...activeBudgets().map(([c,b])=>({k:'c:'+c,name:c,b:effB('c:'+c,b),col:catColor(c),v:catMonth(c)})),
-    ...(hasGroups()?sortedGroups().filter(g=>g.budget>0).map(g=>({k:'g:'+g.id,name:(g.icon?g.icon+' ':'')+g.name,b:effB('g:'+g.id,g.budget),col:groupColor(g),v:groupCats(g.id).reduce((t,c)=>t+catMonth(c),0)})):[])];
+    ...(hasGroups()?sortedGroups().filter(g=>g.budget>0).map(g=>({k:'g:'+g.id,name:(g.icon?g.icon+' ':'')+g.name,b:effB('g:'+g.id,g.budget),col:groupColor(g),v:groupSpent(g)})):[])];
   const pin=homeOpt().bud;
   if(Array.isArray(pin)&&pin.length){const L=pin.map(k=>all.find(x=>x.k===k)).filter(Boolean);if(L.length)return{all,list:L}}
   return{all,list:[...all].sort((a,b)=>budPct(b)-budPct(a)).slice(0,3)};
@@ -9840,9 +9893,12 @@ function openAdd(date,noFocus){
   if(renderFreq.dirty)try{renderFreq()}catch{}
   try{renderAddHints()}catch(err){logError(err,'aiuti del pannello +')}
   requestAnimationFrame(()=>requestAnimationFrame(()=>sh.classList.add('open')));
-  $('addPanel').scrollTop=0;
+  $('addPanel').scrollTop=0;showPick();
   if(!noFocus)focusSoon('aAmount',60);
 }
+// 86: il gruppo e la sottocategoria già scelti si vedono subito (prima restavano fuori a destra). Si muovono solo le due file, mai la pagina
+function showPick(){requestAnimationFrame(()=>{for(const id of['catPick','subPick']){const c=$(id),b=c.hidden?null:c.querySelector('[aria-pressed="true"]');if(!b||c.scrollWidth<=c.clientWidth)continue;
+  const r=b.getBoundingClientRect(),q=c.getBoundingClientRect();if(r.left<q.left||r.right>q.right)c.scrollLeft+=(r.left+r.right-q.left-q.right)/2/(+lpref('scale')||1)}})}
 // riapertura chiesta mentre «Indietro» (della chiusura) era ancora in corso: si riapre quando è arrivato
 function reopenAdd(){clearTimeout(openAdd.rt);const r=openAdd.reopen;openAdd.reopen=null;const sh=$('addSheet');delete sh.dataset.closing;
   if(r&&!sh.classList.contains('open')){sh.hidden=true;openAdd(...r)}}

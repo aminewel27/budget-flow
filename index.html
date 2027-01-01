@@ -385,6 +385,7 @@ a.linkBtn:hover{background:var(--surface-2)}
     --text:#0B1433!important;--muted:#4A5478!important;--faint:#6B7496!important;--pos:#0B6D73!important;--neg:#C8341D!important;--warn:#96600F!important;--shadow:none!important;--shadow-sm:none!important;color-scheme:light}
   body:has(#printArea:empty) :is(nav.tabs,.badges,header.top button,header.top .xlsTop,.fab,.subnav,.foldBtn,#gTip,#toast,.banner,.addSheet,#selBar,#arrBar,#printArea){display:none!important}
   body:has(#printArea:empty) :is(header.top,main){margin:0!important;padding-inline:0!important;max-width:none!important;backdrop-filter:none!important;background:none!important}
+  body:has(#printArea:empty) header.top{position:static!important}   /* 86: con la pagina scorsa il titolo finiva stampato sopra i movimenti */
   body:has(#printArea:empty){-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body:has(#printArea:empty) .card{box-shadow:none!important;border:1px solid var(--border)}
   body:has(#printArea:empty) :is(.grid2>.card,.gch,.chart,.gsRow,.grpBlock,tr){break-inside:avoid}
@@ -1216,7 +1217,7 @@ html{scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 .hero #monthLabel{flex:1 1 8ch;min-width:0;overflow-wrap:anywhere}
 .hero .big{font-size:clamp(var(--fs-7),12cqi,var(--fs-8));line-height:var(--lh-8);letter-spacing:var(--ls-8);overflow-wrap:anywhere}
 .hero #salary{min-width:0;flex:1 1 9ch}
-.bigCal .d[style] .n,.bigCal .d.we[style] .n{color:var(--text)}
+.bigCal .d[style]:not(.today) .n,.bigCal .d.we[style]:not(.today) .n{color:var(--text)}   /* 86: non «oggi»: il numero stava scuro sul tondo blu */
 .bigCal .short{font-size:max(var(--fs-1),11px)}
 @container (max-width:300px){.bigCal .d .sp,.bigCal .d .in{display:none}}
 .bigCal{container-type:inline-size}
@@ -2011,6 +2012,52 @@ html.lockPending :is(dialog,.addSheet,#toast,.gTip,#selBar){opacity:0!important}
 @media(max-width:999px){html.zoomBig .tabs button{font-size:calc(var(--fs-2) / var(--zoom,1))}}
 @media(pointer:coarse){textarea,.impRow select,.movPills select.mtCat{font-size:max(var(--fs-4),calc(16px / var(--zoom,1)))}}
 /* ===== fine 84·C ===== */
+/* ===== 86: uso quotidiano ===== */
+/* «Salva» sempre in vista nelle finestre lunghe sul telefono: prima, modificando una spesa, era sotto il bordo dello schermo e bisognava scorrere ogni volta */
+.eMore,.eMain{display:contents}
+@media(max-width:640px){
+  #modal .sheetBtns{display:contents}
+  #modal .eMore{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)}
+  #modal .eMain{display:flex;gap:var(--sp-2)}#modal .eMain .push{margin-right:0}
+  :is(#modal .eMain,:is(#docDlg,#loanDlg,#grpDlg,#styleDlg,#accDlg,#trfDlg,#debtDlg,#settleDlg,#goalDlg,#gMoveDlg,#impDlg,#orgDlg) .sheetBtns,#pickDlg:has(.annForm) .sheetBtns){
+    position:sticky;bottom:calc(-1 * var(--sp-3) - env(safe-area-inset-bottom));z-index:3;background:var(--surface);
+    margin:var(--sp-2) calc(-1 * var(--sp-3)) calc(-1 * var(--sp-3) - env(safe-area-inset-bottom));padding:var(--sp-2) var(--sp-3) calc(var(--sp-3) + env(safe-area-inset-bottom));border-top:1px solid var(--border)}
+  :is(#modal,#docDlg,#loanDlg,#grpDlg,#styleDlg,#accDlg,#trfDlg,#debtDlg,#settleDlg,#goalDlg,#gMoveDlg,#impDlg,#orgDlg,#pickDlg) .sheet{scroll-padding-bottom:88px}
+}
+/* Piani: la riga di una categoria sul telefono. Prima nome e previsione stavano in una colonna di 60 px e, col testo grande, il campo del budget era largo 16 px */
+@media(max-width:480px){
+  .budRow{grid-template-columns:auto minmax(0,1fr) auto}
+  .budRow .nm{grid-column:2/-1}
+  .budRow>input{grid-column:1/3;grid-row:2;max-width:160px;width:100%}
+  .budRow .acts{grid-column:3;grid-row:2}
+  .budRow .bar{grid-column:1/-1}
+  html.zoomBig :is(.budRow>input,#budgetList .grpHead input){padding-inline:2px;letter-spacing:-.04em}   /* «12345,67» intero, con il campo sempre a 16 px */
+  html.zoomBig .budRow,html.zoomBig .grpHead{column-gap:var(--sp-1)}html.zoomBig .budRow .acts{gap:0}
+  .grpHead .nm b span{white-space:normal;overflow-wrap:anywhere}   /* nome lungo (al massimo 30 lettere) su più righe, non tagliato */
+  html.zoomBig #budgetList .budRow .acts button{min-width:calc(44px / var(--zoom,1));width:calc(44px / var(--zoom,1))}
+}
+/* testo grande sul telefono: niente riquadri che escono, mese coperto dalla freccia o parole spezzate a metà */
+.nsWeek{grid-template-columns:repeat(7,minmax(0,1fr))}.nsWeek i{width:min(32px,100%);height:auto;aspect-ratio:1}
+@media(max-width:640px){
+  html.zoomBig .nsWeek{gap:var(--sp-1)}
+  html.zoomBig .dayStats{grid-template-columns:repeat(auto-fit,minmax(min(100%,5.5rem),1fr))}
+  html.zoomBig .calHead h2{font-size:calc(var(--fs-4) / var(--zoom,1))}
+  html.zoomBig .item{padding-inline:var(--sp-1)}
+  .item .t{-webkit-hyphens:auto;hyphens:auto}
+}
+@media(max-width:400px){html.zoomBig .n30Tiles b{font-size:var(--fs-3);letter-spacing:-.03em}html.zoomBig .n30Tiles>div{padding-inline:var(--sp-1)}html.zoomBig .dqKpi span{-webkit-hyphens:auto;hyphens:auto}
+  .movStats>div{padding-inline:var(--sp-1) 2px}.movStats>div{padding-left:var(--sp-2)}}
+/* tablet (dita, non mouse): le stesse aree di tocco da 44 px del telefono; prima matita, cestino e frecce dei budget erano 32 px */
+@media(pointer:coarse) and (min-width:701px){
+  :is(.card,.sheet,#selBar) button:not(.sw):not(.linkBtn):not(.mpBtn):not(.addPanel *):not(#mStrip *),.seg button:not(.addPanel *){min-height:44px}
+  :is(.card,.sheet) button:is(.ghost,.avBtn,.tog,.iconBtn):not(.addPanel *):not(#mStrip *){min-width:44px}
+}
+#dqDay{white-space:nowrap}
+/* pulsanti ed etichette attaccati al testo sopra */
+.empty>button{margin-top:var(--sp-2h)}
+#calAdd+p{margin-top:var(--sp-2h)}
+:is(#pairDlg,#renewDlg) label.f+label.f{margin-top:var(--sp-2h)}
+label.f>small{font-size:var(--fs-2);font-weight:500}
 </style>
 <style id="userStyle"></style>
 </head>
@@ -2859,11 +2906,15 @@ html.lockPending :is(dialog,.addSheet,#toast,.gTip,#selBar){opacity:0!important}
     <div class="eDocs" id="eDocs"></div>
     <div class="sheetBtns">
       <button class="danger push" id="btnDelete">Elimina</button>
+      <span class="eMore">
       <button id="btnRec" title="Crea una regola che la registra ogni mese">↻ Rendi ricorrente</button>
       <button id="btnAnn" title="Spesa che dura mesi (es. assicurazione): la recuperi a quote fino alla scadenza">📅 Spesa annuale</button>
       <button id="btnDup" title="Copia al mese successivo">Duplica al mese dopo</button>
+      </span>
+      <span class="eMain">
       <button id="btnCancel">Annulla</button>
       <button class="primary" id="btnSave">Salva</button>
+      </span>
     </div>
   </div>
 </dialog>
@@ -3218,7 +3269,7 @@ html.lockPending :is(dialog,.addSheet,#toast,.gTip,#selBar){opacity:0!important}
         <li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Budget%20Flow" target="_blank" rel="noopener">Crea un nuovo token</a> con il solo permesso <b>gist</b> e una scadenza (consigliato 1 anno).</li>
         <li>Incollalo qui sotto e premi <b>Salva</b>: gli altri dispositivi lo ricevono da soli, cifrato, alla prossima sincronizzazione.</li>
       </ol>
-      <input id="tokNew" type="password" placeholder="Nuovo token GitHub (ghp_… o github_pat_…)" autocomplete="off" aria-label="Nuovo token GitHub">
+      <input id="tokNew" type="password" placeholder="ghp_… oppure github_pat_…" autocomplete="off" aria-label="Nuovo token GitHub">
     </div>
     <div id="tokDone" hidden>
       <p class="okLine">✓ Nuovo token salvato.</p>
@@ -3235,7 +3286,7 @@ html.lockPending :is(dialog,.addSheet,#toast,.gTip,#selBar){opacity:0!important}
     <p class="muted">Da usare se pensi che qualcuno conosca la tua passphrase (o abbia visto codice QR e codice di collegamento). I dati vengono ricaricati in un <b>nuovo cloud</b> cifrato con una <b>nuova passphrase</b> e il vecchio cloud viene eliminato. Gli altri dispositivi andranno ricollegati.</p>
     <label class="f">Nuova passphrase (almeno 12 caratteri, meglio 4 parole a caso)<input id="renewPass" type="password" autocomplete="new-password"></label>
     <label class="f">Ripeti la nuova passphrase<input id="renewPass2" type="password" autocomplete="new-password"></label>
-    <label class="f">Nuovo token GitHub (facoltativo)<input id="renewTok" type="password" autocomplete="off" placeholder="lascia vuoto per tenere quello di adesso"></label>
+    <label class="f">Nuovo token GitHub (facoltativo)<input id="renewTok" type="password" autocomplete="off" placeholder="vuoto = resta quello di adesso"></label>
     <p id="renewMsg" class="muted" role="status" aria-live="polite"></p>
     <div class="sheetBtns"><button id="renewCancel">Annulla</button><button class="primary" id="renewGo">Rinnova</button></div>
   </div>
@@ -3315,7 +3366,7 @@ html.lockPending :is(dialog,.addSheet,#toast,.gTip,#selBar){opacity:0!important}
 <input id="eCamPicker" type="file" accept="image/*" capture="environment" hidden>
 <input id="importFile" type="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=2026.12.85"></script>
+<script src="app.js?v=2026.12.86"></script>
 <script>/* se lo script non è arrivato (aggiornamento a metà senza rete) */if(typeof APP_VERSION==="undefined"){var b=document.getElementById("boot");if(b){b.hidden=false;b.innerHTML='<p style="max-width:22em;text-align:center;line-height:1.5">Aggiornamento non completato: collegati a internet e riapri l’app. I tuoi dati sono al sicuro sul telefono.</p><button type="button" style="margin-top:12px">Riprova</button>';b.querySelector("button").addEventListener("click",function(){location.reload()})}addEventListener("online",function(){location.reload()})}</script>
 </body>
 </html>
