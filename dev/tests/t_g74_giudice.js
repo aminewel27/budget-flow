@@ -236,7 +236,7 @@ await A.context().close();await B.context().close();
     const ready=()=>p.waitForFunction(()=>typeof state!=='undefined'&&state&&document.getElementById('boot').hidden,null,{timeout:30000});
     await p.goto(S.url);await ready();await p.evaluate(()=>navigator.serviceWorker.ready);await p.waitForTimeout(500);
     const data=gen();data.docs=[{id:'dg',title:'Contratto inventato',type:'altro',date:'2026-01-01',u:1}];data.goals=[{id:'go1',name:'Vacanza inventata',target:900,u:1}];
-    const before=await p.evaluate(async d=>{state=normalize(d);idxValid=false;save();await flushSave();
+    const before=await p.evaluate(async d=>{state=normalize(d);idxValid=false;runRecurring();save();await flushSave();   // le ricorrenti di oggi si registrano prima di contare (il 1° del mese arrivavano dopo)
       return{n:state.expenses.length,sum:Math.round(state.expenses.reduce((a,e)=>a+e.amount,0)*100),docs:state.docs.length,goals:state.goals.length,v:APP_VERSION}},data);
     S.root=DIR;bump(S,'2099.7.4');   // sul server ora c'è la versione nuova (stessa app di questa copia con un numero di versione nuovo)
     await p.reload();await ready();await p.waitForTimeout(1500);await ready();   // (con pagina e codice diversi l'app si ricarica da sola una volta)

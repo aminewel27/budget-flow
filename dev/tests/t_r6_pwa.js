@@ -190,7 +190,7 @@ const b=await chromium.launch();
   ok(!f.length,'9b) aprendo le finestre nuove (codice, backup protetto, Cambia token, Rinnova, QR, selettore del mese) il fuoco è dentro',f.join(','));
   await p.evaluate(()=>show('dash'));await p.click('#mpHome');await p.waitForTimeout(200);
   const mp=await p.evaluate(()=>({open:$('mpDlg').open,lab:document.activeElement.getAttribute('aria-label')||''}));await p.keyboard.press('Escape');await p.waitForTimeout(100);
-  ok(mp.open&&/2026/.test(mp.lab)&&await p.evaluate(()=>document.activeElement.id==='mpHome'),'9c) selettore del mese: fuoco sul mese mostrato (con nome per esteso), Esc riporta il fuoco sul pulsante del mese',mp.lab.slice(0,60));
+  ok(mp.open&&mp.lab.includes(String(new Date().getFullYear()))&&await p.evaluate(()=>document.activeElement.id==='mpHome'),'9c) selettore del mese: fuoco sul mese mostrato (con nome per esteso), Esc riporta il fuoco sul pulsante del mese',mp.lab.slice(0,60));
   await p.evaluate(()=>{$('fab').focus();openLock('set1')});await p.waitForTimeout(100);
   const lk=await p.evaluate(()=>({inLock:$('lockScr').contains(document.activeElement)}));
   await p.keyboard.press('1');await p.keyboard.press('2');

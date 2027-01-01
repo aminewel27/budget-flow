@@ -70,10 +70,10 @@ const W=t=>new Promise(r=>setTimeout(r,t));
   // ---------- 3. «Oggi puoi spendere» ----------
   const d=await ev(()=>{RST();const o={};state.salary={'2026-12':1500};
     const A={id:'a',name:'Assicurazione',amount:600,month:12,cat:'Assicurazione',from:'2027-01',paid:'2026-12-20',start:'2027-12',len:12};
-    AN(A);X(['h','2026-10-05',10,'Bar'],['e1','2026-12-20',600,'Assicurazione']);let D=dailyAllowance();o.today=[D.spentToday,D.avail,D.left>0,D.annAcc];
+    AN(A);X(['h','2026-10-05',10,'Bar'],['e1','2026-12-20',600,'Assicurazione']);let D=dailyAllowance();o.today=[D.spentToday,D.avail,D.left>0,D.annual];
     AN({...A,paid:'2026-12-28'});X(['h','2026-10-05',10,'Bar'],['e1','2026-12-28',600,'Assicurazione']);D=dailyAllowance();o.future=[D.planned,D.avail];
     // app usata da poco: pagata a novembre e resa annuale → a dicembre non è una spesa fissa del mese
-    X(['e1','2026-11-25',600,'Assicurazione']);AN({...A,month:11,from:'2026-12',start:'2027-11',paid:'2026-11-25',lastId:'e1'});D=dailyAllowance();o.young=[D.upcoming,D.annQ,D.avail];
+    X(['e1','2026-11-25',600,'Assicurazione']);AN({...A,month:11,from:'2026-12',start:'2027-11',paid:'2026-11-25',lastId:'e1'});D=dailyAllowance();o.young=[D.upcoming,D.annual,D.avail];
     AN({...A,month:11,from:'2026-12',start:'2027-11',paid:'2026-11-25'});o.youngNo=dailyAllowance().upcoming;
     // rata fissa di 250 € in «Auto» non ancora arrivata + bollo pagato in «Auto»: la rata resta in arrivo
     X(...['09','10','11'].map(k=>['r'+k,`2026-${k}-22`,250,'Auto','Rata']),['e1','2026-12-05',200,'Auto','Bollo']);AN({id:'b',name:'Bollo',amount:200,month:12,cat:'Auto',from:'2027-01',paid:'2026-12-05',start:'2027-12',len:12},{id:'v',name:'Bollo vecchio',amount:180,month:12,cat:'Auto',from:'2026-01',paid:'2025-12-05',start:'2026-12',len:12});
@@ -81,9 +81,9 @@ const W=t=>new Promise(r=>setTimeout(r,t));
     // proiezione: il pagamento non diventa ritmo di spesa
     const base=[];for(const k of['09','10','11','12'])for(let i=1;i<=15;i+=2)base.push(['s'+k+i,`2026-${k}-${pad(i)}`,20,'Spesa']);
     AN({...A,paid:'2026-12-05'});X(...base);show('dash');render();const r0=heroFc.rate,t0=heroFc.total;X(...base,['e1','2026-12-05',600,'Assicurazione','Allianz']);render();o.fc=[Math.abs(heroFc.rate-r0)<.01,Math.round(heroFc.total-t0)];
-    // solo budget: si mostrano, non si tolgono
+    // 83: anche con i soli budget la quota si toglie
     state.salary={};state.budgets={Spesa:400};X();AN({...A,month:6,from:'2026-12',paid:'2026-11-06',start:'2027-06',len:7});D=dailyAllowance();const s=D.avail;show('dash');render();$('heroInfo').click();const t=$('pickDlg').textContent;$('pickDlg').close();
-    AN();o.bud=[D.src,D.avail===dailyAllowance().avail,D.annual,D.annQ,D.annAcc,/spese annuali \(85,71.*non è tolta/.test(t),/tenuto da parte: [^.]*spese annuali/.test(t)];
+    AN();o.bud=[D.src,round2(dailyAllowance().avail-D.avail),D.annual,/Quota spese annuali85,71/.test(t)];
     return o});
   eq('pagata oggi: non è «spesa di oggi», esce per intero e la quota parte da gennaio',d.today,[0,900,true,0]);
   eq('segnata con data futura: contata una volta sola',d.future,[600,900]);
@@ -92,7 +92,7 @@ const W=t=>new Promise(r=>setTimeout(r,t));
   ok('bollo pagato nella categoria di una rata: la rata resta in arrivo',d.fixed?.[0]===250&&d.fixed[2]===1,d.fixed);
   ok('…e il disponibile conta rata e quota una volta',Math.abs(d.fixed?.[1]-(1500-250-200-15))<.02,d.fixed);
   eq('proiezione: cresce solo dell\'importo pagato, il ritmo non cambia',d.fc,[true,600]);
-  eq('senza stipendio: quota e accantonato dati ma non tolti, e il testo lo dice',d.bud,['budget',true,0,85.71,85.71,true,false]);
+  eq('senza stipendio: la quota è tolta dai budget, e la spiegazione lo dice',d.bud,['budget',85.71,85.71,true]);
 
   // ---------- 4. modifica dopo il pagamento ----------
   const edit=async(A,E,f)=>{await p.evaluate(([A,E])=>{RST();X(...E);AN(A);show('budget');render();openAnnual(A.id)},[A,E]);await W(250);

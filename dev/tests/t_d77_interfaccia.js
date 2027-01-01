@@ -33,7 +33,7 @@ async function open(b,when){
     await p.evaluate(()=>{state.salary['2026-12']=2000;idxValid=false;render()});
     await p.click('#heroInfo');await p.waitForTimeout(250);
     const info=await p.evaluate(()=>{const d=document.querySelector('dialog[open]');const t=d?d.textContent:'';d?.close();return t});
-    ok('spiegazione di «Oggi puoi spendere»: comprende la quota delle spese annuali',/quota delle spese annuali/.test(info),info);
+    ok('spiegazione di «Oggi puoi spendere»: il conto passo per passo porta alla cifra della Home',/Entrate del mese2\.000,00[^]*Restano1\.100,00[^]*Spesi oggi5,00[^]*Oggi puoi spendere1\.095,00/.test(info.replace(/\u00a0/g,' ')),info);
     allErr.push(...errs);await c.close()}
   // ---------- 3. «Da guardare»: niente «arriva una volta l'anno» per una spesa già tra le spese annuali ----------
   {const{c,p,errs}=await open(b,'2026-06-10T10:00:00+02:00');

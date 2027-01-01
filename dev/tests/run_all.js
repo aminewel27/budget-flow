@@ -67,6 +67,7 @@ const T=[
  ['t_l81_dati.js','dati tra dispositivi: ogni spesa annuale ha il suo timbro (anche con uno alla 80), backup, voci non valide, foto ottimizzate o tolte senza perderle',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_m81_interfaccia.js','interfaccia: messaggi sopra la finestra aperta, Indietro dopo un errore, doppio tocco con più spese in fila, importi nascosti',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_n81_giudice.js','giudice 81: la spesa annuale segue solo la sua spesa (e «Annulla»), limite di 60 spiegato, data della spesa in Piani, foto salve con scheda chiusa, seconda scheda e cloud',r=>r.code===0&&/TUTTO OK/.test(r.out)],
+ ['t_u83_budget.js','83: «Oggi puoi spendere» = budget totale − fisse − quota annuale − già speso, ÷ giorni; lo stipendio non lo cambia; spiegazione passo per passo',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_u82_recupero.js','82: spesa annuale = recupero di una spesa già pagata (esempio dell\'utente mese per mese, nessun avviso, rinnovo solo se scelto, voci delle versioni prima)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_q82_conti.js','82: contabilità rifatta da zero e confrontata (spese annuali su sequenze casuali in tutte le schermate ed Excel, ricorrenti, riporto, mutui, conti, debiti, obiettivi, proiezione, 30 giorni)',r=>r.code===0&&/TUTTO OK/.test(r.out)],
  ['t_r82_affidabile.js','2026.12.82: rinnovo spento dalla spesa nuova, testi, ripristino con orologio sbagliato, preferenze a voci unite, «Annulla» con due schede',r=>r.code===0],

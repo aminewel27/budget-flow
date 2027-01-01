@@ -84,12 +84,12 @@ const OLD=process.env.OLD||path.resolve(__dirname,'../../../old/index.html');
   ok('Domanda 3: cifra grande e casella coerenti',num(r.big)===Math.round(r.S[2])&&r.kpi.includes((r.S[3]>0?'+':'−')+Math.abs(r.S[3])+'%'),r.big+' | '+r.kpi);
   ok('Domanda 3: le barre mese per mese sommano la stessa differenza',Math.abs(r.monthsSum-r.S[2])<.01,r.monthsSum+' / '+r.S[2]);
   // ---------- Piani: quota del giorno ----------
-  r=await p.evaluate(()=>{show('budget');const T=e=>e?e.textContent.replace(/\s+/g,' ').trim():'';const a=dailyAllowance({budgetOnly:true}),a0=dailyAllowance();
+  r=await p.evaluate(()=>{show('budget');const T=e=>e?e.textContent.replace(/\s+/g,' ').trim():'';const a=dailyAllowance(),a0=dailyAllowance();
     // a mano: budget 300+100+50+20 = 470; spese del mese nelle categorie a budget (Supermercato 210, Pizzeria 120) = 330, oggi 30 di Pizzeria; luce in arrivo 58
     return{day:T($('bsDay')),a,src0:a0.src,base0:a0.base,hidden:$('bsDay').hidden}});
   {const exp=Math.round((470-300-58-30)/11);   // 470 − spese prima di oggi (210+90) − luce in arrivo (58) − oggi (30) = 82 sugli 11 giorni da domani → 7,45 (giudice 68: come «da domani» della Home e le righe dei budget)
    ok('Piani: «al giorno puoi ancora spendere» = dailyAllowance con i soli budget (cifra «da domani»)',!r.hidden&&r.a.src==='budget'&&r.a.base===470&&num(r.day.split('al giorno')[0])===exp&&Math.round(r.a.tomorrow)===exp&&r.day.includes('82,00 € rimasti per 11 giorni, da domani'),r.day+' · '+JSON.stringify({base:r.a.base,avail:r.a.avail,oggi:r.a.spentToday,gg:r.a.daysLeft}))}
-  ok('Piani: la Home resta calcolata sulle entrate (dailyAllowance senza opzione invariata)',r.src0==='entrate'&&r.base0===2050,r.src0+' '+r.base0);
+  ok('83: anche la Home parte dai budget (470), non dalle entrate (2.050)',r.src0==='budget'&&r.base0===470,r.src0+' '+r.base0);
   // ---------- Piani: obiettivi ----------
   r=await p.evaluate(()=>[...document.querySelectorAll('#goalList .gEta')].map(e=>e.textContent.trim()));
   ok('Obiettivi: Vacanza (900 € mancanti, 100 € al mese) → arrivi ad settembre 2027',r.some(t=>/100,00\s€ al mese\) arrivi a settembre 2027/.test(t)),r.join(' | '));

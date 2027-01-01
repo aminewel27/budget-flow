@@ -32,7 +32,7 @@ Sul telefono il menu è in basso: **Home**, **Movimenti**, il pulsante **＋** a
 3. Per farla installare ad amici e parenti: **Impostazioni → App su telefono e computer → 📲 Condividi l'app**. Compare un **codice QR** da inquadrare, con il link da copiare o mandare. Ognuno ha i suoi dati: le tue spese non vengono condivise.
 4. Al primo avvio una **guida rapida** in 4 schermate ti mostra le cose principali (puoi saltarla e rivederla da **Impostazioni → Versione → 👋 Guida rapida**). Vedi anche alcune **spese di esempio**: tocca {{Inizia da zero}} nel riquadro "Benvenuto!" per partire con l'app vuota. Se aggiungi subito una spesa o un'entrata tua, gli esempi spariscono da soli (con **Annulla** puoi tenerli). Vengono tolte solo le 8 spese di esempio originali: i tuoi dati non vengono mai toccati. Se hai scelto di tenerle, finché restano nei totali la Home lo ricorda con il pulsante {{Toglile}}.
 5. Sul telefono il tasto **Indietro** chiude la finestra aperta (come ✕ o Esc: quello che non hai salvato non viene salvato) e il pannello «Aggiungi»; dalle altre schede ti riporta alla Home.
-6. Scrivi lo **stipendio del mese** nel campo della Home (riquadro «Il mese giorno per giorno», sotto il riquadro blu): da lì l'app calcola saldo, risparmio e quanto puoi spendere ogni giorno.
+6. Scrivi lo **stipendio del mese** nel campo della Home (riquadro «Il mese giorno per giorno», sotto il riquadro blu): serve per il saldo e il risparmio. Per sapere quanto puoi spendere ogni giorno metti i **budget** in Piani (capitolo 4).
 7. Se usi l'app anche su un altro dispositivo, collega la **sincronizzazione** (capitolo 17).
 
 > **Aggiornamenti.** Quando esce una nuova versione compare la scheda **"Nuova versione disponibile"**: tocca {{Aggiorna ora}}. I tuoi dati restano dove sono. L'app si apre subito dalla copia salvata sul telefono, anche con poco segnale: la versione nuova si scarica in sottofondo, quindi se non tocchi «Aggiorna ora» la trovi comunque alla prossima apertura. Puoi controllare anche da **Impostazioni → Versione e aggiornamenti → Controlla aggiornamenti**. Se la connessione cade mentre scarica, l'app non si ricarica e scrive «Aggiornamento non completato»: continui con la versione di prima, intera; riprova più tardi.
@@ -64,20 +64,29 @@ Spegnendo **Oggi puoi spendere** in **✎ Personalizza la Home** il riquadro blu
 
 # 4 Oggi puoi spendere
 !(oggi.jpg) Quota del giorno
-La cifra grande della Home (nel mese corrente) ti dice **quanto puoi spendere oggi** per arrivare a fine mese senza superare le entrate. Si ricalcola ogni giorno: se ieri hai speso poco, oggi hai un po' di più. Il pulsante **i** accanto alla cifra apre la spiegazione con tutti i numeri (quota di oggi, già speso, cosa è stato tenuto da parte).
+La cifra grande della Home (nel mese corrente) ti dice **quanto puoi spendere oggi** per restare nei tuoi budget fino a fine mese. **Non dipende dallo stipendio.** Si ricalcola ogni giorno: se ieri hai speso poco, oggi hai un po' di più.
 
 ## Come viene calcolato
-Prende le **entrate del mese** (stipendio più altre entrate) e toglie:
-- le spese già fatte nei giorni precedenti;
-- le spese già inserite con una data futura (per esempio una bolletta con scadenza);
-- le **spese ricorrenti** che arriveranno nel resto del mese (affitto, abbonamenti…);
-- quanto mettere da parte per gli **obiettivi di risparmio** con una scadenza;
-- la quota del mese delle **spese annuali** (bollo, assicurazione…, capitolo 7), solo se nel mese c'è lo stipendio o un'entrata. Nel mese in cui le paghi, la spesa pesa per intero.
+Parte dal **totale dei budget** del mese (la somma dei budget delle categorie) e toglie:
+- le **spese fisse** che devono ancora arrivare (bollette, abbonamenti, affitto…);
+- la **quota del mese delle spese annuali** (bollo, assicurazione…, capitolo 7);
+- le spese già fatte nei giorni precedenti e quelle già inserite con una data futura.
+
+Quello che resta viene diviso per i giorni che mancano alla fine del mese, oggi compreso.
+
+**Esempio.** Budget 1.000 €, spese fisse 250 €, quota annuale 60 €: restano 690 €. In un mese di 30 giorni sono **23 € al giorno**. Il giorno 11, se hai già speso 200 €, restano 490 € per 20 giorni: **24,50 €**.
+
+Da sapere:
+- Contano solo le categorie **con un budget**. Se il mutuo non ha un budget, i suoi soldi non sono nel totale e la rata non viene tolta.
+- Il pagamento di una **spesa annuale** conta sempre, per intero, nel mese in cui la paghi.
+- Gli **obiettivi di risparmio** non cambiano la cifra: li copri con quello che resta fuori dai budget.
+- Quando arriva una bolletta già prevista la cifra non cambia: era già tolta.
+
+Il pulsante **i** accanto alla cifra mostra **il conto passo per passo**, con il nome di ogni spesa fissa in arrivo. «Di solito il 12» vuol dire che l'app l'ha riconosciuta dai mesi scorsi: l'hai pagata una volta al mese a cifra quasi uguale, quindi la aspetta anche questo mese. Ti dice anche quanto hai speso in categorie senza budget, se budget e quota annuale superano le entrate del mese, e quanto ti avanza al ritmo di adesso.
 
 !(in_arrivo.jpg) Scadenze dei prossimi 7 giorni
-Quello che resta viene diviso per i giorni che mancano alla fine del mese, oggi compreso. La frase sotto la cifra usa la stessa stima della **Proiezione fine mese** (spese fatte, ritmo delle spese variabili, ricorrenti in arrivo): «se resti sotto i … € al giorno, a fine mese ti avanzano circa …», oppure, se al ritmo di adesso andresti sotto, di quanto e qual è il limite al giorno per arrivare in pari.
 - Se superi la quota, il numero diventa rosso e l'app ti dice a **quanto scende la quota da domani**.
-- Se non hai inserito lo stipendio, usa il totale dei **budget delle categorie**; senza nessuno dei due ti invita a inserire lo stipendio.
+- **Se non hai nessun budget**, il conto parte dalle entrate del mese (stipendio più altre entrate) e toglie anche quanto mettere da parte per gli obiettivi con una scadenza. In questo caso la frase sotto la cifra ti dice quanto ti avanza a fine mese. Senza budget né entrate l'app ti invita a inserirli.
 - La cifra di oggi compare solo quando guardi il mese corrente; negli altri mesi il riquadro blu mostra il riepilogo del mese.
 
 # 5 Aggiungere spese ed entrate
@@ -155,7 +164,7 @@ Dove vedi il recupero:
 - **Excel**: foglio «Spese annuali».
 
 Cosa cambia nel resto dell'app:
-- **Oggi puoi spendere** toglie la quota quando nel mese c'è lo stipendio o un'entrata. Se la cifra è calcolata sui budget, la quota è mostrata ma **non** è tolta.
+- **Oggi puoi spendere** toglie sempre la quota del mese, con o senza stipendio.
 - La quota è denaro ancora sul tuo conto: non viene mai contata tra le spese.
 - Alla scadenza l'app non ti chiede di pagare niente e non prevede nessun pagamento.
 - Nei **Movimenti** la spesa da cui parte il conto ha 📅.
@@ -260,7 +269,7 @@ Le spese sono organizzate in **gruppi**, ognuno con le sue **sottocategorie**. P
 
 !(piani_budget.jpg) Piani: i budget del mese
 ## Budget
-In cima a **Piani** c'è **Budget di dicembre** (il mese in corso). Per prima cosa una cifra: **quanto puoi ancora spendere al giorno restando nei budget**, da domani a fine mese. È lo stesso calcolo della quota «da domani» di «Oggi puoi spendere» quando non ci sono entrate: la somma dei budget meno quanto hai già speso in quelle categorie (oggi compreso), le spese già in programma e le ricorrenti in arrivo, divisa per i giorni da domani a fine mese (l'ultimo giorno del mese: quanto resta per oggi). È la stessa regola delle righe dei budget, quindi con un solo budget le due cifre coincidono; un budget già superato abbassa la cifra.
+In cima a **Piani** c'è **Budget di dicembre** (il mese in corso). Per prima cosa una cifra: **quanto puoi ancora spendere al giorno restando nei budget**, da domani a fine mese. È lo stesso calcolo della quota «da domani» di «Oggi puoi spendere»: la somma dei budget meno quanto hai già speso in quelle categorie (oggi compreso), le spese già in programma e le ricorrenti in arrivo e la quota delle spese annuali, divisa per i giorni da domani a fine mese (l'ultimo giorno del mese: quanto resta per oggi). È la stessa regola delle righe dei budget, quindi con un solo budget e senza spese annuali le due cifre coincidono; un budget già superato abbassa la cifra.
 
 Poi, per ogni budget, la stessa barra di Analisi › Domande: speso, tratteggio fino alla previsione di fine mese, tacca nera di dove dovresti essere oggi, e una frase («In linea…», «Rallenta: al massimo…», «A rischio…» se lo superano solo spese con data futura, «Superato di…»). Tocca **Modifica** per andare ai budget.
 
@@ -279,7 +288,7 @@ Per le spese che cambiano molto da un mese all'altro (bollette che arrivano ogni
 
 Esempio: Bollette con 60 € al mese e «Solo avanzo». A gennaio non arriva niente (avanzo 60 €), a febbraio la bolletta da 115 €: il budget di febbraio è 60 + 60 = 120 €, quindi resti in linea, e passano 5 € a marzo.
 - Il riporto vale dal mese in cui lo attivi e **si azzera ogni gennaio**.
-- Il budget del mese con il riporto compare in Piani, nella Home, in «Oggi puoi spendere» calcolato sui budget e nel riepilogo del mese; sotto il budget vedi «↻ +65 € di riporto dai mesi prima». Il pulsante ↻ è colorato quando il riporto è acceso.
+- Il budget del mese con il riporto compare in Piani, nella Home, in «Oggi puoi spendere» e nel riepilogo del mese; sotto il budget vedi «↻ +65 € di riporto dai mesi prima». Il pulsante ↻ è colorato quando il riporto è acceso.
 - Toccando di nuovo ↻ cambi scelta o premi {{Spegni il riporto}}. I sotto-limiti dentro un gruppo non hanno riporto; il file Excel mostra il budget mensile senza riporto.
 
 !(gruppo.jpg) Creare un gruppo
@@ -552,7 +561,7 @@ Puoi mandare a chiunque l'indirizzo `aminewel27.github.io/budget-flow`: **nessun
 | Lo scontrino non viene letto | Al primo uso serve internet per scaricare il motore di lettura. Fotografa lo scontrino dritto, intero e ben illuminato. Puoi sempre inserire i dati a mano: la foto resta allegata. |
 | La bolletta PDF non viene letta bene | Correggi i campi prima di aggiungere. Se il PDF è una scansione serve internet al primo uso. |
 | Il file della banca non viene letto | Scarica la lista movimenti in .xlsx o .csv (non PDF). Un .xls vecchio va salvato come .xlsx. Se le colonne sono sbagliate, correggile in **Colonne del file**. |
-| "Oggi puoi spendere" non compare o mostra "—" | Inserisci lo stipendio del mese o almeno un budget per categoria, e guarda il mese corrente. |
+| "Oggi puoi spendere" non compare o mostra "—" | Metti almeno un budget (Piani) o inserisci lo stipendio del mese, e guarda il mese corrente. |
 | Il file calendario non si apre su Android | Importalo da Google Calendar sul computer: Impostazioni → Importa ed esporta → Importa. |
 | Ho dimenticato il PIN | Nella schermata di blocco: **PIN dimenticato?** I dati di quel dispositivo vengono cancellati; con la sincronizzazione li recuperi ricollegandoti. |
 | Il backup automatico chiede sempre il permesso | Quando Chrome o Edge lo chiede, scegli **Consenti sempre** (o "Consenti a ogni visita"). |
@@ -817,7 +826,7 @@ In **Piani → Mutui e prestiti** premi **＋ Aggiungi** e scrivi:
 - **spese di incasso** per rata (es. 1,50 €), se la banca le addebita;
 - se vuoi, la **rata totale** che ti chiede la banca: l'app ti dice se coincide col calcolo.
 
-Quando salvi, se non hai già una spesa ricorrente per la rata, l'app te la propone: tocca **Crea ricorrente** nel messaggio in basso. La ricorrente ha l'importo della rata, il giorno della rata e finisce con l'ultima rata; va nella categoria «Mutuo» o «Prestiti» (o in una tua che si chiama così). Da quel momento **Oggi puoi spendere** tiene da parte la rata. Se non tocchi nulla non cambia niente.
+Quando salvi, se non hai già una spesa ricorrente per la rata, l'app te la propone: tocca **Crea ricorrente** nel messaggio in basso. La ricorrente ha l'importo della rata, il giorno della rata e finisce con l'ultima rata; va nella categoria «Mutuo» o «Prestiti» (o in una tua che si chiama così). Da quel momento la rata compare tra le spese in arrivo, e **Oggi puoi spendere** la tiene da parte se la sua categoria ha un budget (o se non usi i budget). Se non tocchi nulla non cambia niente.
 
 ## Come si calcola
 Rata = **quota capitale** + **interessi** + **spese di incasso**. La parte capitale + interessi resta uguale ogni mese (ammortamento alla francese).

@@ -24,7 +24,7 @@ const INIT=()=>{
     show('budget');render();o.piani=T($('annTot').textContent);
     show('anno');render();const R=[...document.querySelectorAll('#annualTable tr')].map(r=>[...r.children].map(c=>T(c.textContent).trim())),c=R[0].indexOf('Accantonato');o.anno=R[12][c];o.annoRim=R[12][R[0].indexOf('Rimasto')];
     const S=(await xlBook()).sheets.find(s=>s.name==='Spese annuali'),tot=S.rows.find(r=>r&&r[0]?.v==='Totale'),q=S.rows.find(r=>r&&/^Quota di/.test(r[0]?.v||''));o.xl=[q[2].v,tot[6].v];
-    const D=dailyAllowance();o.day=D&&{src:D.src,q:D.annQ,acc:D.annAcc,annual:D.annual,avail:D.avail};show('dash');return o};
+    const D=dailyAllowance();o.day=D&&{src:D.src,annual:D.annual,avail:D.avail};show('dash');return o};
 };
 (async()=>{
   const b=await chromium.launch(),c=await b.newContext({...devices['Pixel 7'],viewport:{width:412,height:915},timezoneId:'Europe/Rome',locale:'it-IT'}),p=await c.newPage();
@@ -32,14 +32,14 @@ const INIT=()=>{
   await at('2026-12-20');await p.goto('file://'+APP);await p.waitForFunction(()=>typeof state!=='undefined'&&state&&document.getElementById('boot').hidden);
   await p.evaluate(()=>{local.tourDone=1;local.bakHide=1;writeJSON(LOCAL_KEY,local)});await W(850);await p.evaluate(()=>{if($('tourDlg').open)$('tourDlg').close()});await p.evaluate(INIT);
   const has=(t,v)=>t.includes(v.toFixed(2).replace('.',',')+' €');
-  const same=(n,o,q,acc)=>{ok(n+`: quota ${q} € uguale dappertutto`,o.A.q===q&&has(o.home,q)&&has(o.sum,q)&&has(o.piani,q)&&has(o.anno,q)&&o.xl[0]===q&&o.day.q===q,o);
-    ok(n+`: recuperati ${acc} € uguale dappertutto`,o.A.acc===acc&&has(o.home,acc)&&has(o.piani,acc)&&o.xl[1]===acc&&o.day.acc===acc,o)};
+  const same=(n,o,q,acc)=>{ok(n+`: quota ${q} € uguale dappertutto`,o.A.q===q&&has(o.home,q)&&has(o.sum,q)&&has(o.piani,q)&&has(o.anno,q)&&o.xl[0]===q&&o.day.annual===q,o);
+    ok(n+`: recuperati ${acc} € uguale dappertutto`,o.A.acc===acc&&has(o.home,acc)&&has(o.piani,acc)&&o.xl[1]===acc,o)};
 
   // ---------- 1. stesse cifre ----------
   await p.evaluate(()=>seed(true));let o=await p.evaluate(()=>look());
   same('stipendio',o,135,515);   // 20 + 75 + 40 · 20 + 375 + 120
-  ok('stipendio: tolta tutta la quota, nessun pagamento «coperto»',o.day.annual===135&&o.day.src==='entrate'&&!/copert|Pagamento/.test(o.home+o.i+o.sum),o);
-  ok('stipendio: «già tolta» in Home e nella «i», «Rimasto dopo» = 1630−135',/già tolta/.test(o.home)&&/quota per le spese annuali 135,00/.test(o.i)&&!/non è tolta/.test(o.i)&&/Rimasto dopo l’accantonamento ?1\.?495,00/.test(o.sum),o);
+  ok('stipendio: tolta tutta la quota, nessun pagamento «coperto»',o.day.annual===135&&o.day.src==='budget'&&o.day.avail===750-370-135&&!/copert|Pagamento/.test(o.home+o.i+o.sum),o);
+  ok('stipendio: «già tolta» in Home e nella «i», «Rimasto dopo» = 1630−135',/già tolta/.test(o.home)&&/Quota spese annuali135,00/.test(o.i)&&/Rimasto dopo l’accantonamento ?1\.?495,00/.test(o.sum),o);
   ok('tabella Anno: «Rimasto» senza toglierla',/1\.?630,00/.test(o.annoRim),o.annoRim);
   const av=await p.evaluate(()=>{const L=state.prefs.annual;state.prefs.annual=[];const v=dailyAllowance().avail;state.prefs.annual=L;return v});ok('stipendio: disponibile = quello senza spese annuali − 135',Math.abs(av-135-o.day.avail)<.01,[av,o.day]);
   if(SH){const S=async(n,f)=>{await p.evaluate(f);await W(700);await p.evaluate(()=>{for(const i of['banner','backupBanner','toast'])if($(i))$(i).hidden=true});await p.screenshot({path:path.join(SH,n+'.png')})};
@@ -48,11 +48,11 @@ const INIT=()=>{
     await S('riepilogo',()=>{show('dash');openSummary(2026,12);document.querySelector('.sumAnn').scrollIntoView({block:'center'})});await p.evaluate(()=>$('sumDlg').close())}
   await p.evaluate(()=>seed(false));o=await p.evaluate(()=>look());
   same('senza stipendio',o,135,515);
-  ok('senza stipendio: mostrata, non tolta, detto una volta sola',o.day.src==='budget'&&o.day.annual===0&&/non è tolta/.test(o.home)&&(o.i.match(/non è tolta/g)||[]).length===1&&!/tenuto da parte: [^.]*annuali/.test(o.i)&&!/Rimasto dopo/.test(o.sum),o);
+  ok('83: senza stipendio la stessa cifra che con lo stipendio, quota tolta',o.day.src==='budget'&&o.day.avail===750-370-135&&/già tolta/.test(o.home)&&/Quota spese annuali135,00/.test(o.i)&&!/Rimasto dopo/.test(o.sum),o);
   // spesa nuova già inserita con data 28: pesa per intero come spesa in programma, più la quota
   await p.evaluate(()=>{seed(true);state.prefs.annual[2].amount=600;state.expenses.find(e=>e.id==='tg').date='2026-12-28';state.expenses.find(e=>e.id==='tg').amount=600;save()});o=await p.evaluate(()=>look());
   same('spesa in programma il 28',o,295,995);
-  ok('…600 € previsti e 295 € di quota',o.day.annual===295&&o.day.avail===2000-240-600-295&&/spese già previste 600,00/.test(o.i)&&!/Pagamento|copert/.test(o.home+o.i),o);
+  ok('…600 € previsti e 295 € di quota',o.day.annual===295&&o.day.avail===750-240-600-295&&/Spese in programma600,00/.test(o.i)&&!/Pagamento|copert/.test(o.home+o.i),o);
 
   // ---------- 2. «già recuperato» mai prima di quando l'hai inserito ----------
   const acc=await p.evaluate(()=>{state.prefs={annual:[{id:'z',name:'Z',cat:'Auto',amount:600,month:12,from:'2026-10',start:'2026-12',saved:300,savedFor:'2026-12'}]};return[8,9,10,12].map(M=>annMonth(2026,M).acc)});

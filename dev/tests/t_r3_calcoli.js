@@ -71,7 +71,7 @@ async function archivio(b,tz,local){
   const mon=r.exp.filter(e=>e[0].slice(0,7)===TK),monC=mon.reduce((a,e)=>a+C(e[1]),0),toDate=mon.filter(e=>e[0]<=T).reduce((a,e)=>a+C(e[1]),0);
   const incM=r.inc.filter(e=>e[0].slice(0,7)===TK),incC=incM.reduce((a,e)=>a+C(e[1]),0)+C(+r.salary[TK]||0);
   ok(tag+' Home «Spese» = oracolo',norm(r.home.tot)===eur(monC),r.home.tot+' vs '+eur(monC));
-  if(incC)ok(tag+' Home saldo = entrate − spese',norm(r.home.big)===eur(incC-monC),r.home.big+' vs '+eur(incC-monC));
+  if(incC&&!r.da)ok(tag+' Home saldo = entrate − spese',norm(r.home.big)===eur(incC-monC),r.home.big+' vs '+eur(incC-monC));
   ok(tag+' Home media al giorno = speso fino a oggi ÷ giorni trascorsi',norm(r.home.avg)===eur(Math.round(toDate/TD)),r.home.avg+' vs '+eur(Math.round(toDate/TD)));
   ok(tag+' Movimenti: numero e somma del mese',norm(r.mov.sum).includes(`${mon.length+incM.length} ${mon.length+incM.length===1?'movimento':'movimenti'} · spese ${eur(monC)}`)&&norm(r.mov.exp)===eur(monC)&&norm(r.mov.inc)===eur(incC-C(+r.salary[TK]||0)),r.mov.sum);
   ok(tag+' Movimenti media/giorno = Home',norm(r.mov.avg)===norm(r.home.avg),r.mov.avg+' vs '+r.home.avg);
@@ -110,12 +110,12 @@ async function archivio(b,tz,local){
   // «Oggi puoi spendere»: entrate del mese − spese fino a ieri − spese con data futura − ricorrenti ancora da arrivare − obiettivi, ÷ giorni rimasti
   if(r.da){const dim=dimOf(TY,TM),daysLeft=dim-TD+1;
     ok(tag+' Oggi puoi spendere: giorni rimasti (oggi compreso)',r.da.daysLeft===daysLeft,r.da.daysLeft+' vs '+daysLeft);
-    // senza entrate: la somma dei budget (gruppi con budget + categorie con budget fuori da quei gruppi) e solo le loro spese
+    // 83: la somma dei budget, anche con le entrate (gruppi con budget + categorie con budget fuori da quei gruppi) e solo le loro spese
     const gB=r.groups.filter(g=>g.budget>0),inG=new Set(r.cats.filter(c=>gB.some(g=>g.id===r.catGroup[c])));
     const budC=gB.reduce((a,g)=>a+C(g.budget),0)+Object.entries(r.budgets).filter(([c])=>!inG.has(c)).reduce((a,[,v])=>a+C(v),0);
-    const budCats=new Set([...inG,...Object.keys(r.budgets)]),src=incC?'entrate':'budget',mon2=incC?mon:mon.filter(e=>budCats.has(e[2]));
-    var base=incC||budC,toDate2=mon2.filter(e=>e[0]<=T).reduce((a,e)=>a+C(e[1]),0),fut2=mon2.filter(e=>e[0]>T).reduce((a,e)=>a+C(e[1]),0);
-    ok(tag+' Oggi puoi spendere: base = entrate del mese (o somma dei budget)',r.da.src===src&&C(r.da.base)===base,r.da.src+' '+r.da.base+' vs '+base/100);
+    const budCats=new Set([...inG,...Object.keys(r.budgets)]),src=budC?'budget':'entrate',mon2=!budC?mon:mon.filter(e=>budCats.has(e[2]));
+    var base=budC||incC,toDate2=mon2.filter(e=>e[0]<=T).reduce((a,e)=>a+C(e[1]),0),fut2=mon2.filter(e=>e[0]>T).reduce((a,e)=>a+C(e[1]),0);
+    ok(tag+' Oggi puoi spendere: base = somma dei budget (o entrate del mese)',r.da.src===src&&C(r.da.base)===base,r.da.src+' '+r.da.base+' vs '+base/100);
     const fut=fut2;
     ok(tag+' Oggi puoi spendere: «in programma» = spese del mese con data futura',C(r.da.planned)===fut,r.da.planned+' vs '+fut/100);
     const avail=base-(toDate2-C(r.da.spentToday))-fut-C(r.da.upcoming)-C(r.da.goals);

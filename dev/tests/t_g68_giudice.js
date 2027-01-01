@@ -42,7 +42,7 @@ const RESET=`state.expenses=[];state.incomes=[];state.recurring=[];state.groups=
   r=await p.evaluate(R=>{eval(R);state.budgets={Spesa:300};
     for(const[d,a]of[['05',20],['10',23.5],['20',20]])state.expenses.push({id:'s'+d,date:'2026-12-'+d,amount:a,category:'Spesa',note:'spesa',u:1});
     idxValid=false;y=2026;m=12;save();show('budget');render();const T=e=>e?e.textContent.replace(/\s+/g,' ').trim():'';
-    const a=dailyAllowance({budgetOnly:true});return{day:T($('bsDay')),row:T(document.querySelector('#bsList .e2St')),tom:a.tomorrow,rem:round2(a.avail-a.spentToday)}},RESET);
+    const a=dailyAllowance();return{day:T($('bsDay')),row:T(document.querySelector('#bsList .e2St')),tom:a.tomorrow,rem:round2(a.avail-a.spentToday)}},RESET);
   {const top=r.day.match(/^([\d.,]+)\s*€/)?.[1],row=r.row.match(/([\d.,]+)\s*€ al giorno/)?.[1];
    ok('un solo budget: «al giorno» in cima e nella riga coincidono (arrotondata in cima)',top&&row&&Math.round(parseFloat(row.replace(',','.')))===+top,r.day+' || '+r.row);
    ok('la cifra in cima è «da domani» della Home (budget senza entrate)',Math.round(r.tom)===+top&&r.day.includes('rimasti per 11 giorni, da domani'),r.day+' tom='+r.tom)}

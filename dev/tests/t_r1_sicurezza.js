@@ -201,7 +201,7 @@ ok(!(await A.evaluate(()=>syncSt.error))&&!(await B.evaluate(()=>syncSt.error)),
   await V.evaluate(s=>{state.expenses=[{id:'r1v',date:'2026-12-12',amount:99.99,category:'Altro',note:s,u:now()}];state.incomes=[];save()},SECRET);
   GH.log.length=0;
   await V.evaluate(h=>{location.hash=h},'#/c/'+blob);await V.waitForSelector('#pairDlg[open]');
-  await V.fill('#pairCode',code);await V.fill('#pairPass',PASS);await V.click('#pairGo');
+  await V.waitForTimeout(300);await V.fill('#pairCode',code);await V.fill('#pairPass',PASS);await V.click('#pairGo');
   await V.waitForFunction(()=>!$('pairGo').disabled&&(!$('pairDlg').open||/non riuscito|annullato|sbagliat/.test($('pairMsg').textContent)),null,{timeout:90000}).catch(async e=>{console.log('FAIL 9) attesa finita: '+JSON.stringify(await V.evaluate(()=>({go:$('pairGo').disabled,dlg:[...document.querySelectorAll('dialog[open]')].map(d=>d.id),msg:$('pairMsg').textContent,code:$('pairCode').value.length,busy:syncSt.busy}))));throw e});await V.waitForTimeout(1500);
   const r=await V.evaluate(()=>({msg:$('pairMsg').textContent,sync:!!sync}));
   const wrote=reqs('V').filter(x=>x.m!=='GET');

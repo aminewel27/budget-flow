@@ -28,7 +28,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.82';
+const APP_VERSION='2026.12.83';
 /* giudice 74 · pagina e codice di versioni diverse (succede una volta, al passaggio da una versione precedente: il service worker
    VECCHIO cancella il codice vecchio mentre la pagina vecchia lo sta ancora chiedendo, e su GitHub Pages arriva il codice nuovo).
    Una sola ricarica (per versione, ricordata nella scheda) rimette insieme pagina e codice della stessa versione. */
@@ -649,10 +649,11 @@ function applyRecurring(){
   return n;
 }
 // Ricorrenti di questo mese che devono ancora arrivare (non già registrate, non saltate): stessa regola ovunque
-function recLeft(ok=()=>true){
+const recLeft=ok=>round2(recLeftList(ok).reduce((a,r)=>a+r.amount,0));
+function recLeftList(ok=()=>true){
   const today=todayStr(),cur=today.slice(0,7),[Y,M]=cur.split('-').map(Number),dim=new Date(Y,M,0).getDate();ensureIdx();const have=recIds;   // anche se spostata in un altro mese: è già pagata
-  return round2(state.recurring.reduce((a,r)=>{const id=`r_${r.id}_${cur}`;
-    return r.start<=cur&&(!r.end||r.end>=cur)&&ok(r)&&`${cur}-${pad(Math.min(r.day,dim))}`>today&&!state.tomb[id]&&!have.has(id)?a+r.amount:a},0));
+  return state.recurring.filter(r=>{const id=`r_${r.id}_${cur}`;
+    return r.start<=cur&&(!r.end||r.end>=cur)&&ok(r)&&`${cur}-${pad(Math.min(r.day,dim))}`>today&&!state.tomb[id]&&!have.has(id)});
 }
 function runRecurring(){
   const n=applyRecurring();
@@ -6489,26 +6490,31 @@ function renderSumReady(){
 })();
 
 // ---------- Oggi puoi spendere ----------
-/* Quota del giorno = (entrate del mese − spese già fatte − spese già previste − ricorrenti in arrivo − risparmio
-   per gli obiettivi) ÷ giorni che restano, oggi compreso. Senza entrate si usa il totale dei budget per categoria. */
-function dailyAllowance(opt){
+/* 83 · regola del proprietario: la cifra parte dal TOTALE DEI BUDGET e non dipende dallo stipendio.
+   (budget − spese già fatte − previste − fisse in arrivo − quota delle spese annuali) ÷ giorni che restano, oggi compreso.
+   Contano le categorie con un budget; il pagamento di una spesa annuale conta sempre, per intero, nel suo mese.
+   Senza nessun budget si parte dalle entrate, e si toglie anche il risparmio per gli obiettivi. */
+function dailyAllowance(){
   const t=new Date(),Y=t.getFullYear(),M=t.getMonth()+1,dim=new Date(Y,M,0).getDate(),d=t.getDate(),today=todayStr(),cur=today.slice(0,7);
-  // opt.budgetOnly (Piani, design «E» tappa 2): solo i budget, anche se ci sono entrate (stessa regola del caso «senza entrate»)
-  let base=opt?.budgetOnly?0:gInc(Y,M),src='entrate',exps=expMonth(Y,M);
+  const all=expMonth(Y,M),inc=gInc(Y,M);
   // categorie coperte da un budget: quelle dei gruppi con budget, più quelle con un budget proprio fuori da esse
   const gB=state.groups.filter(g=>g.budget>0),inG=new Set(gB.flatMap(g=>groupCats(g.id)));
   const budCats=new Set([...inG,...Object.keys(state.budgets).filter(c=>!inG.has(c))]);
   const budTot=round2(gB.reduce((a,g)=>a+effB('g:'+g.id,g.budget,Y,M),0)+Object.entries(state.budgets).reduce((a,[c,v])=>inG.has(c)?a:a+effB('c:'+c,v,Y,M),0));
-  if(!base&&budTot){base=budTot;src='budget';exps=exps.filter(e=>budCats.has(e.category))}
+  const src=budTot>0?'budget':'entrate',base=budTot>0?budTot:inc,AI=annIds();
+  const exps=src==='budget'?all.filter(e=>budCats.has(e.category)||AI.has(e.id)):all,out=round2(sum(all)-sum(exps));   // out: spese in categorie senza budget
   if(!base)return null;
   // rate, affitto e ricorrenti che scadono oggi non sono «spese di oggi»: si tolgono dal mese, non dalla cifra del giorno
   const fixToday=e=>e.date===today&&(e.rec||isFixedExp(e));
   const spentBefore=round2(exps.reduce((a,e)=>e.date<today||fixToday(e)?a+e.amount:a,0));
   const spentToday=round2(exps.reduce((a,e)=>e.date===today&&!fixToday(e)?a+e.amount:a,0));
   const planned=round2(exps.reduce((a,e)=>e.date>today?a+e.amount:a,0));
-  const upcoming=round2(recLeft(r=>src==='entrate'||budCats.has(r.category))
+  // 83: l'elenco serve anche alla spiegazione («i»): quali spese fisse, quando, e da dove le conosce l'app
+  const okCat=c=>src==='entrate'||budCats.has(c),upList=[
+    ...recLeftList(r=>okCat(r.category)).map(r=>({t:r.note||r.category,day:Math.min(r.day,dim),amount:r.amount,rec:1})),
     // spese fisse inserite a mano (es. mutuo) che questo mese non sono ancora arrivate
-    +[...fixedCats()].reduce((a,[c,f])=>(src==='entrate'||budCats.has(c))&&!fixedPaid(c,Y,M)&&!state.recurring.some(r=>r.category===c&&r.start<=cur&&(!r.end||r.end>=cur))?a+f.amount:a,0));
+    ...[...fixedCats()].filter(([c])=>okCat(c)&&!fixedPaid(c,Y,M)&&!state.recurring.some(r=>r.category===c&&r.start<=cur&&(!r.end||r.end>=cur))).map(([c,f])=>({t:c,day:Math.min(f.day,dim),amount:f.amount}))];
+  const upcoming=round2(upList.reduce((a,x)=>a+x.amount,0));
   let goals=0;
   // obiettivi: la quota del mese (o quanto ci hai già versato, se di più); i versamenti negli obiettivi senza scadenza
   // sono soldi già messi da parte. Versare in un obiettivo non fa mai salire la cifra «puoi spendere».
@@ -6520,12 +6526,11 @@ function dailyAllowance(opt){
     goals+=Math.max(Math.ceil((rest+thisMonth)/n),thisMonth);
   }
   goals=round2(goals);
-  // 82: spese annuali: la quota del mese resta da parte (solo con le entrate; calcolata sui budget si mostra e basta). La spesa pesa per intero nel suo mese
-  const AM=annMonth(Y,M),annQ=AM.q,annAcc=AM.acc,annual=src==='entrate'?annQ:0;
+  const annual=annMonth(Y,M).q;   // 83: la quota del mese si toglie sempre
   const avail=round2(base-spentBefore-planned-upcoming-goals-annual),daysLeft=dim-d+1;
   const perDay=round2(avail/daysLeft),left=round2(perDay-spentToday);
   const tomorrow=daysLeft>1?round2((avail-spentToday)/(daysLeft-1)):null;
-  return{src,base,perDay,left,spentToday,planned,upcoming,goals,annual,annQ,annAcc,avail,daysLeft,tomorrow};
+  return{src,base,inc,out,perDay,left,spentBefore,spentToday,planned,upcoming,upList,goals,annual,avail,daysLeft,tomorrow};
 }
 // ---------- Riquadro principale della Home (design «E», tappa 1) ----------
 /* Mese in corso con «Oggi puoi spendere» acceso in «Personalizza la Home» e i dati per calcolarlo (stipendio/entrate o budget):
@@ -6539,7 +6544,7 @@ function heroMarks(){
   return{dim,out};
 }
 /* 79: riga «Spese annuali» del riquadro principale: sempre visibile se ce ne sono. Dice se la quota è già tolta dalla cifra grande
-   (solo «Oggi puoi spendere» calcolato con le entrate) oppure no. Mesi passati: la quota di quel mese; mesi futuri: niente. */
+   («Oggi puoi spendere» acceso) oppure no. Mesi passati: la quota di quel mese; mesi futuri: niente. */
 // 80: spesa appena segnata: la quota comincia dal mese dopo, si dice da quando
 function annNextTxt(c){
   if(!c.isCurrent)return'';const ci=y*12+m-1;let k=Infinity,q=0;
@@ -6555,7 +6560,7 @@ function renderHeroAnn(c,taken){
 function renderHero(c){
   const a=c.isCurrent?dailyAllowance():null;heroA=a;   // renderToday riusa lo stesso calcolo
   const on=!!a&&!homeOff('todayCard'),hero=$('saldoBig').closest('.hero');
-  try{renderHeroAnn(c,on&&a.src==='entrate')}catch(err){$('heroAnn').hidden=true;logError(err,'riga spese annuali')}
+  try{renderHeroAnn(c,on)}catch(err){$('heroAnn').hidden=true;logError(err,'riga spese annuali')}
   hero.classList.toggle('heroToday',on);
   $('heroInfo').hidden=$('heroSub').hidden=$('hBar').hidden=!on;$('gaugeCaption').hidden=on;
   // tre caselle: entrate, spese, e (mese in corso) quello che deve ancora arrivare, altrimenti la media al giorno
@@ -6572,7 +6577,8 @@ function renderHero(c){
   const days=`${a.daysLeft} ${a.daysLeft===1?'giorno':'giorni'}`;
   // giudice 67: l'ultimo giorno del mese, o senza un ritmo di spesa (meno di 1 € al giorno: solo spese fisse, nessuno storico),
   // la frase «se resti sotto i 0 € al giorno» non ha senso: si usa la frase sulla quota del giorno
-  const fc=a.src==='entrate'&&heroFc&&heroFc.has&&heroFc.rate>=1&&a.daysLeft>1?heroFc:null,leftover=fc?Math.round(c.inc-fc.total-a.goals-(a.annual||0)):null;
+  // 83: partendo dai budget la frase parla dei budget; quanto avanza delle entrate si legge nella spiegazione («i»)
+  const fc=a.src==='entrate'&&heroFc&&heroFc.has&&heroFc.rate>=1&&a.daysLeft>1?heroFc:null,leftover=fc?Math.round(c.inc-fc.total-a.goals-a.annual):null;
   const proj=fc?(leftover>=0?` Se resti sotto i <b>${euroInt(Math.max(fc.rate,0))}</b> al giorno, a fine mese ti avanzano circa <b>${euroInt(leftover)}</b>.`
     :` Al ritmo di adesso (circa ${euroInt(fc.rate)} al giorno) a fine mese andresti sotto di circa <b>${euroInt(-leftover)}</b>`):'';
   const spent=a.spentToday?`Già spesi oggi <b>${euro(a.spentToday)}</b>.`:'Oggi non hai ancora speso nulla.';
@@ -6589,7 +6595,7 @@ function renderHero(c){
     sub.innerHTML=`Quota di oggi ${euro(a.perDay)}, spesi <b>${euro(a.spentToday)}</b>.${a.tomorrow!=null?` Da domani la quota scende a <b>${euro(Math.max(0,a.tomorrow))}</b> al giorno.`:''}`;
   }
   // barra del mese: quanto del disponibile è già usato, il segno di oggi e le ricorrenti/spese in programma in arrivo
-  const used=round2(a.base-a.avail-a.planned-a.upcoming-a.goals-(a.annual||0)+a.spentToday)||0,pct=a.base>0?used/a.base*100:0;
+  const used=round2(a.base-a.avail-a.planned-a.upcoming-a.goals-a.annual+a.spentToday)||0,pct=a.base>0?used/a.base*100:0;
   const{dim,out}=heroMarks(),td=new Date().getDate();
   $('hFill').style.width=Math.max(0,Math.min(pct,100)).toFixed(1)+'%';$('hTrack').classList.toggle('over',pct>100);
   $('hTrack').setAttribute('aria-valuenow',Math.round(Math.max(0,Math.min(pct,100))));
@@ -6602,8 +6608,22 @@ function renderHero(c){
   if(out.length)$('hTrack').setAttribute('aria-valuetext',$('hTrack').getAttribute('aria-valuetext')+'. In arrivo: '+out.map(x=>`il ${x.d} `+x.items.map(i=>`${i.title} ${euro(i.amount)}`).join(', ')).join('; '));
   $('hBarCap').textContent=`Usati ${euro(used)} di ${euro(a.base)}${a.src==='budget'?' di budget':''} (${Math.round(pct)}%)`;
 }
-on('heroInfo','click',()=>{renderToday(dailyAllowance(),true);
-  choose('Come calcolo «Oggi puoi spendere»',`<p><b>${esc($('tcLabel').textContent)}: ${esc($('tcVal').textContent)}</b></p><p>${esc($('tcInfo').textContent)}</p><p class="muted">Calcolo: entrate del mese (o, senza entrate, il totale dei budget) meno le spese già fatte, quelle già previste, le ricorrenti in arrivo e, solo con le entrate, il risparmio per gli obiettivi e la quota delle spese annuali, diviso i giorni che restano (oggi compreso). La frase sotto la cifra usa la stessa stima della «Proiezione a fine mese».</p>`,[{v:'ok',label:'Ho capito',primary:true},{v:'set',label:'Cambia la Home'}]).then(v=>{if(v==='set')$('homeEditBtn').click()})});
+// 83 · il conto passo per passo, dietro il pulsante «i»
+function allowHtml(a){
+  const bud=a.src==='budget',row=(l,v,cls='')=>`<div class="alRow ${cls}"><span>${l}</span><b class="num">${v}</b></div>`,less=(l,v)=>v?row('− '+l,euro(v)):'';
+  const fc=bud&&a.inc&&heroFc&&heroFc.has&&heroFc.rate>=1&&a.daysLeft>1?Math.round(a.inc-heroFc.total-a.annual):null,over=bud&&a.inc?round2(a.base+a.annual-a.inc):0;
+  const ups=a.upList.sort((p,q)=>p.day-q.day).map(x=>`<div class="alSub muted"><span>${esc(x.t)} · ${x.rec?'ricorrente, il':'di solito il'} ${x.day}</span><span class="num">${euro(x.amount)}</span></div>`).join(''),hab=a.upList.some(x=>!x.rec);
+  const notes=[
+    hab?'«Di solito»: nei mesi scorsi l’hai pagata una volta al mese a cifra quasi uguale, quindi l’app la aspetta anche questo mese. Quando la segni non viene tolta due volte; se non la paghi più, dopo qualche mese sparisce da sola.':'',
+    a.out?`Hai anche ${euro(a.out)} di spese in categorie senza budget: qui non contano.`:'',
+    over>0?`<b>Attenzione:</b> budget e quota annuale superano le entrate del mese di ${euro(over)}.`:'',
+    fc==null?'':fc>=0?`Delle entrate del mese, al ritmo di adesso, avanzano circa ${euroInt(fc)}.`:`Al ritmo di adesso le spese del mese superano le entrate di circa ${euroInt(-fc)}.`,
+    bud?'Lo stipendio non cambia questa cifra. Le spese fisse contano solo se la loro categoria ha un budget.':'Non hai ancora budget: il conto parte dalle entrate. Con i budget partirà da quelli.'].filter(Boolean);
+  return`<div class="alBox">${row(bud?'Budget totale del mese':'Entrate del mese',euro(a.base))}${less('Spese già fatte',a.spentBefore)}${less('Spese fisse in arrivo',a.upcoming)}${ups}${less('Spese in programma',a.planned)}${less('Quota spese annuali',a.annual)}${less('Obiettivi di risparmio',a.goals)}
+    ${row('Restano',euro(a.avail),'alTot')}${a.avail>0?row(a.daysLeft===1?'÷ 1 giorno (oggi)':`÷ ${a.daysLeft} giorni, oggi compreso`,euro(a.perDay)):''}${less('Spesi oggi',a.spentToday)}${row(a.avail>0?(a.left<0?'Oggi sei oltre di':'Oggi puoi spendere'):'Sei oltre di',euro(a.avail>0?Math.abs(a.left):Math.abs(round2(a.avail-a.spentToday))),'alTot')}</div>${notes.map(n=>`<p class="muted">${n}</p>`).join('')}`;
+}
+on('heroInfo','click',()=>{const a=dailyAllowance();if(!a)return;
+  choose('Come calcolo «Oggi puoi spendere»',allowHtml(a),[{v:'ok',label:'Ho capito',primary:true},{v:'set',label:'Cambia la Home'}]).then(v=>{if(v==='set')$('homeEditBtn').click()})});
 on('heroAnn','click',()=>{show('budget');
   if($('annCard').classList.contains('blkOff')){const L=layoutOf('budget');
     toast('Il riquadro «Spese annuali» è nascosto in Piani',{label:'Mostra',fn:()=>{saveLayout('budget',{order:L.order,off:L.off.filter(k=>k!=='annCard')});goAnn()}});return}
@@ -6619,7 +6639,7 @@ function renderToday(pre,force){
   // il riquadro in alto mostra già la cifra di oggi: questo resta per le spiegazioni (pulsante «i») e quando mancano i dati
   if(a&&$('saldoBig').closest('.hero').classList.contains('heroToday'))card.hidden=true;
   if(!a){lbl.textContent='Quanto puoi spendere oggi?';val.textContent='—';val.className='num';bar.hidden=true;
-    info.textContent='Inserisci lo stipendio del mese (qui sopra) o un budget per categoria: ti dirò ogni giorno quanto puoi spendere.';return}
+    info.textContent='Metti un budget alle categorie (in Piani) o inserisci lo stipendio del mese: ti dirò ogni giorno quanto puoi spendere.';return}
   bar.hidden=a.avail<=0;
   const used=a.perDay>0?Math.min(100,a.spentToday/a.perDay*100):100;
   $('tcBar').style.width=used.toFixed(1)+'%';bar.classList.toggle('over',a.left<0);bar.setAttribute('aria-valuenow',Math.round(used));
@@ -6628,9 +6648,8 @@ function renderToday(pre,force){
   if(a.planned)parts.push(`spese già previste ${euro(a.planned)}`);
   if(a.upcoming)parts.push(`spese fisse in arrivo ${euro(a.upcoming)}`);
   if(a.goals)parts.push(`risparmio per gli obiettivi ${euro(a.goals)}`);
-  const inc=a.src==='entrate';if(inc&&a.annQ)parts.push(`quota per le spese annuali ${euro(a.annQ)}`);
-  const annCov=!inc&&a.annQ?` La quota per le spese annuali (${euro(a.annQ)} questo mese) non è tolta da questa cifra.`:'';
-  const kept=(parts.length?` Ho già tenuto da parte: ${parts.join(', ')}.`:'')+annCov;
+  if(a.annual)parts.push(`quota per le spese annuali ${euro(a.annual)}`);
+  const kept=parts.length?` Ho già tenuto da parte: ${parts.join(', ')}.`:'';
   const base=a.src==='budget'?' Calcolato sui budget delle categorie.':'';
   if(a.avail<=0){
     // la cifra comprende anche le spese di oggi (prima erano escluse: il rosso sembrava più piccolo del vero)
@@ -9139,7 +9158,7 @@ function renderMini(){
   const spent=a?a.spentToday:round2(ex.reduce((s,e)=>s+e.amount,0));
   $('mvDate').textContent=new Date().toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
   if(!a){$('mvLabel').textContent='Spesi oggi';$('mvVal').textContent=euro(spent);$('mvVal').className='num';
-    $('mvInfo').textContent='Inserisci lo stipendio o i budget per sapere quanto puoi spendere ogni giorno.'}
+    $('mvInfo').textContent='Inserisci i budget o lo stipendio per sapere quanto puoi spendere ogni giorno.'}
   else if(a.avail<=0){$('mvLabel').textContent='Disponibile del mese finito';$('mvVal').textContent=euro(round2(a.avail-a.spentToday));$('mvVal').className='num neg';$('mvInfo').textContent=`Spesi oggi ${euro(spent)}`}
   else if(a.left>=0){$('mvLabel').textContent=a.spentToday?'Oggi puoi spendere ancora':'Oggi puoi spendere';$('mvVal').textContent=euro(a.left);$('mvVal').className='num pos';
     $('mvInfo').textContent=`Quota di oggi ${euro(a.perDay)} · spesi ${euro(spent)}`}
@@ -10402,7 +10421,7 @@ function saveLoan(ev){
   if(L)Object.assign(L,data,{u:nowFor(L)});else state.loans.push({id:newId(),icon:/prestit|auto|finanz/i.test(data.name)?'🚗':'🏠',...data});
   $('loanDlg').close();save();
   const LL=L||state.loans[state.loans.length-1],off=loanRecOffer(LL),msg=L?'Mutuo aggiornato':'Mutuo aggiunto';
-  if(off)toast(`${msg}. Vuoi la spesa ricorrente della rata (${euro(off.amount)} il giorno ${off.day})? Così «Oggi puoi spendere» la tiene da parte.`,{label:'Crea ricorrente',fn:()=>loanRecCreate(LL.id)});
+  if(off)toast(`${msg}. Vuoi la spesa ricorrente della rata (${euro(off.amount)} il giorno ${off.day})? Così l’app la conta tra le spese in arrivo.`,{label:'Crea ricorrente',fn:()=>loanRecCreate(LL.id)});
   else toast(msg);
 }
 /* Scelta dell'utente (74): un prestito segnato solo in Piani non toglie la rata da «Oggi puoi spendere». Quando lo salvi, se non c'è
@@ -10544,10 +10563,10 @@ function budRowsHtml(items,isCur,act){
 }
 const budLegend=isCur=>isCur?`<p class="e2Leg muted"><span><i class="lS"></i>speso</span><span><i class="lF"></i>previsto a fine mese</span><span><i class="lN"></i>dove dovresti essere oggi</span></p>`:'';
 
-// ---- Piani: «al giorno puoi ancora spendere» restando nei budget (dailyAllowance con i soli budget, come la Home senza entrate)
+// ---- Piani: «al giorno puoi ancora spendere» restando nei budget (stesso conto della Home)
 function planAllowance(){
   if(!isCurYM())return null;
-  const a=dailyAllowance({budgetOnly:true});if(!a)return null;
+  const a=dailyAllowance();if(a?.src!=='budget')return null;
   // giudice 68: tolto quanto speso oggi, il resto si divide per i giorni da domani a fine mese (l'ultimo giorno: per oggi).
   // È la cifra «da domani» della Home (a.tomorrow) e la stessa regola delle righe dei budget e degli avvisi (forecastFor.daysLeft):
   // con un solo budget la cifra in cima e quella della riga coincidono (prima: 20 € in cima e 21,50 € nella riga).
@@ -10564,7 +10583,7 @@ function renderBudSum(){
   const overs=items.filter(x=>x.v>x.b+.005),overTot=round2(overs.reduce((s,x)=>s+x.v-x.b,0));
   const day=$('bsDay');day.hidden=!a;
   if(a){
-    const extra=[a.planned+a.upcoming>0?`già tolti ${euro(a.planned+a.upcoming)} di spese in programma`:'',overs.length?`compresi ${artI(euro(overTot))} ${euro(overTot)} oltre su ${overs.map(x=>esc(x.nm)).join(', ')}`:''].filter(Boolean).join(' · ');
+    const extra=[a.planned+a.upcoming>0?`già tolti ${euro(a.planned+a.upcoming)} di spese in programma`:'',a.annual?`tolta la quota annuale ${euro(a.annual)}`:'',overs.length?`compresi ${artI(euro(overTot))} ${euro(overTot)} oltre su ${overs.map(x=>esc(x.nm)).join(', ')}`:''].filter(Boolean).join(' · ');
     day.innerHTML=a.rem>0
       ?`<b class="num">${euroInt(a.per)}</b><span>al giorno puoi ancora spendere fino al ${dim}, restando nei budget<small class="num">${euro(a.rem)} rimasti ${a.daysLeft>1?`per ${a.nd} ${a.nd===1?'giorno':'giorni'}, da domani`:'per oggi, ultimo giorno del mese'}${extra?' · '+extra:''}</small></span>`
       :`<b class="num neg">0 €</b><span>al giorno: i budget del mese sono già tutti usati<small class="num">sei oltre di ${euro(-a.rem)}${extra?' · '+extra:''}</small></span>`;

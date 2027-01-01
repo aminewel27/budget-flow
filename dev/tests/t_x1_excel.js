@@ -85,7 +85,7 @@ const serial=iso=>{const[Y,M,D]=iso.split('-').map(Number);return(Date.UTC(Y,M-1
     const t0=performance.now();const bk=await xlBook();const blob=await buildXlsx(bk.sheets,bk.names);const ms=performance.now()-t0;
     const u=new Uint8Array(await blob.arrayBuffer());let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));
     // numeri dell'app da confrontare
-    const T=todayStr(),cm=T.slice(0,7),sum=a=>Math.round(a.reduce((x,y)=>x+y,0)*100)/100;
+    const T=todayStr(),cm=T.slice(0,4)==='2026'?T.slice(0,7):'2026-12',sum=a=>Math.round(a.reduce((x,y)=>x+y,0)*100)/100;
     const exM=k=>sum(state.expenses.filter(e=>e.date.startsWith(k)).map(e=>e.amount)),inM=k=>sum(state.incomes.filter(e=>e.date.startsWith(k)).map(e=>e.amount));
     const app={today:T,months:{},n:state.expenses.length,
       acc:Object.fromEntries(state.accounts.map(a=>[a.name,accBalance(a)])),
@@ -189,7 +189,7 @@ const serial=iso=>{const[Y,M,D]=iso.split('-').map(Number);return(Date.UTC(Y,M-1
   const st=X.cells(Z,'Stipendi');let salRow=0;for(let i=2;i<200;i++)if(st.get('A'+i)?.v===2026&&st.get('B'+i)?.v===11){salRow=i;break}
   const Z1=X.unzip(fs.readFileSync(FILE));
   setCell(Z1,'Movimenti','H'+decRow,oldAmt+1000);                                                     // importo cambiato
-  addRow(Z1,'Movimenti',lastRow+1,{A:serial(app.today),D:'Spesa',E:'Libri',F:'libro di prova',H:50,K:'Conto corrente'});   // riga nuova in fondo
+  addRow(Z1,'Movimenti',lastRow+1,{A:serial(app.today.slice(0,4)==='2026'?app.today:'2026-12-20'),D:'Spesa',E:'Libri',F:'libro di prova',H:50,K:'Conto corrente'});   // riga nuova in fondo
   setCell(Z1,'Stipendi','D'+salRow,3000);                                                              // stipendio di novembre 2026
   setCell(Z1,'Budget','B'+supRow,999);                                                                 // budget del Supermercato
   setCell(Z1,'Piano Prestito auto','B4',8);                                                            // TAN del prestito

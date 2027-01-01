@@ -1,11 +1,10 @@
 {
-  "version": "2026.12.82",
-  "date": "31/12/2026",
+  "version": "2026.12.83",
+  "date": "01/01/2027",
   "notes": [
-    "Spese annuali: la spesa esce per intero quando la paghi, poi ogni mese tieni da parte una quota per recuperarla fino alla scadenza. Dopo, finisce",
-    "Nessun rinnovo automatico: c'è solo se lo scegli tu nel campo «Rinnovo». È spento anche sulle spese annuali che avevi già inserito",
-    "Alla scadenza l'app non dice più che devi pagare. L'anno dopo aggiungi la spesa nuova col suo importo",
-    "Se correggi l'importo o la data della spesa nei Movimenti, la spesa annuale collegata si aggiorna",
-    "Aggiorna l'app su tutti i dispositivi"
+    "«Oggi puoi spendere» parte dal totale dei tuoi budget: lo stipendio non lo cambia più",
+    "Toglie le spese fisse, la quota delle spese annuali e quello che hai già speso, poi divide per i giorni che restano",
+    "Il pulsante «i» accanto alla cifra mostra il conto passo per passo, dice quali spese fisse aspetta e ti avvisa se i budget superano le entrate",
+    "Se non hai budget, il conto parte dalle entrate come prima"
   ]
 }

@@ -52,7 +52,7 @@ const OLD=process.env.OLD||path.resolve(__dirname,'../../../old/index.html');
   // 1d. senza stipendio, entrate né budget: fallback onesto con invito
   r=await p.evaluate(()=>{const sv=state.salary;state.salary={};render();const o={today:$('saldoBig').closest('.hero').classList.contains('heroToday'),lbl:$('heroLabel').textContent,big:$('saldoBig').textContent,
     tc:!$('todayCard').hidden,info:$('tcInfo').textContent,cap:$('gaugeCaption').textContent};state.salary=sv;render();return o});
-  ok('Senza dati: in alto lo speso del mese, invito a inserire lo stipendio',!r.today&&r.lbl==='Speso questo mese'&&/Inserisci lo stipendio/.test(r.cap)&&r.tc&&/Inserisci lo stipendio/.test(r.info),`${r.lbl} ${r.big}`);
+  ok('Senza dati: in alto lo speso del mese, invito a inserire lo stipendio',!r.today&&r.lbl==='Speso questo mese'&&/Inserisci lo stipendio/.test(r.cap)&&r.tc&&/Metti un budget alle categorie.*stipendio/.test(r.info),`${r.lbl} ${r.big}`);
   // 1e. «Oggi puoi spendere» spento in «Personalizza la Home»: in alto il saldo del mese di prima
   r=await p.evaluate(()=>{const L=dashLayout();saveDash({order:L.order,off:[...L.off,'todayCard']});render();
     const o={today:$('saldoBig').closest('.hero').classList.contains('heroToday'),lbl:$('heroLabel').textContent};const L2=dashLayout();saveDash({order:L2.order,off:L2.off.filter(k=>k!=='todayCard')});render();
@@ -60,7 +60,7 @@ const OLD=process.env.OLD||path.resolve(__dirname,'../../../old/index.html');
   ok('«Oggi puoi spendere» spento: in alto il saldo del mese; riacceso: di nuovo la cifra di oggi',!r.today&&/Ti restano|in rosso/.test(r.lbl)&&r.back,r.lbl);
   // 1f. pulsante «i»: spiegazione
   r=await p.evaluate(async()=>{$('heroInfo').click();await new Promise(r=>setTimeout(r,50));const o={open:$('pickDlg').open,t:$('pickMsg').textContent};$('pickDlg').close();return o});
-  ok('Pulsante «i»: spiega il calcolo',r.open&&/Quota di oggi/.test(r.t),r.t.slice(0,80));
+  ok('Pulsante «i»: spiega il calcolo',r.open&&/(Entrate|Budget totale) del mese.*Restano.*giorni, oggi compreso.*(Oggi puoi spendere|Oggi sei oltre di)/.test(r.t.replace(/\s+/g,' ')),r.t.slice(0,80));
   // 2. In arrivo e Da guardare
   r=await p.evaluate(()=>{render();renderTips();const it=upcomingItems(7);return{n:$('upList').querySelectorAll('.item').length,want:it.length,titles:[...$('upList').querySelectorAll('.t')].map(x=>x.textContent.replace('↻ ','')),
     wantT:it.map(x=>x.title),soon:$('upList').querySelector('.when')?.className,first:$('upList').querySelector('.when')?.textContent,hidden:$('upCard').hidden,

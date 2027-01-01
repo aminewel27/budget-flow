@@ -37,7 +37,7 @@ const shot=async(p,n)=>{if(!SH)return;await p.evaluate(()=>{for(const id of['ban
   r=await p.evaluate(()=>{const L=dashLayout();saveDash({order:L.order,off:[...L.off,'todayCard']});render();const o={...row(),today:document.querySelector('.hero').classList.contains('heroToday')};const L2=dashLayout();saveDash({order:L2.order,off:L2.off.filter(k=>k!=='todayCard')});render();return o});
   ok('«Oggi puoi spendere» spento: riga visibile, e dice che dalla cifra (quanto resta) NON è tolta',!r.today&&!r.hid&&/75,00 €/.test(r.t)&&/non è tolta/.test(r.t),r);
   r=await p.evaluate(()=>{state.salary={};save();render();return{...row(),a:dailyAllowance().src}});
-  ok('solo budget: riga visibile, quota da mettere da parte e non tolta',r.a==='budget'&&!r.hid&&/75,00 € questo mese/.test(r.t)&&/da mettere da parte: non è tolta/.test(r.t),r);
+  ok('solo budget: riga visibile, quota già tolta (83)',r.a==='budget'&&!r.hid&&/75,00 € questo mese/.test(r.t)&&/già tolta/.test(r.t),r);
   r=await p.evaluate(()=>{state.budgets={};state.expenses=[];idxValid=false;save();render();return{...row(),a:dailyAllowance()}});
   ok('senza stipendio, budget e spese: riga visibile, non tolta',!r.a&&!r.hid&&/75,00 €/.test(r.t)&&/non è tolta/.test(r.t),r);
   r=await p.evaluate(()=>{seed();const out={};goMonth(1);out.fut=row();goMonth(-2);out.before=row();state.prefs.annual[0]={...state.prefs.annual[0],from:'2026-10',saved:0};save();render();out.past=row();goMonth(1);return out});

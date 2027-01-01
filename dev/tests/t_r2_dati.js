@@ -98,6 +98,8 @@ const X=(id,amount,date='2026-12-18',extra={})=>({id,date,amount,category:'Spesa
   const r=await p.evaluate(async X5=>{idb.kv.put=()=>Promise.reject(new Error('archivio rotto'));state.expenses.push(X5);persist();await new Promise(r=>setTimeout(r,400));
     return (localStorage.getItem(KEY)||'').includes('"X5"')},X('X5',55.55));
   ok(r,'C1 IndexedDB rifiuta: copia di riserva in localStorage');
+  for(let i=0;i<60;i++){const h=await c.newPage();await h.route('**/*',x=>x.fulfill({contentType:'text/html',body:'<p>vuota</p>'}));await h.goto('file://'+APP);
+    const got=await h.evaluate(()=>Object.keys(localStorage).some(k=>localStorage.getItem(k).includes('"X5"'))).catch(()=>false);await h.close();if(got)break;await p.waitForTimeout(200)}   // la copia di riserva è arrivata a Chromium (lo fa in ritardo): solo ora si chiude
   await kill(p);p=await open(c);
   const r2=await p.evaluate(()=>({n:state.expenses.filter(e=>e.id==='X5').length,ls:localStorage.getItem(KEY)}));
   ok(r2.n===1&&r2.ls===null,'C2 riapertura: copia di riserva unita all\u2019archivio e poi tolta',JSON.stringify({n:r2.n,ls:!!r2.ls}));
@@ -238,10 +240,14 @@ const sn=async p=>{await idle(p);await p.evaluate(()=>syncNow());await idle(p);r
 // ===== J · archivi delle versioni vecchie =====
 {const FX=path.join(__dirname,'r2_fixtures');const files=fs.readdirSync(FX).filter(f=>/^r2_fix_.*\.json$/.test(f)).sort();
   for(const f of files){const fx=JSON.parse(fs.readFileSync(path.join(FX,f),'utf8'));
-    for(const where of['idb','ls']){const c=await ctx(b,'J');let p=await open(c);
+    for(const where of['idb','ls']){const c=await ctx(b,'J');
+      let p=await open(c);
       await p.evaluate(async([s,where])=>{for(let i=0;i<100&&(saving||savePending);i++){await flushSave();await new Promise(r=>setTimeout(r,50))}
-        if(where==='idb')await idb.kv.put('state',s);else{await idb.kv.del('state');localStorage.setItem(KEY,JSON.stringify(s))}
-        Storage.prototype.setItem=function(){};idb.kv.put=()=>new Promise(()=>{})},[fx.state,where]);await p.waitForTimeout(400);await p.close();   // Chromium scrive localStorage in ritardo: chiudendo subito, la scheda nuova può leggere quello di prima
+        if(where==='idb')await idb.kv.put('state',s);else await idb.kv.del('state');
+        Storage.prototype.setItem=function(){};idb.kv.put=()=>new Promise(()=>{})},[fx.state,where]);await p.close();
+      /* localStorage si prepara DENTRO la pagina che lo legge: Chromium lo passa da una pagina all'altra in ritardo (e di più sotto carico),
+         quindi la copia vecchia e il segno delle aggiunte già fatte (gruppi, «Salute») potevano non essere ancora arrivati */
+      await c.addInitScript(([K,s])=>{try{const L='budget_flow_local_v1';localStorage.setItem(L,JSON.stringify({...JSON.parse(localStorage.getItem(L)||'{}'),orgAsked:1,migSalute:1}));if(s)localStorage.setItem(K,s)}catch{}},['budget_flow_download_ok_v1',where==='ls'?JSON.stringify(fx.state):'']);
       p=await open(c);await p.waitForTimeout(300);
       const r=await p.evaluate(()=>{const s=state;return{lists:Object.fromEntries(LIST_KEYS.map(k=>[k,s[k].map(x=>x.id).sort().join()])),sum:round2(s.expenses.reduce((a,e)=>a+e.amount,0)),
         sal:JSON.stringify(s.salary),bud:JSON.stringify(s.budgets),rec:s.expenses.filter(e=>e.rec).map(e=>e.id).join(),receipt:s.expenses.find(e=>e.id==='fx-e3')?.receipt?.fid,split:s.expenses.find(e=>e.id==='fx-e2')?.split?.total,
@@ -258,7 +264,8 @@ const sn=async p=>{await idle(p);await p.evaluate(()=>syncNow());await idle(p);r
   const dirty={expenses:[{date:'2026-3-5',amount:'12,50',category:'Spesa',note:'senza id'},{id:'z',date:'05/03/2026',amount:3,category:null,note:null},{id:'z',date:'2026-03-06',amount:'1.250,30',category:'Casa'},
     {id:'q',date:'2026-02-30',amount:8,category:'Bar'},{id:'bad1',date:'',amount:5},{id:'bad2',date:'2026-03-01',amount:'abc'},{id:'neg',date:'2026-03-02',amount:-4,category:'Spesa',note:'rimborso'},null,'x',42],
     incomes:[{id:'z',date:'2026-03-01',amount:'100'}],salary:{'2026-3':'1.000'},tomb:{'t':'12'},stamps:'no',prefs:null,meta:7,cats:'Spesa'};
-  await p.evaluate(async s=>{await idb.kv.put('state',s);Storage.prototype.setItem=function(){};idb.kv.put=()=>new Promise(()=>{})},dirty);await p.close();
+  await p.evaluate(async s=>{for(let i=0;i<100&&(saving||savePending);i++){await flushSave();await new Promise(r=>setTimeout(r,50))}   // il primo salvataggio dell'app non deve arrivare dopo i dati di prova
+    await idb.kv.put('state',s);Storage.prototype.setItem=function(){};idb.kv.put=()=>new Promise(()=>{})},dirty);await p.close();
   const ids=[];for(let k=0;k<2;k++){p=await open(c);ids.push(await p.evaluate(async()=>{const o={ids:[...state.expenses,...state.incomes].map(e=>e.id+'='+e.amount+'@'+e.date).sort().join(),sal:state.salary['2026-03']};if(o)await flushSave();return o}));await p.close()}
   ok(ids[0].ids===ids[1].ids,'J2 dati sporchi: stessi id dopo due riaperture',ids[0].ids);
   ok(ids[0].ids.split(',').length===6&&ids[0].sal===1000&&/=12.5@2026-03-05/.test(ids[0].ids)&&/q=8@2026-02-28/.test(ids[0].ids)&&/=1250.3@2026-03-06/.test(ids[0].ids),'J3 righe leggibili tutte tenute (importi «12,50» e «1.250,30», data «05/03/2026», 30 febbraio → 28)');
