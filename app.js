@@ -22,13 +22,13 @@ const fp=t=>{let x=0x811c9dc5;for(const c of t){x^=c.charCodeAt(0);x=Math.imul(x
 const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggio - Hotel","Cibo - Supermercato","Cibo - Caffè/Bar","Trasporti - Carburante","Trasporti - Pedaggio","Trasporti - Trasporto/Consegna","Extra","Altro"];
 /* ---------------------------------------------------------------
    VERSIONE DELL'APP — da aggiornare a ogni nuova versione pubblicata
-   (deve coincidere con "version" nel file version.json), e NEWS va aggiornato: novità della Guida rapida).
+   (deve coincidere con "version" nel file version.json). Aggiorna anche NEWS: le novità della Guida rapida.
    SCHEMA: aumentalo SOLO se cambi il significato di dati esistenti;
    le versioni più vecchie smetteranno di sincronizzare e chiederanno di aggiornarsi.
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.87';
+const APP_VERSION='2026.12.88';
 /* giudice 74 · pagina e codice di versioni diverse (succede una volta, al passaggio da una versione precedente: il service worker
    VECCHIO cancella il codice vecchio mentre la pagina vecchia lo sta ancora chiedendo, e su GitHub Pages arriva il codice nuovo).
    Una sola ricarica (per versione, ricordata nella scheda) rimette insieme pagina e codice della stessa versione. */
@@ -1143,7 +1143,8 @@ async function renderStorage(){
   const pSize=photos.reduce((s,e)=>s+(e.receipt.size||0),0), dSize=pdfs.reduce((s,p)=>s+(p.size||0),0);
   const pLocal=photos.filter(e=>localKeys.has(e.receipt.fid)||e.receipt.data);
   const pLocalSize=pLocal.reduce((s,e)=>s+(e.receipt.size||0),0);
-  const dk=hrGen+'|'+idxN;if(renderStorage.k!==dk){renderStorage.k=dk;renderStorage.sz=new Blob([JSON.stringify(state)]).size}const dataSize=renderStorage.sz;   // serializzare tutto costa: solo quando i dati cambiano
+  const dk=hrGen+'|'+idxN;if(renderStorage.k!==dk){if(window.requestIdleCallback){await new Promise(r=>requestIdleCallback(r,{timeout:600}));if(run!==storageRun)return}   // 88: dopo aver mostrato la pagina
+    renderStorage.k=dk;renderStorage.sz=new Blob([JSON.stringify(state)]).size}const dataSize=renderStorage.sz;   // serializzare tutto costa: solo quando i dati cambiano
   $('stStats').innerHTML=[
     ['Dati (movimenti, budget…)',fmtMB(dataSize),`${state.expenses.length+state.incomes.length} movimenti`],
     ['Foto degli scontrini',fmtMB(pSize),`${photos.length} foto · ${pLocal.length} su questo dispositivo`],
@@ -1548,11 +1549,17 @@ function saveExpense(){
 }
 function duplicateExpense(){
   const{e,kind}=findItem($('eId').value);if(!e)return;
-  const[Y,M,D]=e.date.split('-').map(Number), nk=nextYm(ym(Y,M)), [ny,nm]=nk.split('-').map(Number);
+  const on=DATE_RE.test($('eDate').value)?$('eDate').value:e.date;
+  const[Y,M,D]=on.split('-').map(Number), nk=nextYm(ym(Y,M)), [ny,nm]=nk.split('-').map(Number);
   const date=`${nk}-${pad(Math.min(D,new Date(ny,nm,0).getDate()))}`;
   // B76: copia vera, come «Duplica» della selezione: prima la copia condivideva con l'originale la divisione (cambiando l'importo
   // di una cambiava il totale dell'altra) e la foto (eliminando le foto vecchie, la copia restava con una foto che non c'è più)
   const copy={...JSON.parse(JSON.stringify(e)),id:newId(),date,u:now()};delete copy.rec;delete copy.receipt;delete copy.split;
+  // 88: si copia quello che vedi nella finestra (prima le modifiche non ancora salvate si perdevano senza dirlo); l'originale non cambia
+  const a=parseNum($('eAmount').value),tg=$('eTag').value.replace(/\s+/g,' ').trim().slice(0,30);
+  if(a>0&&a<=MAX_AMT)copy.amount=a;copy.note=$('eNote').value.trim();if(tg)copy.tag=tg;else delete copy.tag;
+  if(!$('eAcc').hidden){if($('eAcc').value)copy.acc=$('eAcc').value;else delete copy.acc}
+  if(kind==='expenses'&&$('eCat').value&&$('eCat').value!==NEW_CAT)copy.category=$('eCat').value;
   state[kind].push(copy);
   closeModal();save();
   toast('Copiata al '+itDate(date),{label:'Vai',fn:()=>setSel(date)});
@@ -3567,6 +3574,9 @@ async function syncNow(manual){
     let changed=false,generated=0;
     if(!g.notModified){
       const text=readChunks(g.files,'budget.enc');
+      // 88: è il testo che ha appena inviato questo dispositivo e qui non è cambiato niente: inutile decifrarlo, unirlo e confrontarlo (succedeva dopo ogni spesa)
+      const mySent=syncSt.sent&&!sync.dirty&&text===syncSt.sent.t&&changeSeq===syncSt.sent.seq&&sync.key===syncSt.sent.k&&sync.gistId===syncSt.sent.g;   // stessa chiave e stesso cloud, altrimenti si controlla tutto
+      if(mySent){await adoptSharedToken(g.files['token.enc']?.content);sync.etag=g._etag||null}else{
       let remote=null,raw=null,plain=null;
       if(text){
         try{plain=await decrypt(text,undefined,'budget.enc');await yieldNow();raw=JSON.parse(plain)}
@@ -3585,15 +3595,18 @@ async function syncNow(manual){
       let mine=null;await yieldNow();
       for(let k=0;k<3&&mine==null;k++){const S1=state,q1=changeSeq;mine=await stableAsync(shared(state),()=>state===S1&&changeSeq===q1);if(state!==S1||changeSeq!==q1)mine=null}
       if(mine==null)mine=stable(shared(state));
+      const sentSeq=changeSeq;
       changed=before==null||mine!==before||generated>0;
       // il cloud contiene già esattamente questo testo: niente da inviare (prima si ricalcolava anche il testo del cloud)
       let upload=!remote;
       if(!upload&&plain!==mine){const q2=changeSeq,rs=await stableAsync(shared(remote),()=>changeSeq===q2);upload=rs==null||changeSeq!==q2||mine!==rs}
       if(upload){
-        const files={};writeChunks(files,g.files,'budget.enc',await encrypt(mine));
+        const files={},sendK=sync.key,enc=await encrypt(mine);writeChunks(files,g.files,'budget.enc',enc);syncSt.sent=null;
         await gh('/gists/'+sync.gistId,{method:'PATCH',body:{files}});
+        syncSt.sent={t:enc,seq:sentSeq,k:sendK,g:sync.gistId};
         sync.etag=null;                 // il cloud è cambiato: il prossimo controllo scarica la nuova versione
       }else sync.etag=g._etag||null;
+      }
     }
     await syncPdfs();
     if(changeSeq===seq)sync.dirty=false; // modifiche fatte durante la sincronizzazione: restano "in attesa"
@@ -3886,10 +3899,10 @@ on('moves','click',ev=>{if(!ev.target.closest('[data-fut-tog]'))return;local.fut
 
 // Budget per categoria e regole ricorrenti
 on('budgetList','change',ev=>{
-  const c=ev.target.dataset.budget;
+  const c=ev.target.dataset.budget,old=c!=null?state.budgets[c]:0;
   // conferma visibile: prima il budget si salvava senza nessun messaggio
   if(c!=null&&setMapValue('budgets',c,ev.target.value,ev.target,isSubLimit(c)?'Sotto-limite':'Budget')){markBud('c:'+c);setTimeout(render);const v=state.budgets[c],g=isSubLimit(c)?grpOf(c):null,w=g?'Sotto-limite':'Budget';
-    toast(v?`${w} di ${c}: ${euro(v)} al mese – salvato`+(g&&v>=g.budget?` · è più alto del budget del gruppo «${g.name}» (${euro(g.budget)}): non avviserà prima del gruppo`:''):`${w} di ${c} tolto`)}
+    toast(v?`${w} di ${c}: ${euro(v)} al mese – salvato`+(g&&v>=g.budget?` · è più alto del budget del gruppo «${g.name}» (${euro(g.budget)}): non avviserà prima del gruppo`:''):`${w} di ${c} tolto`,old===v?null:{label:'Annulla',fn:()=>{if(state.budgets[c]!==v)return;if(old)state.budgets[c]=old;else delete state.budgets[c];stamp('budgets',c);markBud('c:'+c);save();toast('Budget di prima rimesso')}})}
 });
 on('budgetList','keydown',ev=>{if(ev.key==='Enter'&&ev.target.dataset.budget!=null)ev.target.blur()});
 on('recList','click',ev=>{
@@ -3919,8 +3932,11 @@ on('suspects','click',ev=>{
   const b=ev.target.closest('button');if(!b)return;
   const e=state.expenses.find(x=>x.id===(b.dataset.fix||b.dataset.ok));if(!e)return;
   if(b.dataset.fix){
-    const old=e.amount;e.amount=round2(old/100);e.u=nowFor(e);const annCh=annMoved(e,e.date,old);save();
-    toast(`${euro(old)} → ${euro(e.amount)}`,{label:'Annulla',fn:()=>{const x=findItem(e.id).e;if(!x)return;x.amount=old;x.u=nowFor(x);annBack(annCh);save()}});
+    const old=e.amount,o=structuredClone(e),debts=[];e.amount=round2(old/100);
+    // 88: spesa divisa: anche il totale e la parte dell'altra persona (prima restava un debito 100 volte più grande)
+    if(e.split){e.split.total=round2(e.split.total/100);for(const d of state.debts)if(d.exp===e.id&&!d.settled){const b={...d};d.amount=round2(d.amount/100);d.u=nowFor(d);debts.push([b,{...d}])}}
+    e.u=nowFor(e);const p=structuredClone(e),annCh=annMoved(e,e.date,old);idxValid=false;save();
+    toast(`${euro(old)} → ${euro(e.amount)}`,{label:'Annulla',fn:()=>{const x=findItem(e.id).e;if(!x)return;undoRec(x,o,p);for(const[b,a]of debts){const d=state.debts.find(v=>v.id===b.id);if(d)undoRec(d,b,a)}annBack(annCh);idxValid=false;save()}});
   }else{state.meta.okIds.push(e.id);save();toast('Segnato come corretto')}
 });
 on('modal','click',ev=>{if(ev.target===$('modal'))closeModal()});
@@ -4165,6 +4181,11 @@ function subLimNotice(){
    (t_n87_novita.js controlla che ci sia) e togli la più vecchia oltre le cinque. Ogni voce: [titolo, spiegazione, pulsante, dove porta] */
 const newsGo=(tab,id)=>()=>{show(tab);let n=0;const go=()=>{$(id).scrollIntoView({block:'start'});if(++n<5)setTimeout(go,50)};setTimeout(go,30)};   // più volte: i riquadri lontani prendono l'altezza vera solo quando si avvicinano
 const NEWS=[
+  {v:'2026.12.88',d:'1 gennaio 2027',i:[
+    ['«Annulla» sui budget','Se cambi o togli un budget per sbaglio, nel messaggio in basso c\'è <b>Annulla</b>.','Apri Piani',()=>{show('budget');scrollTo(0,0)}],
+    ['«Duplica» copia quello che vedi','Se hai cambiato importo o nota senza salvare, la copia li tiene. La spesa di partenza resta com\'era.'],
+    ['Spese divise e «÷100»','Correggendo un importo sospetto si corregge anche la parte dell\'altra persona.','Apri Impostazioni',newsGo('dati','suspects')],
+    ['Sincronizzazione più leggera','Dopo ogni spesa il telefono lavora molto meno, soprattutto con anni di movimenti.']]},
   {v:'2026.12.87',d:'1 gennaio 2027',i:[
     ['Novità nella Guida rapida','Da <b>Impostazioni → Versione e aggiornamenti → Guida rapida</b> vedi prima le ultime novità, poi la guida di sempre.']]},
   {v:'2026.12.86',d:'1 gennaio 2027',i:[
@@ -4177,9 +4198,7 @@ const NEWS=[
     ['Cambio del token','Se lo cambi su un dispositivo, sull\'altro <b>Sincronizza ora</b> prende subito quello nuovo.','Apri Sincronizzazione',newsGo('dati','syncCard')]]},
   {v:'2026.12.84',d:'1 gennaio 2027',i:[
     ['Immagine a tutto schermo e vetro','Montagne di giorno o di notte dietro ai riquadri. Si mettono e si tolgono in <b>Aspetto → Sfondo</b>; per avere tutto il nuovo aspetto premi <b>Predefinito</b>.','Apri Aspetto',newsGo('dati','lookCard')],
-    ['PIN più riservato','Con il PIN a tempo anche le finestre aperte si nascondono quando lasci l\'app.','Apri Sicurezza',newsGo('dati','secCard')]]},
-  {v:'2026.12.83',d:'1 gennaio 2027',i:[
-    ['«Oggi puoi spendere» parte dai budget','Budget totale meno spese fatte, fisse in arrivo e quota delle annuali, diviso i giorni che restano. Tocca la <b>i</b> accanto alla cifra per vedere il conto.','Apri la Home',()=>{show('dash');scrollTo(0,0)}]]}
+    ['PIN più riservato','Con il PIN a tempo anche le finestre aperte si nascondono quando lasci l\'app.','Apri Sicurezza',newsGo('dati','secCard')]]}
 ];
 function newsHtml(){
   let n=0;return NEWS.map((x,k)=>{const open=n<3;n+=x.i.length;
@@ -5626,7 +5645,7 @@ function drawGroupColors(){
   $('budgetList').addEventListener('change',ev=>{
     const id=ev.target.dataset.gBudget;if(id==null)return;const g=state.groups.find(x=>x.id===id);
     const v=ev.target.value.trim()?parseNum(ev.target.value):0;if(Number.isNaN(v)||v<0)return invalid(ev.target,'Budget non valido: scrivi solo la cifra, es. 300 (vuoto = nessun budget)');
-    const subB=subSet();g.budget=round2(v);g.u=nowFor(g);markBud('g:'+g.id);const subTxt=subChangeTxt(subB);save();toast((g.budget?`Budget di ${g.name}: ${euro(g.budget)} al mese – salvato`:`Budget di ${g.name} tolto`)+subTxt);
+    const subB=subSet(),old=g.budget||0;g.budget=round2(v);const nv=g.budget;g.u=nowFor(g);markBud('g:'+g.id);const subTxt=subChangeTxt(subB);save();toast((g.budget?`Budget di ${g.name}: ${euro(g.budget)} al mese – salvato`:`Budget di ${g.name} tolto`)+subTxt,old===nv?null:{label:'Annulla',fn:()=>{const x=state.groups.find(y=>y.id===id);if(!x||x.budget!==nv)return;x.budget=old;x.u=nowFor(x);markBud('g:'+id);save();toast('Budget di prima rimesso')}});
   });
   $('styleGroup').addEventListener('change',ev=>{if(styleCat){setCatGroup(styleCat,ev.target.value);save();toast('Spostata in '+(grpOf(styleCat)?.name||'"Altre categorie"'))}});
 })();

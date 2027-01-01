@@ -42,6 +42,7 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
+| **2026.12.88** | **Sincronizzazione più leggera** dopo ogni spesa (l'app non rielabora più ciò che ha appena inviato); **«Annulla»** quando cambi o togli un budget; «÷100» corregge anche la parte dell'altra persona nelle spese divise; «Duplica» copia quello che vedi nella finestra |
 | **2026.12.87** | **Guida rapida** con le **novità**: in Impostazioni → Versione e aggiornamenti il pulsante mostra prima le ultime funzioni, con dove trovarle e un pulsante che ti ci porta, poi la guida di sempre. Funziona anche senza rete |
 | **2026.12.86** | 2 esperti + giudice: **«Annulla»** disfa solo la tua azione (prima, dopo «Organizza in gruppi», un'importazione o una selezione multipla, poteva cancellare ciò che era arrivato da un altro dispositivo); spese divise coi saldi giusti dalla selezione multipla; **riporto** uguale in Home, avvisi, Salute e chiusura del mese; **«Salva» sempre visibile** in basso sul telefono; budget in Piani leggibili con testo grande; ricerca vuota più utile; stampa col titolo al suo posto |
 | **2026.12.85** | Controllo generale: riquadro del saldo **«Pieno»** leggibile con ogni colore (prima con oro, verde e turchese il bianco si leggeva poco); dopo un cambio di token **«Sincronizza ora»** prende subito quello nuovo, senza aspettare un minuto; aprendo una finestra il cursore non ti sposta più dal campo che hai già toccato |

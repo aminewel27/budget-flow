@@ -1,8 +1,9 @@
 {
-  "version": "2026.12.87",
+  "version": "2026.12.88",
   "date": "01/01/2027",
   "notes": [
-    "Guida rapida: ora mostra anche le ultime novità, con un pulsante che ti porta alla funzione o all'impostazione",
-    "La trovi in Impostazioni, Versione e aggiornamenti, Guida rapida"
+    "Sincronizzazione più leggera dopo ogni spesa: il telefono lavora molto meno",
+    "Budget cambiato o tolto per sbaglio: ora c'è «Annulla» nel messaggio",
+    "Spese divise: «÷100» corregge anche la parte dell'altra persona; «Duplica» copia quello che vedi"
   ]
 }

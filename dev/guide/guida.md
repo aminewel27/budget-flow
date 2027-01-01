@@ -293,6 +293,7 @@ Per le spese che cambiano molto da un mese all'altro (bollette che arrivano ogni
 Esempio: Bollette con 60 € al mese e «Solo avanzo». A gennaio non arriva niente (avanzo 60 €), a febbraio la bolletta da 115 €: il budget di febbraio è 60 + 60 = 120 €, quindi resti in linea, e passano 5 € a marzo.
 - Il riporto vale dal mese in cui lo attivi e **si azzera ogni gennaio**.
 - Il budget del mese con il riporto compare in Piani, nella Home, in «Oggi puoi spendere», nel riepilogo del mese, negli avvisi, nella chiusura del mese e in Salute finanziaria; sotto il budget vedi «↻ +65 € di riporto dai mesi prima». Il pulsante ↻ è colorato quando il riporto è acceso.
+- Se cambi o togli un budget per sbaglio, premi {{Annulla}} nel messaggio in basso.
 - Toccando di nuovo ↻ cambi scelta o premi {{Spegni il riporto}}. I sotto-limiti dentro un gruppo non hanno riporto; il file Excel mostra il budget mensile senza riporto.
 
 !(gruppo.jpg) Creare un gruppo
