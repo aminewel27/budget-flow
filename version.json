@@ -1,10 +1,10 @@
 {
-  "version": "2026.12.83",
+  "version": "2026.12.84",
   "date": "01/01/2027",
   "notes": [
-    "«Oggi puoi spendere» parte dal totale dei tuoi budget: lo stipendio non lo cambia più",
-    "Toglie le spese fisse, la quota delle spese annuali e quello che hai già speso, poi divide per i giorni che restano",
-    "Il pulsante «i» accanto alla cifra mostra il conto passo per passo, dice quali spese fisse aspetta e ti avvisa se i budget superano le entrate",
-    "Se non hai budget, il conto parte dalle entrate come prima"
+    "Nuovo design: un paesaggio a tutto schermo, di giorno col tema chiaro e di notte col tema scuro, e riquadri di vetro",
+    "Testi, spazi e pulsanti più ordinati: la cosa importante di ogni schermata si vede subito",
+    "Se avevi già scelto l'aspetto, resta il tuo. L'immagine si mette o si toglie in Impostazioni, Aspetto, Sfondo",
+    "Sicurezza: con il PIN a tempo anche le finestre aperte si nascondono quando lasci l'app"
   ]
 }

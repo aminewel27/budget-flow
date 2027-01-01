@@ -531,7 +531,7 @@ L'icona sulla schermata Home del telefono e sul desktop resta quella ufficiale (
 ## Colori e forme
 - **Tema** (sul telefono si cambia solo qui; sul computer anche con l'icona in alto): automatico, chiaro, scuro o **nero** (nero vero, ideale per gli schermi OLED e di sera).
 - **Colore principale** e **secondo colore** della sfumatura: dalla tavolozza o qualsiasi colore con il selettore arcobaleno.
-- **Sfondo** (tinta unita, sfumato, puntini, quadretti), **stile dei riquadri** (ombra, bordo, piatto, vetro), **carattere** (moderno, sistema, arrotondato, elegante), riquadro del saldo, angoli, icone delle categorie.
+- **Sfondo** (immagine, tinta unita, sfumato, puntini, quadretti), **stile dei riquadri** (ombra, bordo, piatto, vetro), **carattere** (moderno, sistema, arrotondato, elegante), riquadro del saldo, angoli, icone delle categorie.
 
 ## Interfaccia (solo questo dispositivo)
 - **Densità** e **animazioni**.
@@ -540,6 +540,12 @@ L'icona sulla schermata Home del telefono e sul desktop resta quella ufficiale (
 - **Scheda all'apertura**: per esempio Movimenti invece della Home.
 - **Sposta i riquadri**: in Home, Grafici, Anno, Piani e Impostazioni premi ✥ in alto (sul computer); sul telefono vai in **Impostazioni → Aspetto → Sposta o nascondi i riquadri** e scegli la scheda. Ogni riquadro mostra una maniglia viola: tienila premuta e trascina il riquadro dove vuoi, oppure usa ↑ ↓. Con **Nascondi** togli quelli che non usi (restano sbiaditi finché sei in modifica, così puoi farli ricomparire). Premi **Fine**; **Ordine iniziale** rimette tutto com'era. L'ordine vale solo per quel dispositivo, così telefono e PC possono essere diversi.
 - **Home**: le stesse scelte anche come elenco, con le frecce ↑ ↓ (l'aggiunta rapida resta sempre visibile).
+
+**Immagine e vetro**
+- **Sfondo → Immagine**: un paesaggio a tutto schermo, montagne di giorno col tema chiaro e di notte con la luna col tema scuro. Segue i colori che scegli, funziona senza rete e non compare nelle stampe. È già attiva se non hai mai scelto l'aspetto; per toglierla scegli un altro sfondo.
+- **Riquadro del saldo → Vetro**: lascia vedere l'immagine dietro alla cifra di oggi. «Sfumato», «Pieno» e «Chiaro» funzionano come prima.
+- **Stile dei riquadri → Vetro**: riquadri leggermente trasparenti; barre e finestre sfocano quello che hanno dietro. Con «Animazioni spente» barre e finestre diventano piene; se nel telefono hai ridotto la trasparenza diventa pieno tutto.
+- **Predefinito** e **Ripristina l'aspetto** riportano immagine e vetro. Se li avevi premuti prima della versione 2026.12.84, l'app tiene l'aspetto di allora: per avere l'immagine premi **Predefinito**.
 
 Colori, logo, nome, sfondo, riquadri e carattere sono uguali su tutti i tuoi dispositivi (si sincronizzano); il resto vale solo per il dispositivo che stai usando. Il pulsante in alto a destra cambia al volo il tema.
 

@@ -42,6 +42,7 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
+| **2026.12.84** | Nuovo design: **immagine a tutto schermo** (montagne di giorno e di notte, disegnata nell'app, senza rete), **vetro a tre livelli**, gerarchia visiva più chiara, spazi su griglia da 8 punti, caratteri su 8 misure. Le scelte già fatte in Aspetto restano. Col PIN a tempo anche le finestre aperte si nascondono in secondo piano. Cambiando scheda subito dopo aver chiuso una finestra non si torna più a quella di prima |
 | **2026.12.83** | «Oggi puoi spendere» parte dal **totale dei budget** e non dipende più dallo stipendio: budget − spese fisse − quota annuale − già speso, diviso i giorni rimasti. Il pulsante «i» mostra il conto passo per passo |
 | **2026.12.82** | Spese annuali: la spesa esce per intero nel suo mese e si **recupera** a quote fino alla scadenza, poi finisce; niente «da pagare» e **nessun rinnovo** se non lo scegli tu. Unione tra dispositivi più sicura anche per riporto e budget, «Annulla» delle modifiche multiple sempre efficace |
 | **2026.12.81** | Controllo generale: messaggi di errore visibili sopra le finestre, spese annuali aggiunte su due dispositivi offline tutte conservate, foto degli scontrini protette in «Ottimizza» e «Libera spazio», conti delle annuali corretti con durate particolari e rinnovi in anticipo o in ritardo |

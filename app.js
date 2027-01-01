@@ -28,7 +28,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.83';
+const APP_VERSION='2026.12.84';
 /* giudice 74 · pagina e codice di versioni diverse (succede una volta, al passaggio da una versione precedente: il service worker
    VECCHIO cancella il codice vecchio mentre la pagina vecchia lo sta ancora chiedendo, e su GitHub Pages arriva il codice nuovo).
    Una sola ricarica (per versione, ricordata nella scheda) rimette insieme pagina e codice della stessa versione. */
@@ -216,15 +216,19 @@ if(sync&&sync.renewOld&&typeof sync.renewOld==='object'&&sync.renewOld.gistId){r
 const LIST_KEYS=['loans','expenses','incomes','recurring','goals','goalMoves','groups','accounts','transfers','debts','docs'];   // elenchi con id: il ripristino di un backup li sostituisce anche sugli altri dispositivi (mutui compresi)
 const KNOWN_KEYS=['loans','expenses','incomes','recurring','goals','goalMoves','groups','accounts','transfers','debts','docs','catGroup','cats','salary','budgets','payslips','prefs','catStyle','stamps','tomb','meta','schema','okIds'];
 const HEX_RE=/^#[0-9a-f]{6}$/i;
-const PREF_DEF={accent:'',hero:'gradient',radius:'m',icons:'emoji',photo:'normal',accent2:'',bg:'plain',card:'shadow',font:'inter',logo:'happy',logoImg:'',title:'',subtitle:''};
+const PREF_DEF={accent:'',hero:'glass',radius:'m',icons:'emoji',photo:'normal',accent2:'',bg:'scene',card:'glass',font:'inter',logo:'happy',logoImg:'',title:'',subtitle:''};
+/* 84: predefiniti cambiati (immagine e vetro). PREF_OLD è il valore di prima, per chi l'aveva scelto quando era il predefinito: gli stili pronti e
+   «Ripristina» toglievano la voce e lasciavano solo la marca «prefs:…». Da qui in poi queste voci si scrivono sempre per esteso.
+   Un dispositivo fermo alla 83 ignora 'scene' e 'glass' del riquadro in alto: mostra i vecchi, tiene la marca, non riscrive il cloud */
+const PREF_OLD={bg:'plain',card:'shadow',hero:'gradient'};
 const ANN_MAX=60;
 // 81: controllo di UNA spesa annuale: una voce non valida si scarta da sola (prima spariva tutto l'elenco)
 const ANN_OK=x=>!!x&&typeof x==='object'&&typeof x.id==='string'&&x.id.length<=40&&typeof x.name==='string'&&x.name.length<=40&&Number.isFinite(x.amount)&&x.amount>0&&x.amount<1e9&&Number.isInteger(x.month)&&x.month>=1&&x.month<=12&&typeof x.cat==='string'&&x.cat.length<=80&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x.from)&&(x.start===undefined||/^\d{4}-(0[1-9]|1[0-2])$/.test(x.start))&&(x.lastId===undefined||(typeof x.lastId==='string'&&x.lastId.length<=80))&&(x.saved===undefined||(Number.isFinite(x.saved)&&x.saved>=0&&x.saved<1e9))&&(x.savedFor===undefined||/^\d{4}-(0[1-9]|1[0-2])$/.test(x.savedFor))&&(x.savedAt===undefined||/^\d{4}-(0[1-9]|1[0-2])$/.test(x.savedAt))&&(x.rin===undefined||(Number.isInteger(x.rin)&&x.rin>=1&&x.rin<=120))&&(x.stop===undefined||/^\d{4}-(0[1-9]|1[0-2])$/.test(x.stop))&&(x.was===undefined||(!!x.was&&typeof x.was==='object'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x.was.to)&&ANN_OK({id:'',name:'',amount:1,cat:'',...x.was,was:undefined})))&&(x.len===undefined||(Number.isInteger(x.len)&&x.len>=1&&x.len<=120))&&(x.paid===undefined||/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(x.paid));
-const PREF_OK={accent2:v=>v===''||HEX_RE.test(v),bg:v=>['plain','tint','dots','grid'].includes(v),card:v=>['shadow','border','flat','glass'].includes(v),
+const PREF_OK={accent2:v=>v===''||HEX_RE.test(v),bg:v=>['scene','plain','tint','dots','grid'].includes(v),card:v=>['shadow','border','flat','glass'].includes(v),
   font:v=>['inter','system','rounded','serif'].includes(v),logo:v=>['happy','piggy','coin','wallet','growth','sprout','euro','img'].includes(v),
   logoImg:v=>v===''||(typeof v==='string'&&v.length<200000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v)),
   title:v=>typeof v==='string'&&v.length<=24,subtitle:v=>typeof v==='string'&&v.length<=40,
-  accent:v=>v===''||HEX_RE.test(v),hero:v=>['gradient','solid','soft'].includes(v),radius:v=>['s','m','l'].includes(v),
+  accent:v=>v===''||HEX_RE.test(v),hero:v=>['glass','gradient','solid','soft'].includes(v),radius:v=>['s','m','l'].includes(v),
   icons:v=>['emoji','initial'].includes(v),photo:v=>['low','normal','high'].includes(v),
   needCats:v=>Array.isArray(v)&&v.length<=500&&v.every(x=>typeof x==='string'&&x.length<=80),nsGoal:v=>Number.isInteger(v)&&v>=1&&v<=7,
   budSince:v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length<=2000&&Object.values(v).every(x=>Number.isFinite(x)),
@@ -233,7 +237,9 @@ const PREF_OK={accent2:v=>v===''||HEX_RE.test(v),bg:v=>['plain','tint','dots','g
   carry:v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length<=500&&Object.entries(v).every(([k,x])=>/^[cg]:/.test(k)&&k.length<=90&&!!x&&typeof x==='object'&&['a','as'].includes(x.m)&&Number.isInteger(x.cap)&&x.cap>=1&&x.cap<=12&&/^\d{4}-\d{2}$/.test(x.from)),
   annual:v=>Array.isArray(v)&&v.length<=ANN_MAX&&v.every(ANN_OK)};
 const LOCAL_DEF={theme:'auto',scale:'1',density:'comfort',motion:'on',nav:'labels',start:'dash',keys:'off'};
-const pref=k=>state?.prefs?.[k]||PREF_DEF[k];
+/* Valore effettivo di una voce di Aspetto: la scelta; altrimenti il predefinito. Per sfondo, riquadri e riquadro in alto:
+   «mai scelto» = né voce né marca → aspetto nuovo; marca senza voce → PREF_OLD. I due vetri accompagnano l'immagine: con un altro sfondo scelto a mano restano i vecchi */
+const pref=k=>state?.prefs?.[k]||(k in PREF_OLD&&(state?.stamps?.['prefs:'+k]||(k!=='bg'&&pref('bg')!=='scene'))?PREF_OLD[k]:PREF_DEF[k]);
 const lpref=k=>local[k]||LOCAL_DEF[k];
 /* Nome di categoria accettabile nei dati: al massimo 80 caratteri, non vuoto o fatto di soli spazi, non «__proto__»
    (si usa in normalize e in adoptCats, così una categoria riadottata ha sempre lo stesso nome che avrà dopo la ricarica) */
@@ -684,6 +690,7 @@ function show(id){
   // '#/' evita che il browser scorra fino alla sezione. Dalla Home a un'altra scheda si aggiunge un passo alla cronologia:
   // così il tasto Indietro del telefono riporta alla Home invece di chiudere l'app
   if(location.hash!=='#/'+id){const from=hashTab()||'dash';if(id!=='dash'&&from==='dash'&&!history.state?.sheet)history.pushState({t:1},'','#/'+id);else history.replaceState(null,'','#/'+id)}
+  if(DLGH.skip)DLGH.tab='#/'+id;   // 84: il passo di una finestra appena chiusa si sta ancora togliendo (vedi popstate)
   render();
 }
 function setSel(date){
@@ -882,7 +889,7 @@ function renderCats(){
   const tot=Object.values(map).reduce((a,b)=>a+b,0)||1;
   const budTot=Object.values(state.budgets).reduce((a,b)=>a+b,0);
   const budSpent=Object.keys(state.budgets).reduce((s,c)=>s+(map[c]||0),0);
-  let html=budTot?`<p class="muted num" style="margin:0 0 6px">Categorie con budget: ${euro(budSpent)} di ${euro(budTot)}</p>`:'';
+  let html=budTot?`<p class="muted num" style="margin:0 0 var(--sp-2)">Categorie con budget: ${euro(budSpent)} di ${euro(budTot)}</p>`:'';
   html+=entries.sort((a,b)=>b[1]-a[1]).map(([c,v])=>{
     const b=state.budgets[c], col=catColor(c);
     let right,bar,barCol=col;
@@ -1076,12 +1083,12 @@ function renderMoves(){
     $('msAvgL').textContent=days&&mt!=='inc'&&mt!=='fut'?'Media/giorno':'Movimenti';
     $('msAvg').textContent=days&&mt!=='inc'&&mt!=='fut'?euro(round2(pastExp/days)):String(arr.length);
     $('msAvg').parentElement.title=days&&mt!=='inc'&&mt!=='fut'?`Spese ${curM&&!rg?'fino a oggi':'del periodo'} diviso ${days} giorni`:''}
-  const rgBtn=rg?`<button type="button" class="ghost small" data-mov-all style="margin:0 2px 8px">Mostra tutto l’archivio</button>`:'';
+  const rgBtn=rg?`<button type="button" class="ghost small" data-mov-all style="margin:0 2px var(--sp-2)">Mostra tutto l’archivio</button>`:'';
   // ricorrenti del mese in corso non ancora registrate: si vedono in «In programma» (non sono movimenti: non contano nei totali)
   const recs=!global&&!rg&&!ask&&ym()===tdM.slice(0,7)&&mt!=='inc'?heroMarks().out.flatMap(x=>x.items.filter(i=>i.rec).map(i=>({...i,date:x.date}))):[];
   if(!arr.length&&!recs.length){   // D1-4: mese vuoto senza ricerca né filtro: si dice cosa fare e c'è il pulsante per aggiungere
     const bare=!q&&!fc&&!rg&&!global&&!mt;
-    $('moves').innerHTML=rgBtn+(bare?`<div class="empty">Nessun movimento in ${esc(MONTHS[m-1].toLowerCase())}&nbsp;${y}.<br><button type="button" class="primary" data-mov-add style="margin-top:12px">＋ Aggiungi una spesa</button></div>`
+    $('moves').innerHTML=rgBtn+(bare?`<div class="empty">Nessun movimento in ${esc(MONTHS[m-1].toLowerCase())}&nbsp;${y}.<br><button type="button" class="primary" data-mov-add style="margin-top:var(--sp-2h)">＋ Aggiungi una spesa</button></div>`
       :mt==='fut'&&!q&&!fc?`<div class="empty">Niente in programma ${rg?'nel periodo':global?'':'in '+esc(MONTHS[m-1].toLowerCase())+'&nbsp;'+y}.</div>`:'<div class="empty">Nessun movimento trovato.</div>');return}
   const tagHead=q.startsWith('#')&&q.length>1?tagSummaryHtml(q,exp):'';
   const sub=new Map(),subI=new Map(),yNow=todayStr().slice(0,4);for(const{e,inc:i}of arr){const M=i?subI:sub;M.set(e.date,(M.get(e.date)||0)+e.amount)}
@@ -1135,7 +1142,7 @@ async function renderStorage(){
   const est=await navigator.storage?.estimate?.().catch(()=>null), pers=await navigator.storage?.persisted?.().catch(()=>null);
   if(run!==storageRun)return;
   $('stMeter').innerHTML=est?.quota?`<div class="meter"><i style="width:${Math.max(1,Math.min(100,est.usage/est.quota*100)).toFixed(1)}%"></i></div>
-    <p class="muted num" style="margin:0 0 4px">Il browser sta usando ${fmtMB(est.usage)} su ${fmtMB(est.quota)} disponibili${pers===true?' · archivio protetto dalla pulizia automatica ✓':pers===false?' · su iPhone conviene installare l\u2019app sulla schermata Home e attivare la sincronizzazione':''}.</p>`:'';
+    <p class="muted num" style="margin:0 0 var(--sp-1)">Il browser sta usando ${fmtMB(est.usage)} su ${fmtMB(est.quota)} disponibili${pers===true?' · archivio protetto dalla pulizia automatica ✓':pers===false?' · su iPhone conviene installare l\u2019app sulla schermata Home e attivare la sincronizzazione':''}.</p>`:'';
   const[mx]=PHOTO_Q[pref('photo')];
   $('photoHint').textContent=`Lato lungo fino a ${mx} px · circa ${pref('photo')==='low'?'80–150':pref('photo')==='high'?'250–450':'150–300'} KB a foto`;
   $('freeHint').textContent=sync
@@ -4525,7 +4532,7 @@ function renderLogo(){
 
 // ---------- Stili pronti ----------
 const PRESETS=[
-  {name:'Predefinito',v:{accent:'',accent2:'',hero:'gradient',radius:'m',font:'inter',bg:'plain',card:'shadow'}},
+  {name:'Predefinito',v:{accent:'',accent2:'',hero:'glass',radius:'m',font:'inter',bg:'scene',card:'glass'}},
   {name:'Oceano',v:{accent:'#0EA5E9',accent2:'#14B8A6',hero:'gradient',radius:'l',font:'inter',bg:'tint',card:'glass'}},
   {name:'Foresta',v:{accent:'#16A34A',accent2:'#84CC16',hero:'solid',radius:'l',font:'rounded',bg:'dots',card:'border'}},
   {name:'Tramonto',v:{accent:'#F97316',accent2:'#EC4899',hero:'gradient',radius:'l',font:'rounded',bg:'tint',card:'shadow'}},
@@ -4534,7 +4541,7 @@ const PRESETS=[
   {name:'Notte',v:{accent:'#6366F1',accent2:'#06B6D4',hero:'gradient',radius:'m',font:'inter',bg:'grid',card:'flat'}},
 ];
 function applyPreset(x){
-  for(const[k,v]of Object.entries(x.v)){if(v===PREF_DEF[k])delete state.prefs[k];else state.prefs[k]=v;stamp('prefs',k)}
+  for(const[k,v]of Object.entries(x.v)){if(v===PREF_DEF[k]&&!(k in PREF_OLD))delete state.prefs[k];else state.prefs[k]=v;stamp('prefs',k)}
   persist();applyTheme();renderLook();render();toast('Stile “'+x.name+'” applicato');
 }
 
@@ -4672,14 +4679,19 @@ function hexToHsl(hex){
   if(mx!==mn){const d=mx-mn;s=l>.5?d/(2-mx-mn):d/(mx+mn);h=(mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4)*60}
   return[Math.round(h),Math.round(s*100)];
 }
+const hslLum=(h,s,l)=>{s/=100;l/=100;const f=n=>{const k=(n+h/30)%12,v=l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1));return v<=.04045?v/12.92:((v+.055)/1.055)**2.4};return .2126*f(0)+.7152*f(8)+.0722*f(4)};   // luminanza
 // Dal colore scelto si ricavano le varianti per il tema scuro e per quello chiaro
 function accentCss(hex,hex2){
   if(!HEX_RE.test(hex)&&!HEX_RE.test(hex2))return'';
   if(!HEX_RE.test(hex))hex='#7B61FF';
   const[h,s0]=hexToHsl(hex), s=Math.min(s0,90), h2=HEX_RE.test(hex2)?hexToHsl(hex2)[0]:(h+24)%360;
   const dark=`--accent:hsl(${h} ${s}% 70%);--accent-2:hsl(${h2} ${s}% 64%);--accent-soft:hsl(${h} ${s}% 70% / .16);`;
-  const light=`--accent:hsl(${h} ${s}% 46%);--accent-2:hsl(${h2} ${s}% 46%);--accent-soft:hsl(${h} ${s}% 46% / .11);`;
-  const both=`--grad:linear-gradient(135deg,hsl(${h} ${s}% 54%) 0%,hsl(${h2} ${s}% 50%) 100%);--solid:hsl(${h} ${s}% 42%);`;
+  // 84: colori scelti chiari (oro, verde, turchese, arancio): il colore resta quello, cambia solo il testo. Tema chiaro: scritte nel colore più scure fino al contrasto AA; sui pulsanti inchiostro scuro dove il bianco non si leggerebbe
+  let fg=46;while(fg>16&&1.05/(hslLum(h,s,fg)+.05)<5.9)fg--;
+  const lum=()=>Math.max(hslLum(h,s,54-dn),hslLum(h2,s,50-dn));let dn=0;const ink=lum()>.3?'#0B1433':'#fff';
+  if(ink==='#fff')while(dn<8&&1.05/(lum()+.05)<4.55)dn++;   // rosso, rosa, grafite: fondo dei pulsanti più scuro di pochi punti, così il bianco arriva ad AA
+  const light=`--accent:hsl(${h} ${s}% 46%);--accent-2:hsl(${h2} ${s}% 46%);--accent-soft:hsl(${h} ${s}% 46% / .11);--accent-fg:hsl(${h} ${s}% ${fg}%);--accent-text:var(--accent-fg);`;
+  const both=`--grad:linear-gradient(135deg,hsl(${h} ${s}% ${54-dn}%) 0%,hsl(${h2} ${s}% ${50-dn}%) 100%);--solid:hsl(${h} ${s}% 42%);--accent-ink:${ink};`;
   return `:root{${dark}${both}}:root[data-theme="light"]{${light}}@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){${light}}}`;
 }
 function applyTheme(){
@@ -4706,8 +4718,12 @@ function applyTheme(){
   local.look={hero:pref('hero'),radius:pref('radius'),font:pref('font'),bg:pref('bg'),card:pref('card')};writeJSON(LOCAL_KEY,local);
   $('themeBtn').innerHTML=`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${THEME_IC[t]}</svg>`;
   $('themeBtn').title='Tema: '+THEME_NAME[t]+' — clicca per cambiare';
-  requestAnimationFrame(()=>document.querySelector('meta[name=theme-color]').content=getComputedStyle(document.body).backgroundColor);
+  requestAnimationFrame(()=>{   // barra di stato: lo sfondo, o il cielo della scena (color(srgb …) in cifre 0-255)
+    const sc=H.dataset.bg==='scene'&&document.querySelector('.scene .sSa'),c=sc&&getComputedStyle(sc.closest('.scene')).display!=='none'?getComputedStyle(sc).stopColor:getComputedStyle(document.body).backgroundColor,m=/^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/.exec(c);
+    document.querySelector('meta[name=theme-color]').content=m?`rgb(${m.slice(1).map(v=>Math.round(v*255)).join(', ')})`:c});
 }
+// 84: html.atTop = pagina in cima: con lo sfondo «Immagine» la barra in alto è trasparente (sotto non scorre nulla)
+if('IntersectionObserver'in window)new IntersectionObserver(e=>document.documentElement.classList.toggle('atTop',e.at(-1).isIntersecting)).observe($('topMark'));
 function setOpt(opt,scope,v){
   if(scope==='local'){if(v===LOCAL_DEF[opt])delete local[opt];else local[opt]=v;writeJSON(LOCAL_KEY,local)}
   else{state.prefs[opt]=v;stamp('prefs',opt);persist()}
@@ -4788,7 +4804,7 @@ on('logoFile','change',async()=>{
 on('lookReset','click',()=>{
   if(!confirm('Ripristinare l\u2019aspetto predefinito? (colori, logo, nome, caratteri, tema e Home; l\u2019immagine caricata come logo resta disponibile)'))return;
   for(const k of Object.keys(LOCAL_DEF))delete local[k];writeJSON(LOCAL_KEY,local);
-  for(const k of['accent','hero','radius','icons','accent2','bg','card','font','logo','title','subtitle']){delete state.prefs[k];stamp('prefs',k)}
+  for(const k of['accent','hero','radius','icons','accent2','bg','card','font','logo','title','subtitle']){if(k in PREF_OLD)state.prefs[k]=PREF_DEF[k];else delete state.prefs[k];stamp('prefs',k)}
   delete local.dash;writeJSON(LOCAL_KEY,local);
   persist();applyTheme();renderLook();render();toast('Aspetto predefinito ripristinato');
 });
@@ -5004,7 +5020,9 @@ if(typeof HTMLDialogElement!=='undefined'){const P=HTMLDialogElement.prototype,f
 // giudice 74: se la pagina si sta ricaricando (cambio profilo, aggiornamento, ricarica) il passo non si toglie: un «history.go»
 // partito in quel momento può annullare la ricarica
 window.addEventListener('beforeunload',()=>{DLGH.leaving=1});window.addEventListener('pageshow',()=>{DLGH.leaving=0});
-window.addEventListener('popstate',()=>{if(DLGH.skip){DLGH.skip--;return}
+window.addEventListener('popstate',()=>{if(DLGH.skip){DLGH.skip--;
+    // 84: scheda cambiata mentre si toglieva il passo della finestra appena chiusa: resta quella scelta (prima si tornava alla scheda di prima)
+    if(state&&!BF_LOCKED&&DLGH.tab&&DLGH.tab!==location.hash&&!/^#\/(collega|c)\//.test(location.hash)){if((hashTab()||'dash')==='dash')history.pushState({t:1},'',DLGH.tab);else history.replaceState(null,'',DLGH.tab)}DLGH.tab='';return}
   const lv=history.state?.dlg||0;
   for(const d of [...document.querySelectorAll('dialog[open]')].filter(d=>d._dlgLv>lv).sort((a,b)=>b._dlgLv-a._dlgLv)){
     const ev=new Event('cancel',{cancelable:true});d.dispatchEvent(ev);
@@ -5157,7 +5175,7 @@ async function renderSecurity(){
       :location.protocol==='file:'?'L’impronta funziona quando l’app è aperta dal suo indirizzo web (o installata).':'Questo dispositivo o browser non offre l’impronta / Face ID per le app web: puoi usare il PIN.';
   }
   const multi=profiles.list.length>1;
-  $('profList').innerHTML=profiles.list.map(x=>`<div class="profRow">${avatar(x.name,catColor(x.name))}<div class="nm"><b>${esc(x.name)}</b><span class="muted" style="font-size:12.5px">${x.id===PROFILE.id?'In uso adesso':x.id==='p0'?'Profilo principale':''}</span></div>${x.id===PROFILE.id?'':`<button class="small" data-prof="${x.id}">Apri</button>`}</div>`).join('');
+  $('profList').innerHTML=profiles.list.map(x=>`<div class="profRow">${avatar(x.name,catColor(x.name))}<div class="nm"><b>${esc(x.name)}</b><span class="muted" style="font-size:var(--fs-2)">${x.id===PROFILE.id?'In uso adesso':x.id==='p0'?'Profilo principale':''}</span></div>${x.id===PROFILE.id?'':`<button class="small" data-prof="${x.id}">Apri</button>`}</div>`).join('');
   $('profDel').hidden=PROFILE.id==='p0';
   $('profBadge').hidden=!multi;
   if(multi){$('profBadge').innerHTML=`<span class="av sm" style="--c:${catColor(PROFILE.name)}" aria-hidden="true">${esc(PROFILE.name[0].toUpperCase())}</span><span class="long"> ${esc(PROFILE.name)}</span>`;document.title='Budget Flow · '+PROFILE.name}
@@ -7683,12 +7701,12 @@ function renderImp(){
     const sub=t.dup||t.doubt||(t.upd?'Aggiorna la spesa già importata':'')||(t.note&&t.desc!==t.note?t.desc:'');
     return`<div class="impRow${t.sel?'':' off'}" data-i="${i}">
     <input type="checkbox" data-sel${t.sel?' checked':''} aria-label="Importa ${esc(t.note||t.desc)}">
-    <span class="d num">${itDate(t.date).slice(0,5)}<small class="muted" style="display:block;font-size:11px">${t.date.slice(0,4)}</small></span>
+    <span class="d num">${itDate(t.date).slice(0,5)}<small class="muted" style="display:block;font-size:var(--fs-2)">${t.date.slice(0,4)}</small></span>
     <span class="ds"><b title="${esc(t.desc)}">${esc(t.note||t.desc)}</b>${t.tag?` <span class="tagPill">🏷 ${esc(t.tag)}</span>`:''}<small class="${t.dup?'dup':t.doubt?'doubt':''}" title="${esc(sub)}">${t.doubt&&!t.dup?'❓ ':''}${esc(sub)}</small></span>
     <b class="num ${t.kind==='inc'||t.amount<0?'pos':''}">${t.kind==='inc'||t.amount<0?'+':'−'}${euro(Math.abs(t.amount))}</b>
     ${t.kind==='exp'?`<select data-cat aria-label="Categoria">${catOpts.replace(`<option>${esc(t.cat)}</option>`,`<option selected>${esc(t.cat)}</option>`)}</select>`
       :`<span class="tag">${t.sal?'→ Stipendio del mese':'Entrata'}</span>`}
-  </div>`}).join('')+(show.length>imp.limit?`<button class="ghost" id="impMore" style="width:100%;margin:6px 0">Mostra altri ${Math.min(300,show.length-imp.limit)} (ne restano ${show.length-imp.limit})</button>`:''):'<div class="empty">Nessun movimento da mostrare.</div>';
+  </div>`}).join('')+(show.length>imp.limit?`<button class="ghost" id="impMore" style="width:100%;margin:var(--sp-2) 0">Mostra altri ${Math.min(300,show.length-imp.limit)} (ne restano ${show.length-imp.limit})</button>`:''):'<div class="empty">Nessun movimento da mostrare.</div>';
   impGoLabel();
   const db=document.querySelector('#impFilter [data-f="doubt"]');db.hidden=!nDoubt;db.textContent=`Da controllare (${nDoubt})`;
   if(imp.filter==='doubt'&&!nDoubt)imp.filter='all';
@@ -8422,7 +8440,7 @@ function renderAccManage(){
     :'<div class="empty">Nessun conto per ora. Esempi: “Conto corrente” 🏦, “Carta” 💳, “Contanti” 💶.</div>';
   $('accMoveBtn2').hidden=L2.length<2;
   const tr=[...state.transfers].sort(byDateDesc).slice(0,8);
-  $('trfList').innerHTML=tr.length?`<h4 style="margin:14px 0 4px">Ultimi spostamenti</h4>`+tr.map(t=>{const f=accOf(t.from),to=accOf(t.to);return`<div class="trfRow"><span class="grow">${esc(f?.name||'?')} → ${esc(to?.name||'?')}<span class="muted">${itDate(t.date)}${t.note?' · '+esc(t.note):''}</span></span><b class="num">${euro(t.amount)}</b><button class="small ghost" data-trf-del="${t.id}" aria-label="Elimina spostamento">✕</button></div>`}).join(''):'';
+  $('trfList').innerHTML=tr.length?`<h4 style="margin:var(--sp-2h) 0 var(--sp-1)">Ultimi spostamenti</h4>`+tr.map(t=>{const f=accOf(t.from),to=accOf(t.to);return`<div class="trfRow"><span class="grow">${esc(f?.name||'?')} → ${esc(to?.name||'?')}<span class="muted">${itDate(t.date)}${t.note?' · '+esc(t.note):''}</span></span><b class="num">${euro(t.amount)}</b><button class="small ghost" data-trf-del="${t.id}" aria-label="Elimina spostamento">✕</button></div>`}).join(''):'';
 }
 (()=>{
   // aggiunta rapida
@@ -9638,7 +9656,7 @@ function renderHomeRecent(){
   const DF=DF_HR;hrMemo={k:mk};
   $('hrList').innerHTML=top.length?top.map(({e,inc})=>{const d=DF.format(new Date(e.date+'T12:00:00'));
     return inc?itemHtml(e,e.note||'Entrata','Entrata · '+d,true):itemHtml(e,e.note||e.category,(e.note?e.category+' · ':'')+d)}).join('')
-    :'<div class="empty">I movimenti che aggiungi appariranno qui.<br><button type="button" class="primary" data-hr-add style="margin-top:12px">＋ Aggiungi una spesa</button></div>';   // A1-9: stato vuoto con il pulsante, come in Movimenti
+    :'<div class="empty">I movimenti che aggiungi appariranno qui.<br><button type="button" class="primary" data-hr-add style="margin-top:var(--sp-2h)">＋ Aggiungi una spesa</button></div>';   // A1-9: stato vuoto con il pulsante, come in Movimenti
 }
 function budPins(){
   const all=[...activeBudgets().map(([c,b])=>({k:'c:'+c,name:c,b:effB('c:'+c,b),col:catColor(c),v:catMonth(c)})),
