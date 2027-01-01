@@ -27,7 +27,7 @@ const RESET=`state.expenses=[];state.incomes=[];state.recurring=[];state.groups=
   const before=await p.evaluate(()=>dailyAllowance()?.perDay??dailyAllowance()?.left);
   await p.evaluate(()=>$('loanDlg').querySelector('form').requestSubmit());
   await p.waitForTimeout(300);
-  const t1=await p.evaluate(()=>({txt:$('toast').textContent,btn:$('toast').querySelector('button')?.textContent||'',dlg:$('loanDlg').open,n:state.loans.length}));
+  const t1=await p.evaluate(()=>({err:$('lnErr').textContent,non:[...$('loanForm').querySelectorAll(':invalid')].map(x=>x.id).join(),txt:$('toast').textContent,btn:$('toast').querySelector('button')?.textContent||'',dlg:$('loanDlg').open,n:state.loans.length}));
   ok('prestito salvato e finestra chiusa',t1.n===1&&!t1.dlg,JSON.stringify(t1));
   ok('proposta della ricorrente con l\'importo della rata (250 €)',/ricorrente della rata/.test(t1.txt)&&/250,00/.test(t1.txt)&&/giorno 25/.test(t1.txt)&&t1.btn==='Crea ricorrente',JSON.stringify(t1));
   await p.click('#toast button');await p.waitForTimeout(300);

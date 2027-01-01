@@ -1463,6 +1463,7 @@ details.foldForm[open]>summary{margin-bottom:var(--sp-2)}
 html:is([data-hero="soft"],[data-hero="glass"]) .heroSub,html:is([data-hero="soft"],[data-hero="glass"]) .hCap,html:is([data-hero="soft"],[data-hero="glass"]) .hTile span{color:var(--muted)}
 html:is([data-hero="soft"],[data-hero="glass"]) .heroSub b,html:is([data-hero="soft"],[data-hero="glass"]) .hTile b{color:var(--text)}
 html:is([data-hero="soft"],[data-hero="glass"]) .hTile{background:var(--surface-2)}
+html[data-hero="solid"] .hTile{background:rgba(0,0,0,.18)}html[data-hero="solid"] :is(.heroLabel,.heroSub,.hCap,.hTile span){color:rgba(255,255,255,.94)}   /* 85: «Pieno» leggibile con ogni colore */
 html:is([data-hero="soft"],[data-hero="glass"]) .hTrack{background:var(--surface-2)}
 html:is([data-hero="soft"],[data-hero="glass"]) .hToday{background:var(--text);box-shadow:none}
 html:is([data-hero="soft"],[data-hero="glass"]) .hMark::after{background:var(--border-strong)}
@@ -3314,7 +3315,7 @@ html.lockPending :is(dialog,.addSheet,#toast,.gTip,#selBar){opacity:0!important}
 <input id="eCamPicker" type="file" accept="image/*" capture="environment" hidden>
 <input id="importFile" type="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=2026.12.84"></script>
+<script src="app.js?v=2026.12.85"></script>
 <script>/* se lo script non è arrivato (aggiornamento a metà senza rete) */if(typeof APP_VERSION==="undefined"){var b=document.getElementById("boot");if(b){b.hidden=false;b.innerHTML='<p style="max-width:22em;text-align:center;line-height:1.5">Aggiornamento non completato: collegati a internet e riapri l’app. I tuoi dati sono al sicuro sul telefono.</p><button type="button" style="margin-top:12px">Riprova</button>';b.querySelector("button").addEventListener("click",function(){location.reload()})}addEventListener("online",function(){location.reload()})}</script>
 </body>
 </html>

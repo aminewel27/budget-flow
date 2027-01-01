@@ -227,6 +227,8 @@ const sn=async p=>{await idle(p);await p.evaluate(()=>syncNow());await idle(p);r
   await A.evaluate(()=>{openRenewDlg();$('renewPass').value=$('renewPass2').value='nuova-passphrase-r2-lunga';$('renewGo').click()});
   await A.waitForFunction(()=>/Passo 3/.test($('renewMsg').textContent),null,{timeout:30000});await A.waitForTimeout(1500);
   const mid=await A.evaluate(()=>JSON.parse(localStorage.getItem(SYNC_KEY)).gistId);
+  for(let i=0;i<60;i++){const h=await cA.newPage();await h.route('**/*',x=>x.fulfill({contentType:'text/html',body:'<p>vuota</p>'}));await h.goto('file://'+APP);
+    const got=await h.evaluate(m=>Object.keys(localStorage).some(k=>(localStorage.getItem(k)||'').includes('"gistId":"'+m+'"')),mid).catch(()=>false);await h.close();if(got)break;await A.waitForTimeout(200)}   // come C2: Chromium passa localStorage alle altre pagine in ritardo
   await kill(A);GH.hang=null;
   const A2=await open(cA,{fixed:null});await A2.waitForTimeout(800);
   const after=await A2.evaluate(()=>({g:sync.gistId,p:sync.pdfGistId,n:state.expenses.length,ro:!!sync.renewOld,t:$('toast').textContent}));

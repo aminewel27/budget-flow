@@ -127,13 +127,15 @@ const A=await device(b,'A'),B=await device(b,'B',{phone:true});
   await A.waitForTimeout(2600);await idle(A);
   ok(!!e1.err&&e1.next&&GH.log.some(r=>r.dev==='A'),'B6) token revocato: errore chiaro, attesa crescente, ma una modifica riprova subito',JSON.stringify(e1));
   await A.evaluate(()=>autoSync());await A.waitForTimeout(200);
-  const nAuto=GH.log.length;await A.evaluate(()=>{syncSt.lastAuto=0;autoSync()});await A.waitForTimeout(500);await idle(A);
-  ok(GH.log.length===nAuto,'B7) durante l\'attesa il controllo automatico non ripete la richiesta');
+  const nA=()=>GH.log.filter(r=>r.dev==='A').length,nAuto=nA();await A.evaluate(()=>{syncSt.lastAuto=0;autoSync()});await A.waitForTimeout(500);await idle(A);
+  ok(nA()===nAuto,'B7) durante l\'attesa il controllo automatico non ripete la richiesta');
+  // 85: B prova subito prima del cambio (come fa da solo ogni 20 s): poi «Sincronizza ora» deve prendere il token nuovo senza aspettare un minuto
+  await syncDone(B);
   // «Cambia token» su A (il vecchio è già revocato): B prende il nuovo da solo e le spese ripartono nei due versi
   await A.evaluate(()=>openTokDlg());await A.fill('#tokNew',T2);await A.evaluate(()=>changeToken());
   await A.waitForFunction(()=>sync.token&&!syncSt.busy&&!$('tokDone').hidden,null,{timeout:60000});await A.evaluate(()=>$('tokDlg').close());await settle(A);await syncDone(A);
   await B.evaluate(()=>{state.expenses.push({id:'gB1',date:'2026-12-15',amount:8,category:'Altro',note:'dal telefono',u:now()});idxValid=false;save()});
-  await B.waitForTimeout(2500);await settle(B);await syncDone(B);await syncDone(A);
+  await B.waitForTimeout(3200);await settle(B);await B.evaluate(()=>syncNow(true));await settle(B);await syncDone(B);await syncDone(A);
   const tokB=await B.evaluate(()=>sync.token===null?null:sync.token.slice(-4));
   ok(tokB===T2.slice(-4)&&await A.evaluate(()=>state.expenses.some(e=>e.id==='gB1'))&&await B.evaluate(()=>state.expenses.some(e=>e.id==='gA6')),'B8) vecchio token revocato prima del cambio: il telefono prende il nuovo da solo, le spese passano nei due versi','token B …'+tokB);
   ok(await sharedText(A)===await sharedText(B),'B9) alla fine i due dispositivi hanno gli stessi dati');

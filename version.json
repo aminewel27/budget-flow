@@ -1,10 +1,9 @@
 {
-  "version": "2026.12.84",
+  "version": "2026.12.85",
   "date": "01/01/2027",
   "notes": [
-    "Nuovo design: un paesaggio a tutto schermo, di giorno col tema chiaro e di notte col tema scuro, e riquadri di vetro",
-    "Testi, spazi e pulsanti più ordinati: la cosa importante di ogni schermata si vede subito",
-    "Se avevi già scelto l'aspetto, resta il tuo. L'immagine si mette o si toglie in Impostazioni, Aspetto, Sfondo",
-    "Sicurezza: con il PIN a tempo anche le finestre aperte si nascondono quando lasci l'app"
+    "Il riquadro del saldo «Pieno» ora si legge bene con ogni colore, anche oro, verde e turchese",
+    "Se cambi il token su un dispositivo, sull'altro «Sincronizza ora» prende subito quello nuovo",
+    "Aprendo una finestra il cursore non ti sposta più dal campo che hai già toccato"
   ]
 }

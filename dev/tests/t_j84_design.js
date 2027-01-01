@@ -76,6 +76,8 @@ const vis=v=>p.evaluate(v=>{Object.defineProperty(document,'visibilityState',{va
 // 7 · pesi: nome < importo < cifra principale
 await go(p,'budget');ok('gerarchia: nome < importo < cifra principale',await p.evaluate(()=>{const W=q=>+getComputedStyle(document.querySelector(q)).fontWeight,S=q=>parseFloat(getComputedStyle(document.querySelector(q)).fontSize);return W('.bsHd .bsNm')<W('.bsHd .num b')&&W('.bsHd .num b')<W('.hero .big')&&S('.bsHd .num b')<S('.hero .big')&&S('.bsHd .bsNm')<=S('.hero .big')}));
 ok('nessun errore di pagina',!p.errs.length,p.errs.join());await p.context().close();
+// 85 · riquadro «Pieno»: bianco leggibile con ogni colore scelto (prima col turchese 1,67)
+{const q=await open(),bad=[];let min=99;for(const ac of['','#0EA5A4','#CA8A04','#F97316','#E11D48','#475569','#FFE600']){await look(q,{hero:'solid',theme:'light',accent:ac,bg:'plain',card:'shadow'});await visit(q,'dash');for(const x of await aa(q)){min=Math.min(min,x.r/x.lim*4.5);if(x.r<x.lim)bad.push(ac+' '+x.k+' '+x.r)}}ok('«Pieno» leggibile con 7 colori',!bad.length,'minimo '+min.toFixed(2)+' '+bad.slice(0,5).join('; '));await q.context().close()}
 // 8 · contrasto sui pixel
 const sizes=FULL?[['360',STR],['412',TEL],['pc',PC]]:[['412',TEL],['pc',PC]],views=FULL?['dash','avviso','dash@120','dash@700','dash@1500','mov','mov@400','dom','graf','anno','budget','budget@900','dati','dati@1400','finestra','piu']:['dash','avviso','dash@120','mov','budget','finestra'];
 for(const[sn,o]of sizes){p=await open(o);for(const t of FULL?['light','dark','black']:['light','dark'])for(const ac of FULL?['','#CA8A04','#16A34A','#E11D48']:['','#CA8A04']){await look(p,{theme:t,accent:ac});let n=0,min=99;const bad=[];

@@ -28,7 +28,7 @@ const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggi
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.84';
+const APP_VERSION='2026.12.85';
 /* giudice 74 · pagina e codice di versioni diverse (succede una volta, al passaggio da una versione precedente: il service worker
    VECCHIO cancella il codice vecchio mentre la pagina vecchia lo sta ancora chiedendo, e su GitHub Pages arriva il codice nuovo).
    Una sola ricarica (per versione, ricordata nella scheda) rimette insieme pagina e codice della stessa versione. */
@@ -53,6 +53,9 @@ const DATE_RE=/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, YM_RE=/^\d{4}-(0[
 
 // ---------- Helper ----------
 const $=id=>document.getElementById(id);
+// 85: cursore nel primo campo poco dopo l'apertura, ma solo se nel frattempo non ne hai già scelto un altro (prima quello che scrivevi finiva nel campo sbagliato)
+function focusSoon(id,ms){let a0;queueMicrotask(()=>{a0=document.activeElement});
+  setTimeout(()=>{const a=document.activeElement;if(a!==a0&&a!==$(id)&&a?.matches('input,select,textarea'))return;$(id).focus({preventScroll:id==='aAmount'})},ms)}
 const fmt=new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',useGrouping:'always'});   // 1.065,92 € come 21.200,00 € (di norma l'italiano non separa le 4 cifre)
 // «a agosto» → «ad agosto»
 const aMon=x=>(/^[aeiou]/i.test(x)?'ad ':'a ')+x;
@@ -1986,13 +1989,13 @@ function askBackup(light){
   const d=$('bkDlg');d.dataset.light=light?'1':'';
   $('bkPass1').value=$('bkPass2').value='';$('bkShow').checked=false;bkShowPass(false);$('bkMsg').textContent='';$('bkGo').disabled=false;$('bkPlain').disabled=false;
   $('bkTitle').textContent=light?'Backup leggero (senza foto)':'Backup completo';
-  d.showModal();setTimeout(()=>$('bkPass1').focus(),50);
+  d.showModal();focusSoon('bkPass1',50);
 }
 function bkShowPass(on){for(const id of['bkPass1','bkPass2'])$(id).type=on?'text':'password'}
 function bkClear(){$('bkPass1').value=$('bkPass2').value=''}
 let bkIn=null;   // ripristino in corso di un backup protetto: {o,res}
 function askBackupPass(o){
-  return new Promise(res=>{bkIn={o,res};$('bkInPass').value='';$('bkInMsg').textContent='';$('bkInGo').disabled=false;$('bkInDlg').showModal();setTimeout(()=>$('bkInPass').focus(),50)});
+  return new Promise(res=>{bkIn={o,res};$('bkInPass').value='';$('bkInMsg').textContent='';$('bkInGo').disabled=false;$('bkInDlg').showModal();focusSoon('bkInPass',50)});
 }
 (()=>{
   $('bkShow').addEventListener('change',ev=>bkShowPass(ev.target.checked));
@@ -3579,7 +3582,8 @@ async function syncNow(manual){
     // token revocato dopo un «Cambia token» fatto altrove: il nuovo token (cifrato) è nel Gist, leggibile senza token da chi ne conosce l'indirizzo
     // R1: si riprova anche più avanti (al massimo una volta al minuto), non solo al primo errore: se il token è stato revocato
     // PRIMA del «Cambia token» sull'altro dispositivo, il token nuovo arriva dopo e va preso senza dover ricaricare l'app
-    if(err.code===401&&Date.now()-(syncSt.anonAt||0)>=60e3){syncSt.anonAt=Date.now();if(await adoptTokenAnon()){syncSt.again=true;return}}   // finally: nuovo giro fra 300 ms col token nuovo
+    // 85: con «Sincronizza ora» subito (il messaggio d'errore dice proprio di premerlo: prima entro il minuto non faceva nulla)
+    if(err.code===401&&Date.now()-(syncSt.anonAt||0)>=(manual?3e3:60e3)){syncSt.anonAt=Date.now();if(await adoptTokenAnon()){syncSt.again=true;return}}   // finally: nuovo giro fra 300 ms col token nuovo
     syncSt.error=err.message;syncSt.offline=!!err.offline;
     if(manual)toast(err.offline?'Sei offline: le modifiche partiranno appena torna la connessione':'Sincronizzazione non riuscita: '+err.message);
     // nuovo tentativo automatico: 10 s, 20 s, 40 s… fino a 5 minuti
@@ -3651,7 +3655,7 @@ document.querySelector('.tabs').addEventListener('click',ev=>{const b=ev.target.
 // finché i dati non sono caricati, i pulsanti in alto e in basso non fanno nulla
 document.addEventListener('click',ev=>{if(!state&&ev.target.closest?.('.top,.tabs,.fab')){ev.stopImmediatePropagation();ev.preventDefault()}},true);
 on('backupBadge','click',()=>askBackup(false));
-on('syncBadge','click',()=>{if(sync)syncNow(true);else{show('dati');$('syncCard').scrollIntoView({block:'start'});setTimeout(()=>$('syncToken').focus(),300)}});
+on('syncBadge','click',()=>{if(sync)syncNow(true);else{show('dati');$('syncCard').scrollIntoView({block:'start'});focusSoon('syncToken',300)}});
 on('bannerDl','click',()=>askBackup(false));
 on('unsavedDl','click',()=>askBackup(false));
 on('bannerAuto','click',()=>{show('dati');$('abPick').click()});
@@ -4304,7 +4308,7 @@ function takeLinkFromUrl(hash=location.hash){
   if(sync){toast('Questo dispositivo è già collegato alla sincronizzazione');return false}
   pairIn=m[2];show('dati');
   $('pairCode').value='';$('pairPass').value='';$('pairMsg').textContent='';$('pairGo').disabled=false;
-  $('pairDlg').showModal();setTimeout(()=>$('pairCode').focus(),60);
+  $('pairDlg').showModal();focusSoon('pairCode',60);
   return true;
 }
 const fmtWait=s=>s<90?`${s} secondi`:`${Math.ceil(s/60)} minuti`;
@@ -4366,7 +4370,7 @@ async function adoptTokenAnon(){
   }catch{return false}
 }
 const syncIdle=async()=>{for(let i=0;syncSt.busy&&i<600;i++)await new Promise(r=>setTimeout(r,100))};
-function openTokDlg(){$('tokNew').value='';$('tokMsg').textContent='';$('tokForm').hidden=false;$('tokDone').hidden=true;$('tokSave').hidden=false;$('tokDlg').showModal();setTimeout(()=>$('tokNew').focus(),60)}
+function openTokDlg(){$('tokNew').value='';$('tokMsg').textContent='';$('tokForm').hidden=false;$('tokDone').hidden=true;$('tokSave').hidden=false;$('tokDlg').showModal();focusSoon('tokNew',60)}
 async function changeToken(){
   if(!sync)return;
   const t=$('tokNew').value.trim(),msg=$('tokMsg'),btn=$('tokSave');
@@ -4466,7 +4470,7 @@ function renderSyncHint(){
   $('syncBanner').hidden=!show;
   if(show)$('backupBanner').hidden=true;   // un avviso alla volta: prima la sincronizzazione
 }
-on('syncBannerGo','click',()=>{show('dati');$('syncCard').scrollIntoView({block:'start'});setTimeout(()=>$('syncToken').focus(),300)});
+on('syncBannerGo','click',()=>{show('dati');$('syncCard').scrollIntoView({block:'start'});focusSoon('syncToken',300)});
 on('syncBannerLater','click',()=>{local.syncSnooze=Date.now()+3*864e5;writeJSON(LOCAL_KEY,local);renderSyncHint()});
 
 
@@ -4691,7 +4695,8 @@ function accentCss(hex,hex2){
   const lum=()=>Math.max(hslLum(h,s,54-dn),hslLum(h2,s,50-dn));let dn=0;const ink=lum()>.3?'#0B1433':'#fff';
   if(ink==='#fff')while(dn<8&&1.05/(lum()+.05)<4.55)dn++;   // rosso, rosa, grafite: fondo dei pulsanti più scuro di pochi punti, così il bianco arriva ad AA
   const light=`--accent:hsl(${h} ${s}% 46%);--accent-2:hsl(${h2} ${s}% 46%);--accent-soft:hsl(${h} ${s}% 46% / .11);--accent-fg:hsl(${h} ${s}% ${fg}%);--accent-text:var(--accent-fg);`;
-  const both=`--grad:linear-gradient(135deg,hsl(${h} ${s}% ${54-dn}%) 0%,hsl(${h2} ${s}% ${50-dn}%) 100%);--solid:hsl(${h} ${s}% 42%);--accent-ink:${ink};`;
+  let sol=42;while(sol>14&&1.05/(hslLum(h,s,sol)+.05)<6.5)sol--;   // 85: riquadro del saldo «Pieno»: con oro, verde, turchese e arancio il bianco si leggeva poco, ora il fondo scende quanto serve
+  const both=`--grad:linear-gradient(135deg,hsl(${h} ${s}% ${54-dn}%) 0%,hsl(${h2} ${s}% ${50-dn}%) 100%);--solid:hsl(${h} ${s}% ${sol}%);--accent-ink:${ink};`;
   return `:root{${dark}${both}}:root[data-theme="light"]{${light}}@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){${light}}}`;
 }
 function applyTheme(){
@@ -5457,7 +5462,7 @@ function openGroupDialog(g){
   $('grpName').value=g?.name||'';$('grpBudget').value=g?.budget?numIn(g.budget):'';$('grpIcon').value=grpDraft.icon;$('grpDel').hidden=!g;
   $('grpEmoji').innerHTML=STYLE_EMOJI.map(e=>`<button type="button" data-gemo="${e}" aria-label="Simbolo ${e}">${e}</button>`).join('');
   grpDraft.subs=new Set(g?groupCats(g.id):[]);$('grpNewSubs').value='';drawGroupSubs();
-  drawGroupColors();$('grpDlg').showModal();setTimeout(()=>$('grpName').focus(),50);
+  drawGroupColors();$('grpDlg').showModal();focusSoon('grpName',50);
 }
 function drawGroupSubs(){
   const cats=[...state.cats].sort((a,b)=>(grpDraft.subs.has(b)-grpDraft.subs.has(a))||a.localeCompare(b,'it'));
@@ -7863,7 +7868,7 @@ function renderDashGoals(){
   const openGoal=g=>{
     editing=g?g.id:null;$('goalTitle').textContent=g?'Modifica obiettivo':'Nuovo obiettivo';
     $('gName').value=g?.name||'';$('gTarget').value=g?numIn(g.target):'';$('gDeadline').value=g?.deadline||'';$('gInit').value='';$('gInitWrap').hidden=!!g;
-    $('goalDlg').showModal();setTimeout(()=>$('gName').focus(),50);
+    $('goalDlg').showModal();focusSoon('gName',50);
   };
   $('btnNewGoal').addEventListener('click',()=>openGoal(null));
   $('gCancel').addEventListener('click',()=>$('goalDlg').close());
@@ -7882,7 +7887,7 @@ function renderDashGoals(){
     $('gMoveTitle').textContent=(sign>0?'Versa in “':'Preleva da “')+g.name+'”';
     const{saved,rest}=goalInfo(g);
     $('gMoveInfo').textContent=sign>0?`Messo da parte: ${euro(saved)}${rest>0?` · mancano ${euro(rest)}`:''}`:`Disponibile: ${euro(saved)}`;
-    $('gmAmount').value='';$('gmDate').value=todayStr();$('gmNote').value='';$('gMoveDlg').showModal();setTimeout(()=>$('gmAmount').focus(),50);
+    $('gmAmount').value='';$('gmDate').value=todayStr();$('gmNote').value='';$('gMoveDlg').showModal();focusSoon('gmAmount',50);
   };
   $('gmCancel').addEventListener('click',()=>$('gMoveDlg').close());
   $('gMoveForm').addEventListener('submit',ev=>{
@@ -8457,7 +8462,7 @@ function renderAccManage(){
   const openAcc=a=>{accEdit=a?a.id:null;accIcon=a?.icon||'🏦';$('accTitle').textContent=a?'Modifica conto':'Nuovo conto';$('accName').value=a?.name||'';
     $('accInit').value=a?numIn(accBalance(a)):'';$('accDel').hidden=!a;
     $('accHint').textContent=a?'Se il saldo non torna con quello della banca, scrivi qui il saldo vero di oggi: lo correggo da adesso in poi.':'Da oggi in poi il saldo si aggiorna con le spese e le entrate registrate su questo conto.';
-    drawAccEmoji();$('accDlg').showModal();setTimeout(()=>$('accName').focus(),50)};
+    drawAccEmoji();$('accDlg').showModal();focusSoon('accName',50)};
   $('accNewBtn').addEventListener('click',()=>openAcc(null));
   $('accCancel').addEventListener('click',()=>$('accDlg').close());
   $('accEmoji').addEventListener('click',ev=>{const b=ev.target.closest('[data-aemo]');if(b){accIcon=b.dataset.aemo;drawAccEmoji()}});
@@ -8477,7 +8482,7 @@ function renderAccManage(){
   // sposta soldi
   const openTrf=()=>{if(state.accounts.length<2){toast('Servono almeno due conti: creali in Impostazioni → Conti, contanti e debiti',{label:'Vai',fn:goAcc});return}
     const L2=sortedAccs();$('trfFrom').innerHTML=accOptions(L2[0].id);$('trfTo').innerHTML=accOptions((L2.find(a=>/contant|cash/i.test(a.name))||L2[1]).id);
-    $('trfAmount').value='';$('trfNote').value='';$('trfDate').value=todayStr();$('trfDlg').showModal();setTimeout(()=>$('trfAmount').focus(),50)};
+    $('trfAmount').value='';$('trfNote').value='';$('trfDate').value=todayStr();$('trfDlg').showModal();focusSoon('trfAmount',50)};
   for(const id of['accMoveBtn','accMoveBtn2'])$(id).addEventListener('click',openTrf);
   $('trfCancel').addEventListener('click',()=>$('trfDlg').close());
   $('trfForm').addEventListener('submit',ev=>{
@@ -8493,7 +8498,7 @@ function renderAccManage(){
   const setDir=v=>{dDir=v;$('dDirThey').classList.toggle('on',v==='they');$('dDirMe').classList.toggle('on',v==='me');$('dDirThey').setAttribute('aria-pressed',v==='they');$('dDirMe').setAttribute('aria-pressed',v==='me');
     $('dAccWrap').firstChild.textContent=v==='they'?'Usciti dal conto':'Entrati sul conto'};
   const openDebt=()=>{setDir('they');$('dPerson').value='';$('dAmount').value='';$('dNote').value='';$('dDate').value=todayStr();
-    const has=state.accounts.length>0;$('dAccWrap').hidden=!has;if(has)$('dAcc').innerHTML=accOptions(defaultAcc(),'Nessun conto');renderAddMore();$('debtDlg').showModal();setTimeout(()=>$('dPerson').focus(),50)};
+    const has=state.accounts.length>0;$('dAccWrap').hidden=!has;if(has)$('dAcc').innerHTML=accOptions(defaultAcc(),'Nessun conto');renderAddMore();$('debtDlg').showModal();focusSoon('dPerson',50)};
   for(const id of['debtAddBtn','debtAddBtn2'])$(id).addEventListener('click',openDebt);
   $('dDirThey').addEventListener('click',()=>setDir('they'));$('dDirMe').addEventListener('click',()=>setDir('me'));
   $('debtCancel').addEventListener('click',()=>$('debtDlg').close());
@@ -9819,7 +9824,7 @@ const addIsOpen=()=>!$('addSheet').hidden;
 function openAdd(date,noFocus){
   if(date&&DATE_RE.test(date))$('aDate').value=date;
   else if(!addIsOpen()&&Date.now()-(openAdd.closedAt||0)>10*60e3&&$('aDate').value!==(sel||todayStr())){$('aDate').value=sel||todayStr();renderFreq.dirty=true}   // dopo un po' si riparte dal giorno scelto, non da una data vecchia
-  if(addInline()){if(curTab!=='dash')show('dash');$('quickAdd').scrollIntoView({behavior:SMOOTH(),block:'center'});if(!noFocus)setTimeout(()=>$('aAmount').focus({preventScroll:true}),350);return}
+  if(addInline()){if(curTab!=='dash')show('dash');$('quickAdd').scrollIntoView({behavior:SMOOTH(),block:'center'});if(!noFocus)focusSoon('aAmount',350);return}
   {const sh=$('addSheet');   // pannello che si sta ancora chiudendo (animazione o Indietro in corso): il tocco su «+» lo riapre, non va perso
     if(!sh.hidden&&!sh.classList.contains('open')){
       clearTimeout(closeAdd.t);
@@ -9836,7 +9841,7 @@ function openAdd(date,noFocus){
   try{renderAddHints()}catch(err){logError(err,'aiuti del pannello +')}
   requestAnimationFrame(()=>requestAnimationFrame(()=>sh.classList.add('open')));
   $('addPanel').scrollTop=0;
-  if(!noFocus)setTimeout(()=>$('aAmount').focus({preventScroll:true}),60);
+  if(!noFocus)focusSoon('aAmount',60);
 }
 // riapertura chiesta mentre «Indietro» (della chiusura) era ancora in corso: si riapre quando è arrivato
 function reopenAdd(){clearTimeout(openAdd.rt);const r=openAdd.reopen;openAdd.reopen=null;const sh=$('addSheet');delete sh.dataset.closing;
@@ -10418,7 +10423,7 @@ function openLoan(L){
   $('lnFee').value=L?.fee?numIn(L.fee):'';$('lnBank').value=L?.bank?numIn(L.bank):'';
   lnEvs=L?L.ev.map(e=>({...e,ym:loanYM(L,e.k)})):[];
   $('lnDel').hidden=!L;$('lnErr').hidden=true;lnEvHtml();lnPreview();$('loanDlg').showModal();
-  if(!L)setTimeout(()=>$('lnName').focus(),50);
+  if(!L)focusSoon('lnName',50);
 }
 // «Debito residuo della banca»: di base dopo l'ultima rata già pagata
 function lnAddSaldo(){
