@@ -32,7 +32,7 @@ Il repository contiene **solo il programma**. I dati restano sui tuoi dispositiv
 
 ## Aggiornare l'app
 
-1. Cambia il numero di versione in `app.js` (`APP_VERSION`), in `index.html` (`app.js?v=…`) e in `version.json`.
+1. Cambia il numero di versione in `app.js` (`APP_VERSION`), in `index.html` (`app.js?v=…`) e in `version.json`. Aggiungi le novità in cima a `NEWS` in `app.js`: le mostra la Guida rapida.
 2. Carica i file modificati qui, sempre `index.html` e `app.js` insieme (Add file → Upload files → Commit changes).
 3. Dopo 1–2 minuti su ogni dispositivo compare **"Nuova versione disponibile → Aggiorna ora"**.
 
@@ -42,6 +42,7 @@ Dettagli e regole per chi modifica il codice: [LEGGIMI-AGGIORNAMENTI.txt](LEGGIM
 
 | Versione | Novità |
 |---|---|
+| **2026.12.87** | **Guida rapida** con le **novità**: in Impostazioni → Versione e aggiornamenti il pulsante mostra prima le ultime funzioni, con dove trovarle e un pulsante che ti ci porta, poi la guida di sempre. Funziona anche senza rete |
 | **2026.12.86** | 2 esperti + giudice: **«Annulla»** disfa solo la tua azione (prima, dopo «Organizza in gruppi», un'importazione o una selezione multipla, poteva cancellare ciò che era arrivato da un altro dispositivo); spese divise coi saldi giusti dalla selezione multipla; **riporto** uguale in Home, avvisi, Salute e chiusura del mese; **«Salva» sempre visibile** in basso sul telefono; budget in Piani leggibili con testo grande; ricerca vuota più utile; stampa col titolo al suo posto |
 | **2026.12.85** | Controllo generale: riquadro del saldo **«Pieno»** leggibile con ogni colore (prima con oro, verde e turchese il bianco si leggeva poco); dopo un cambio di token **«Sincronizza ora»** prende subito quello nuovo, senza aspettare un minuto; aprendo una finestra il cursore non ti sposta più dal campo che hai già toccato |
 | **2026.12.84** | Nuovo design: **immagine a tutto schermo** (montagne di giorno e di notte, disegnata nell'app, senza rete), **vetro a tre livelli**, gerarchia visiva più chiara, spazi su griglia da 8 punti, caratteri su 8 misure. Le scelte già fatte in Aspetto restano. Col PIN a tempo anche le finestre aperte si nascondono in secondo piano. Cambiando scheda subito dopo aver chiuso una finestra non si torna più a quella di prima |

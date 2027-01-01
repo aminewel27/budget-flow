@@ -22,13 +22,13 @@ const fp=t=>{let x=0x811c9dc5;for(const c of t){x^=c.charCodeAt(0);x=Math.imul(x
 const INIT_CATS=["Mutuo","Affitto","Bollette","Casa - Elettrodomestici","Alloggio - Hotel","Cibo - Supermercato","Cibo - Caffè/Bar","Trasporti - Carburante","Trasporti - Pedaggio","Trasporti - Trasporto/Consegna","Extra","Altro"];
 /* ---------------------------------------------------------------
    VERSIONE DELL'APP — da aggiornare a ogni nuova versione pubblicata
-   (deve coincidere con "version" nel file version.json).
+   (deve coincidere con "version" nel file version.json), e NEWS va aggiornato: novità della Guida rapida).
    SCHEMA: aumentalo SOLO se cambi il significato di dati esistenti;
    le versioni più vecchie smetteranno di sincronizzare e chiederanno di aggiornarsi.
    Campi nuovi aggiunti ai dati NON richiedono di cambiare SCHEMA: le versioni
    precedenti li conservano senza toccarli.
    --------------------------------------------------------------- */
-const APP_VERSION='2026.12.86';
+const APP_VERSION='2026.12.87';
 /* giudice 74 · pagina e codice di versioni diverse (succede una volta, al passaggio da una versione precedente: il service worker
    VECCHIO cancella il codice vecchio mentre la pagina vecchia lo sta ancora chiedendo, e su GitHub Pages arriva il codice nuovo).
    Una sola ricarica (per versione, ricordata nella scheda) rimette insieme pagina e codice della stessa versione. */
@@ -4161,18 +4161,43 @@ function subLimNotice(){
   choose('Novità: i sotto-limiti',`<p>Questi budget sono di sottocategorie che stanno in un gruppo con il suo budget. Prima non contavano; da ora sono <b>sotto-limiti</b>: ti avvisano quando li superi, ma non si sommano al budget del gruppo.</p><ul>${rows}</ul><p class="muted">Se non ti servono, cancellali in Piani (lascia vuoto il campo «Sotto-limite €»).</p>`,
     [{v:'ok',label:'Ho capito',primary:true},{v:'go',label:'Apri Piani'}]).then(v=>{if(v==='go')show('budget')});
 }
+/* 87: novità mostrate da «Guida rapida», scritte nell'app così si leggono anche senza rete. A OGNI versione aggiungi in cima la voce nuova
+   (t_n87_novita.js controlla che ci sia) e togli la più vecchia oltre le cinque. Ogni voce: [titolo, spiegazione, pulsante, dove porta] */
+const newsGo=(tab,id)=>()=>{show(tab);let n=0;const go=()=>{$(id).scrollIntoView({block:'start'});if(++n<5)setTimeout(go,50)};setTimeout(go,30)};   // più volte: i riquadri lontani prendono l'altezza vera solo quando si avvicinano
+const NEWS=[
+  {v:'2026.12.87',d:'1 gennaio 2027',i:[
+    ['Novità nella Guida rapida','Da <b>Impostazioni → Versione e aggiornamenti → Guida rapida</b> vedi prima le ultime novità, poi la guida di sempre.']]},
+  {v:'2026.12.86',d:'1 gennaio 2027',i:[
+    ['«Salva» sempre visibile','Sul telefono, quando modifichi una spesa, <b>Elimina</b>, <b>Annulla</b> e <b>Salva</b> restano in basso.'],
+    ['«Annulla» più sicuro','Toglie solo la tua ultima azione: le spese arrivate da un altro dispositivo restano.'],
+    ['Riporto uguale dappertutto','I budget con il riporto (↻ in Piani) mostrano la stessa cifra nella Home, negli avvisi e nella chiusura del mese.','Apri Piani',()=>{show('budget');scrollTo(0,0)}],
+    ['Ricerca senza risultati','In <b>Movimenti</b> l\'app ti dice cosa provare e con un tocco togli la ricerca.','Apri Movimenti',()=>{show('mov');scrollTo(0,0)}]]},
+  {v:'2026.12.85',d:'1 gennaio 2027',i:[
+    ['Riquadro «Pieno» leggibile','Il riquadro del saldo si legge bene con ogni colore: <b>Aspetto → Riquadro del saldo</b>.','Apri Aspetto',newsGo('dati','lookCard')],
+    ['Cambio del token','Se lo cambi su un dispositivo, sull\'altro <b>Sincronizza ora</b> prende subito quello nuovo.','Apri Sincronizzazione',newsGo('dati','syncCard')]]},
+  {v:'2026.12.84',d:'1 gennaio 2027',i:[
+    ['Immagine a tutto schermo e vetro','Montagne di giorno o di notte dietro ai riquadri. Si mettono e si tolgono in <b>Aspetto → Sfondo</b>; per avere tutto il nuovo aspetto premi <b>Predefinito</b>.','Apri Aspetto',newsGo('dati','lookCard')],
+    ['PIN più riservato','Con il PIN a tempo anche le finestre aperte si nascondono quando lasci l\'app.','Apri Sicurezza',newsGo('dati','secCard')]]},
+  {v:'2026.12.83',d:'1 gennaio 2027',i:[
+    ['«Oggi puoi spendere» parte dai budget','Budget totale meno spese fatte, fisse in arrivo e quota delle annuali, diviso i giorni che restano. Tocca la <b>i</b> accanto alla cifra per vedere il conto.','Apri la Home',()=>{show('dash');scrollTo(0,0)}]]}
+];
+function newsHtml(){
+  let n=0;return NEWS.map((x,k)=>{const open=n<3;n+=x.i.length;
+    return `<details class="news"${open?' open':''}><summary><b>Versione ${esc(x.v)}</b> <span class="muted small">${k?esc(x.d):'ultimo aggiornamento'}</span></summary>${x.i.map(([t,h,b],j)=>`<div class="newsIt"><b>${t}</b><p>${h}</p>${b?`<button type="button" class="small" data-news="${k}.${j}">${b}</button>`:''}</div>`).join('')}</details>`}).join('');
+}
 // ---------- Guida rapida alla prima apertura (2026.12.63): 4 schermate, si rivede da Impostazioni → Versione ----------
 const isPCui=()=>!matchMedia('(pointer:coarse)').matches;
 function tourSteps(){
   const pc=isPCui(),ab=abSupported(),demo=state.expenses.some(isDemo);
   return[
+    ...(tourNews?[{ico:'✨',t:'Novità',h:newsHtml()}]:[]),   // solo dal pulsante: a chi apre l'app per la prima volta non servono
     {ico:'👋',t:'Benvenuto in Budget Flow',h:`<p>Ti mostro in quattro passi le cose principali. ${demo?'Le spese che vedi ora sono <b>solo un esempio</b>: spariscono da sole quando aggiungi la prima spesa vera (o con <b>Inizia da zero</b>).':'Per iniziare basta aggiungere la prima spesa: ti mostro come.'}</p><p class="muted small">I tuoi dati restano su questo dispositivo: nessuno li vede, nemmeno chi ha fatto l'app.</p>`},
     {ico:'＋',t:'Aggiungi una spesa',h:`<ul><li>${pc?'Clicca <b>＋ Aggiungi</b> nel menu':'Tocca <b>＋ Aggiungi</b> al centro del menu in basso'}.</li><li>Scrivi l'importo e scegli la categoria. Puoi anche scrivere una frase, per esempio <b>«pizza 25»</b>.</li><li>Lo <b>stipendio</b> va nel campo in alto della Home.</li></ul>`},
     {ico:'📅',t:'Quanto puoi spendere',h:`<ul><li>La <b>Home</b> ti dice quanto ti resta nel mese e quanto puoi spendere <b>oggi</b>.</li><li>In <b>Piani</b> metti un budget ai gruppi (Spesa, Casa, Svago…), gli obiettivi di risparmio e le spese che si ripetono.</li><li>A inizio mese l'app ti fa vedere <b>com'è andato il mese</b> e ti aiuta a sistemare i budget del mese nuovo.</li></ul>`},
     {ico:'🛟',t:'Non perdere i dati',h:`<ul><li>Fai ogni tanto un <b>backup</b>: Impostazioni → Backup (primo riquadro).</li>${ab?'<li>Sul computer può farlo <b>da solo</b>: scegli una cartella (anche di OneDrive o Google Drive) e l\'app ci salva una copia ogni settimana.</li>':''}<li>Per avere le stesse spese su telefono e PC: Impostazioni → <b>Usa su più dispositivi</b>.</li></ul>`,act:ab&&!abDir?{label:'Scegli la cartella del backup',fn:()=>{tourDone();$('tourDlg').close();show('dati');$('abPick').click()}}:null}
   ];
 }
-let tourI=0;
+let tourI=0,tourNews=false;
 function tourRender(){
   const st=tourSteps(),x=st[tourI];
   $('tourIco').textContent=x.ico;$('tourTitle').textContent=x.t;$('tourBody').innerHTML=x.h;
@@ -4180,12 +4205,13 @@ function tourRender(){
   $('tourDots').innerHTML=st.map((_,i)=>`<i class="${i===tourI?'on':''}"></i>`).join('');
   $('tourStep').textContent=`Passo ${tourI+1} di ${st.length}`;
   $('tourBack').hidden=tourI===0;$('tourSkip').hidden=tourI===st.length-1;
-  $('tourNext').textContent=tourI===st.length-1?'Inizia':'Avanti';
+  $('tourNext').textContent=tourI===st.length-1?(tourNews?'Fine':'Inizia'):tourNews&&!tourI?'Vai alla guida':'Avanti';
+  $('tourSkip').textContent=tourNews?'Chiudi':'Salta';$('tourDlg').querySelector('.sheet').scrollTop=0;
   $('tourNext').classList.add('primary');
   $('tourLive').textContent=tourRender.quiet?'':`Passo ${tourI+1} di ${st.length}: ${x.t}. ${$('tourBody').textContent}`;
 }
 let tourOpener=null;
-function openTour(){tourOpener=document.activeElement;tourI=0;tourRender.quiet=true;tourRender();tourRender.quiet=false;if(!$('tourDlg').open)$('tourDlg').showModal();$('tourNext').focus()}
+function openTour(news){tourNews=news===true;tourOpener=document.activeElement;tourI=0;tourRender.quiet=true;tourRender();tourRender.quiet=false;if(!$('tourDlg').open)$('tourDlg').showModal();$('tourNext').focus({preventScroll:true});$('tourDlg').querySelector('.sheet').scrollTop=0}
 function tourDone(){local.tourDone=1;writeJSON(LOCAL_KEY,local)}
 // solo a chi apre l'app per la prima volta (nessun dato suo): chi la usa già non la vede
 function tourAuto(){
@@ -4196,8 +4222,8 @@ function tourAuto(){
   openTour();
 }
 (()=>{
-  $('tourNext').addEventListener('click',()=>{if(tourI>=tourSteps().length-1){tourDone();$('tourDlg').close();return}tourI++;tourRender();$('tourNext').focus()});
-  $('tourBack').addEventListener('click',()=>{if(tourI>0){tourI--;tourRender();$('tourBack').hidden?$('tourNext').focus():$('tourBack').focus()}});
+  $('tourNext').addEventListener('click',()=>{if(tourI>=tourSteps().length-1){tourDone();$('tourDlg').close();return}tourI++;tourRender();$('tourNext').focus({preventScroll:true})});
+  $('tourBack').addEventListener('click',()=>{if(tourI>0){tourI--;tourRender();$($('tourBack').hidden?'tourNext':'tourBack').focus({preventScroll:true})}});
   $('tourSkip').addEventListener('click',()=>{tourDone();$('tourDlg').close()});
   $('tourDlg').addEventListener('cancel',()=>tourDone());
   // «vista» solo quando la persona la chiude (Salta, Inizia, Esc, pulsante della cartella), non se la chiude il blocco con PIN; poi il fuoco torna dove serve
@@ -4205,7 +4231,8 @@ function tourAuto(){
     const o=tourOpener;tourOpener=null;$('tourLive').textContent='';
     setTimeout(()=>{if(document.querySelector('dialog[open]')||(document.activeElement&&document.activeElement!==document.body))return;
       const t=o&&o!==document.body&&o.isConnected&&o.getClientRects().length?o:$('navAdd');t?.focus?.()},0)});
-  $('btnTour').addEventListener('click',openTour);
+  $('btnTour').addEventListener('click',()=>openTour(true));
+  $('tourBody').addEventListener('click',ev=>{const b=ev.target.closest('[data-news]');if(!b)return;const[k,j]=b.dataset.news.split('.');tourOpener=null;$('tourDlg').close();NEWS[k].i[j][3]()});
 })();
 // Scorciatoie da tastiera sul computer: spente all'inizio (chi detta a voce o usa un lettore di schermo non le fa scattare per sbaglio)
 const KEY_TABS=['dash','mov','graf','budget','dati'];

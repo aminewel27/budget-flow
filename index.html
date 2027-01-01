@@ -1372,6 +1372,11 @@ details.foldForm[open]>summary{margin-bottom:var(--sp-2)}
 .tourDots i{width:8px;height:8px;border-radius:50%;background:var(--border)}
 .tourDots i.on{background:var(--accent);width:22px;border-radius:4px}
 .tour .sheetBtns{justify-content:space-between}
+/* 87 · novità nella Guida rapida */
+.news{border-top:1px solid var(--border);padding:var(--sp-1) 0}.news summary{min-height:44px;display:flex;align-items:center;flex-wrap:wrap;column-gap:var(--sp-2);cursor:pointer}
+.news summary::before{content:'▸';color:var(--muted)}.news[open] summary::before{content:'▾'}.news summary::-webkit-details-marker{display:none}
+.newsIt{padding:0 0 var(--sp-2h) var(--sp-3h)}.newsIt p{margin:2px 0 var(--sp-1)}.newsIt button{min-height:44px}
+.tour:has(.news) .sheetBtns{position:sticky;bottom:calc(-1 * var(--sp-4));z-index:2;background:var(--surface);margin:var(--sp-2) calc(-1 * var(--sp-4)) calc(-1 * var(--sp-4));padding:var(--sp-2h) var(--sp-4);border-top:1px solid var(--border)}
 /* ---------- Revisione grafica D1 (2026.12.66): telefono ---------- */
 /* D1-1: iniziali delle categorie senza simbolo (es. «P», «C») leggibili anche col colore scuro della categoria. Le emoji non cambiano */
 .av{color:color-mix(in srgb,var(--c) 50%,var(--text))}
@@ -2019,7 +2024,7 @@ html.lockPending :is(dialog,.addSheet,#toast,.gTip,#selBar){opacity:0!important}
   #modal .sheetBtns{display:contents}
   #modal .eMore{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)}
   #modal .eMain{display:flex;gap:var(--sp-2)}#modal .eMain .push{margin-right:0}
-  :is(#modal .eMain,:is(#docDlg,#loanDlg,#grpDlg,#styleDlg,#accDlg,#trfDlg,#debtDlg,#settleDlg,#goalDlg,#gMoveDlg,#impDlg,#orgDlg) .sheetBtns,#pickDlg:has(.annForm) .sheetBtns){
+  :is(#modal .eMain,:is(#docDlg,#loanDlg,#grpDlg,#styleDlg,#accDlg,#trfDlg,#debtDlg,#settleDlg,#goalDlg,#gMoveDlg,#impDlg,#orgDlg) .sheetBtns,#pickDlg:has(.annForm) .sheetBtns,#tourDlg:has(.news) .sheetBtns){
     position:sticky;bottom:calc(-1 * var(--sp-3) - env(safe-area-inset-bottom));z-index:3;background:var(--surface);
     margin:var(--sp-2) calc(-1 * var(--sp-3)) calc(-1 * var(--sp-3) - env(safe-area-inset-bottom));padding:var(--sp-2) var(--sp-3) calc(var(--sp-3) + env(safe-area-inset-bottom));border-top:1px solid var(--border)}
   :is(#modal,#docDlg,#loanDlg,#grpDlg,#styleDlg,#accDlg,#trfDlg,#debtDlg,#settleDlg,#goalDlg,#gMoveDlg,#impDlg,#orgDlg,#pickDlg) .sheet{scroll-padding-bottom:88px}
@@ -3366,7 +3371,7 @@ label.f>small{font-size:var(--fs-2);font-weight:500}
 <input id="eCamPicker" type="file" accept="image/*" capture="environment" hidden>
 <input id="importFile" type="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=2026.12.86"></script>
+<script src="app.js?v=2026.12.87"></script>
 <script>/* se lo script non è arrivato (aggiornamento a metà senza rete) */if(typeof APP_VERSION==="undefined"){var b=document.getElementById("boot");if(b){b.hidden=false;b.innerHTML='<p style="max-width:22em;text-align:center;line-height:1.5">Aggiornamento non completato: collegati a internet e riapri l’app. I tuoi dati sono al sicuro sul telefono.</p><button type="button" style="margin-top:12px">Riprova</button>';b.querySelector("button").addEventListener("click",function(){location.reload()})}addEventListener("online",function(){location.reload()})}</script>
 </body>
 </html>
